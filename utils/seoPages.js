@@ -168,6 +168,11 @@ const PAGES = [
         ]
       },
       {
+        h2: 'Free Class 10 PYQ book',
+        paras: ['Our previous year question bank for March 2027 is free to download: Maharashtra Board questions from 2019 to 2026, chapter by chapter, English medium.'],
+        link: { href: 'https://classconnects.vercel.app/10th-maharashtra-board-pyq-book', text: 'Get the Class 10 PYQ Book 2027 (PDF)' }
+      },
+      {
         h2: 'Tracking progress through the year',
         paras: ['Students see their score history and rank on the portal; parents see attendance, scores and fee status. Teachers are available for consultation daily, 7:30 – 8:30 PM, if you want to discuss a specific subject.']
       }

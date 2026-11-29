@@ -128,6 +128,7 @@
       <h2><%= sec.h2 %></h2>
       <% (sec.paras || []).forEach(function (t) { %><p><%= t %></p><% }) %>
       <% if (sec.list) { %><ul><% sec.list.forEach(function (t) { %><li><%= t %></li><% }) %></ul><% } %>
+      <% if (sec.link) { %><p><a href="<%= sec.link.href %>"><%= sec.link.text %> →</a></p><% } %>
     <% }) %>
 
     <% if (page.hindi) { %>

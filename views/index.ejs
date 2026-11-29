@@ -255,6 +255,11 @@ h1{font-family:'Unbounded',sans-serif;font-size:clamp(3.2rem,7.5vw,9rem);font-we
 [data-theme="light"] .stk{-webkit-text-stroke-width:1.5px}
 .h-sub{font-size:.95rem;font-weight:300;color:var(--fd);max-width:420px;line-height:1.82;margin-top:28px;transition:color .4s}
 .h-cta{display:flex;gap:12px;margin-top:36px}
+.h-book{display:inline-flex;align-items:center;gap:14px;max-width:440px;margin-top:20px;padding:12px 16px;border:1px solid var(--pt);border-radius:16px;background:var(--bgc);color:var(--fg);text-decoration:none;transition:transform .2s ease,box-shadow .2s ease}
+.h-book:hover{transform:translateY(-2px);box-shadow:0 14px 30px var(--pg2)}
+.h-book strong{display:block;font-size:.88rem}
+.h-book small{display:block;font-size:.75rem;color:var(--fd);line-height:1.5}
+.h-book-tag{background:var(--l);color:#14111c;font-size:.7rem;font-weight:700;border-radius:99px;padding:4px 10px;flex-shrink:0}
 .hero-right{display:flex;flex-direction:column;align-items:flex-end;gap:20px;flex-shrink:0}
 .scroll-hint{position:absolute;bottom:72px;right:35px;font-family:'Space Mono',monospace;font-size:.54rem;letter-spacing:.14em;color:var(--fdd);text-transform:uppercase;writing-mode:vertical-rl;display:flex;align-items:center;gap:10px;transition:color .4s}
 .scroll-hint::before{content:'';display:block;width:1px;height:44px;background:linear-gradient(to bottom,var(--fdd),transparent)}
@@ -677,6 +682,11 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
           <a href="/student/login" class="btn btn-p">Student Portal →</a>
           <a href="/teacher/login" class="btn btn-o">Teacher Portal →</a>
         </div>
+        <a class="h-book" href="https://classconnects.vercel.app/10th-maharashtra-board-pyq-book">
+          <span class="h-book-tag">Free</span>
+          <span><strong>Class 10 PYQ Book 2027 (PDF)</strong><small>Maharashtra Board previous year questions, English medium</small></span>
+          <span aria-hidden="true">→</span>
+        </a>
       </div>
       <div class="hero-right">
         <div class="lw">
@@ -1289,6 +1299,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
             <a href="/nursery-to-class-4-tuition-marol">Nursery to Class 4</a>
             <a href="/class-5-to-7-tuition-andheri-east">Class 5 to 7</a>
             <a href="/class-8-to-10-tuition-andheri-east">Class 8 to 10</a>
+            <a href="https://classconnects.vercel.app/10th-maharashtra-board-pyq-book">Free Class 10 PYQ Book 2027</a>
             <a href="#contact">Contact</a>
           </div>
         </div>

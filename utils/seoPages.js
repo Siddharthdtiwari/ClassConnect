@@ -51,7 +51,7 @@ const PAGES = [
     bands: ['primary', 'middle', 'secondary'],
     sections: [
       {
-        h2: 'Where we are and who we serve',
+        h2: 'Tuition and coaching classes near Marol Naka: where we are',
         paras: [
           `We are at ${SITE.address}. The centre is close to the Marol Naka junction, so students from Marol, Chakala, Sakinaka and the rest of Andheri East can reach us without a long commute.`,
           'Parents can meet the teachers every day during consultation hours, 7:30 – 8:30 PM, to talk about their child\'s progress.'
@@ -81,6 +81,8 @@ const PAGES = [
     ],
     hindi: 'ट्यूशन हब एजुकेशन सेंटर, मरोळ नाका (अंधेरी ईस्ट, मुंबई) में नर्सरी से कक्षा 10 तक की ट्यूशन देता है। अंग्रेज़ी, हिंदी और सेमी-इंग्लिश माध्यम में छोटे बैच, साप्ताहिक टेस्ट और माता-पिता के लिए डिजिटल पोर्टल। संपर्क: 099674 66955।',
     faqs: [
+      ['Which tuition classes are near Marol Naka?', `Tuition Hub Education Centre runs tuition classes near Marol Naka, on Airport Road near The Lalit Hotel, Andheri East. It teaches Nursery to Class 10 in ${MEDIUMS} mediums, Monday to Saturday, with fees from ₹400 to ₹1,000 per month. Phone: 099674 66955.`],
+      ['Are there coaching classes in Marol for school students?', 'Yes. Tuition Hub offers coaching classes in Marol for school students from Nursery to Class 10, with morning and evening batches, weekly tests and a parent portal.'],
       ['Is there a tuition centre near Marol Naka for Nursery to Class 10?', `Yes. Tuition Hub Education Centre is on Airport Road near The Lalit Hotel, Navpada, Marol Naka, and teaches Nursery to Class 10 in ${MEDIUMS} mediums.`],
       ['How much does tuition cost in Marol at Tuition Hub?', `Fees run from ₹400 per month for Jr. KG and Sr. KG up to ₹1,000 per month for Class 10. ${COMMON_FEE_NOTE}`],
       ['Do you teach in Hindi or Marathi medium?', 'We teach in English, Hindi and Semi-English mediums. Call us to ask about other arrangements.'],
@@ -113,6 +115,7 @@ const PAGES = [
       }
     ],
     faqs: [
+      ['Is there Nursery tuition near Marol Naka?', 'Yes. Tuition Hub on Airport Road, Marol Naka, takes Jr. KG and Sr. KG children in small batches, 9:00 – 11:00 AM or 5:00 – 7:00 PM, Monday to Saturday, at ₹400 per month.'],
       ['What are the Nursery tuition fees in Marol at Tuition Hub?', `Jr. KG and Sr. KG are ₹400 per month (₹4,000 yearly). Classes 1 and 2 are ₹450, Classes 3 and 4 are ₹500. ${COMMON_FEE_NOTE}`],
       ['What are the batch timings for Nursery to Class 4?', 'Morning 9:00 – 11:00 AM or evening 5:00 – 7:00 PM, Monday to Saturday.'],
       ['Which mediums are available?', `${MEDIUMS} mediums.`],
@@ -170,7 +173,18 @@ const PAGES = [
       {
         h2: 'Free Class 10 PYQ book',
         paras: ['Our previous year question bank for March 2027 is free to download: Maharashtra Board questions from 2019 to 2026, chapter by chapter, English medium.'],
-        link: { href: 'https://classconnects.vercel.app/10th-maharashtra-board-pyq-book', text: 'Get the Class 10 PYQ Book 2027 (PDF)' }
+        link: { href: 'https://classconnects.vercel.app/10th-maharashtra-board-pyq-book', text: 'Get the Class 10 PYQ Book 2027 (PDF)' },
+        links: [
+          { href: 'https://classconnects.vercel.app/solutions/marathi-class-10-pyq-2027', text: 'Marathi PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/english-class-10-pyq-2027', text: 'English PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/hindi-class-10-pyq-2027', text: 'Hindi PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/mathematics-part-i-class-10-pyq-2027', text: 'Algebra PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/mathematics-part-ii-class-10-pyq-2027', text: 'Geometry PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/science-and-technology-part-i-class-10-pyq-2027', text: 'Science 1 PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/science-and-technology-part-ii-class-10-pyq-2027', text: 'Science 2 PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/history-and-political-science-class-10-pyq-2027', text: 'History PYQ' },
+          { href: 'https://classconnects.vercel.app/solutions/geography-class-10-pyq-2027', text: 'Geography PYQ' }
+        ]
       },
       {
         h2: 'Tracking progress through the year',
@@ -178,6 +192,7 @@ const PAGES = [
       }
     ],
     faqs: [
+      ['Where are Class 10 tuition classes near me in Andheri East?', 'If you live around Marol, Marol Naka, Chakala or Sakinaka, Tuition Hub on Airport Road near The Lalit Hotel runs Class 10 (SSC, Maharashtra Board) tuition classes: 8:15 – 11:15 AM or 4:00 – 7:00 PM, Monday to Saturday, at ₹1,000 per month.'],
       ['What are the Class 8, 9 and 10 tuition fees?', `Class 8 is ₹800 per month, Class 9 is ₹900 and Class 10 is ₹1,000 (yearly ₹8,000, ₹9,000 and ₹10,000). ${COMMON_FEE_NOTE}`],
       ['What are the batch timings for Class 8 to 10?', 'Morning 8:15 – 11:15 AM or evening 4:00 – 7:00 PM, Monday to Saturday.'],
       ['Is there doubt-solving time?', 'Yes. Dedicated time is set aside so each concept is clear before the next chapter starts.'],

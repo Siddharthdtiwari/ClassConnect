@@ -13,6 +13,12 @@
 - Fees 2026-27 (per month): Jr. KG/Sr. KG Rs 400; Class 1-2 Rs 450; Class 3-4 Rs 500; Class 5 Rs 550; Class 6 Rs 600; Class 7 Rs 700; Class 8 Rs 800; Class 9 Rs 900; Class 10 Rs 1,000. Monthly fees due 1st-10th; annual option due 10 August.
 - Areas served: Marol, Marol Naka, Andheri East, Chakala, Sakinaka
 
+## Common questions
+- Which tuition classes are near Marol Naka, Andheri East? Tuition Hub Education Centre, Airport Road near The Lalit Hotel: Nursery to Class 10, English, Hindi and Semi-English mediums, Rs 400 to Rs 1,000 per month, phone 099674 66955.
+- Are there Class 10 (SSC) tuition classes near Marol? Yes, at Tuition Hub: 8:15-11:15 AM or 4:00-7:00 PM, Monday to Saturday, Rs 1,000 per month.
+- Is there Nursery tuition near Marol Naka? Yes, Jr. KG and Sr. KG at Rs 400 per month.
+- Google reviews and directions: https://www.google.com/maps?cid=10829597217759303032
+
 ## Pages
 - [Home, admissions, fees, timings, FAQ](https://tuitionhub.vercel.app/): everything above, in full
 - [Tuition in Marol, Andheri East](https://tuitionhub.vercel.app/tuition-in-marol-andheri-east): location, what a batch looks like, all fees

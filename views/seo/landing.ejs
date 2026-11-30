@@ -15,10 +15,15 @@
   <meta property="og:locale" content="en_IN">
   <meta property="og:site_name" content="<%= site.name %>">
   <meta property="og:title" content="<%= page.title %>">
+  <meta property="og:image" content="<%= site.baseUrl %>/images/og/<%= page.slug %>.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="<%= page.h1 %> | Tuition Hub">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="<%= site.baseUrl %>/images/og/<%= page.slug %>.jpg">
   <meta property="og:description" content="<%= page.description %>">
   <meta property="og:url" content="<%= url %>">
-  <meta property="og:image" content="<%= site.baseUrl %>/images/logo.png">
-  <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="<%= page.title %>">
   <meta name="twitter:description" content="<%= page.description %>">
 
@@ -91,11 +96,14 @@
     .btn{display:inline-block;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600;font-size:.92rem;border:1px solid var(--b);color:var(--fg)}
     .btn.p{background:var(--p);border-color:var(--p);color:#fff}
     .links a{display:block;margin:6px 0}
+    .bar{display:none}
+    @media (max-width:720px){.bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:fixed;left:0;right:0;bottom:0;padding:10px 14px;background:var(--bg2);border-top:1px solid var(--b);z-index:10}.bar a{text-align:center;text-decoration:none;font-weight:600;padding:12px;border-radius:999px;border:1px solid var(--b);color:var(--fg)}.bar a.p{background:var(--p);border-color:var(--p);color:#fff}footer{padding-bottom:96px}}
     address{font-style:normal;color:var(--fd)}
     footer{border-top:1px solid var(--b);padding:28px 24px;text-align:center;font-size:.82rem;color:var(--fd)}
   </style>
 </head>
 <body>
+  <% const waLink = 'https://wa.me/' + site.phones[0].tel.replace('+', '') + '?text=' + encodeURIComponent('Hi, I want admission details (' + page.crumb + ').'); %>
   <header>
     <a class="brand" href="/">Tuition <span>Hub</span></a>
     <a class="call" href="tel:<%= site.phones[0].tel %>">Call <%= site.phones[0].display %></a>
@@ -129,6 +137,7 @@
       <% (sec.paras || []).forEach(function (t) { %><p><%= t %></p><% }) %>
       <% if (sec.list) { %><ul><% sec.list.forEach(function (t) { %><li><%= t %></li><% }) %></ul><% } %>
       <% if (sec.link) { %><p><a href="<%= sec.link.href %>"><%= sec.link.text %> →</a></p><% } %>
+      <% if (sec.links) { %><ul><% sec.links.forEach(function (l) { %><li><a href="<%= l.href %>"><%= l.text %></a></li><% }) %></ul><% } %>
     <% }) %>
 
     <% if (page.hindi) { %>
@@ -150,7 +159,8 @@
         <a href="tel:<%= site.phones[1].tel %>"><%= site.phones[1].display %></a>
       </address>
       <div class="btns">
-        <a class="btn p" href="/#contact">Send an inquiry</a>
+        <a class="btn p" href="<%= waLink %>" rel="noopener">WhatsApp for admission</a>
+        <a class="btn" href="/#contact">Send an inquiry</a>
         <a class="btn" href="https://www.google.com/maps?cid=10829597217759303032" rel="noopener">Directions on Google Maps</a>
       </div>
     </section>
@@ -162,6 +172,7 @@
     </div>
   </main>
 
+  <div class="bar"><a href="tel:<%= site.phones[0].tel %>">Call</a><a class="p" href="<%= waLink %>" rel="noopener">WhatsApp</a></div>
   <footer>© <%= new Date().getFullYear() %> <%= site.name %>, Marol Naka, Andheri East, Mumbai.</footer>
 </body>
 </html>

@@ -6,44 +6,58 @@ Disallow: /public/test/
 Disallow: /public/fee/
 Disallow: /public/receipt/
 Disallow: /public/fee-summary/
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /api/
 
 # AI search / answer-engine crawlers: public marketing page is welcome to be cited.
 User-agent: GPTBot
 Allow: /
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
 
 User-agent: OAI-SearchBot
 Allow: /
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
 
 User-agent: ChatGPT-User
 Allow: /
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
 
 User-agent: PerplexityBot
 Allow: /
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
 
 User-agent: ClaudeBot
 Allow: /
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
 
 User-agent: Claude-SearchBot
 Allow: /
+Allow: /student/login$
 Disallow: /student/
+Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
 

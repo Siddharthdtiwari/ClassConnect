@@ -154,7 +154,15 @@ app.locals.formatDateTime = (date, opts = {}) =>
 
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 app.use(express.json({ limit: '10mb' }));
+// images change rarely: let browsers keep them for a week
+app.use("/images", express.static(path.join(__dirname, "public", "images"), { maxAge: "7d" }));
 app.use(express.static(path.join(__dirname, "public")));
+
+// Portal pages are private: tell search engines not to list them.
+app.use(["/student", "/teacher"], (req, res, next) => {
+  res.set("X-Robots-Tag", "noindex, nofollow");
+  next();
+});
 
 // Stateless public SEO pages + /review short link: no session, no CSRF token, no DB.
 app.use(require('./routes/seoRoutes'));

@@ -596,3 +596,26 @@ html {
   pointer-events: none !important;
   z-index: 0 !important;
 }
+
+/* ─── Mobile fixes ───────────────────────────────────
+   1. 100vh is taller than the visible screen on phones (browser address bar), which cut off the bottom of pages and
+      modals (e.g. the Add Student button). Use the dynamic viewport height where the browser supports it.
+   2. The fixed "Powered by ClassConnect" line sat on top of buttons and modals. */
+@supports (height: 100dvh) {
+  [style*="height: 100vh"], [style*="height:100vh"] { height: 100dvh !important; }
+  .hero { min-height: 100dvh; }
+  .modal-box { max-height: 90dvh !important; }
+}
+.modal-box { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+#global-powered-by { z-index: 40 !important; }
+body:has(.modal-overlay.open, .modal.active) #global-powered-by { display: none !important; }
+@media (max-width: 768px) { #global-powered-by { display: none !important; } }
+
+/* More phone fixes */
+@media (max-width: 768px) {
+  /* iPhones zoom the page when a field smaller than 16px is focused */
+  input, select, textarea { font-size: 16px !important; }
+  /* the floating light/dark switch sat on top of bottom buttons: smaller, tucked into the corner, hidden behind pop-ups */
+  .floating-theme-toggle { bottom: 12px !important; right: 12px !important; transform: scale(.85); transform-origin: bottom right; opacity: .9; }
+}
+body:has(.modal-overlay.open, .modal.active) .floating-theme-toggle { display: none !important; }

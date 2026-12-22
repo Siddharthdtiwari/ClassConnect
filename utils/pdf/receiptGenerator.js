@@ -139,7 +139,7 @@ async function renderReceiptPDF(doc, fee, student) {
   doc.fillColor("#6b7280").font("Helvetica").fontSize(9)
     .text("Tuition Hub Education Centre · Andheri (East), Mumbai 400059 · 9967466955", M, footerY + 48, { align: "center", width: W - M * 2 });
   doc.fillColor("#d8b4fe").font("Helvetica").fontSize(8)
-    .text("Powered by ClassConnect", M, footerY + 62, { align: "center", width: W - M * 2, link: "https://classconnects.vercel.app" });
+    .text("Powered by ClassConnect", M, footerY + 62, { align: "center", width: W - M * 2, link: "https://classconnect.madebygrads.me" });
 }
 
 async function generateReceiptPDF(fee, student, res, disposition) {

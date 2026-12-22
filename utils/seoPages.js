@@ -173,17 +173,17 @@ const PAGES = [
       {
         h2: 'Free Class 10 PYQ book',
         paras: ['Our previous year question bank for March 2027 is free to download: Maharashtra Board questions from 2019 to 2026, chapter by chapter, English medium.'],
-        link: { href: 'https://classconnects.vercel.app/10th-maharashtra-board-pyq-book', text: 'Get the Class 10 PYQ Book 2027 (PDF)' },
+        link: { href: 'https://classconnect.madebygrads.me/10th-maharashtra-board-pyq-book', text: 'Get the Class 10 PYQ Book 2027 (PDF)' },
         links: [
-          { href: 'https://classconnects.vercel.app/solutions/marathi-class-10-pyq-2027', text: 'Marathi PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/english-class-10-pyq-2027', text: 'English PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/hindi-class-10-pyq-2027', text: 'Hindi PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/mathematics-part-i-class-10-pyq-2027', text: 'Algebra PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/mathematics-part-ii-class-10-pyq-2027', text: 'Geometry PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/science-and-technology-part-i-class-10-pyq-2027', text: 'Science 1 PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/science-and-technology-part-ii-class-10-pyq-2027', text: 'Science 2 PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/history-and-political-science-class-10-pyq-2027', text: 'History PYQ' },
-          { href: 'https://classconnects.vercel.app/solutions/geography-class-10-pyq-2027', text: 'Geography PYQ' }
+          { href: 'https://classconnect.madebygrads.me/solutions/marathi-class-10-pyq-2027', text: 'Marathi PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/english-class-10-pyq-2027', text: 'English PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/hindi-class-10-pyq-2027', text: 'Hindi PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/mathematics-part-i-class-10-pyq-2027', text: 'Algebra PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/mathematics-part-ii-class-10-pyq-2027', text: 'Geometry PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/science-and-technology-part-i-class-10-pyq-2027', text: 'Science 1 PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/science-and-technology-part-ii-class-10-pyq-2027', text: 'Science 2 PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/history-and-political-science-class-10-pyq-2027', text: 'History PYQ' },
+          { href: 'https://classconnect.madebygrads.me/solutions/geography-class-10-pyq-2027', text: 'Geography PYQ' }
         ]
       },
       {

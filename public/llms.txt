@@ -28,4 +28,4 @@
 - [Sitemap](https://tuitionhub.vercel.app/sitemap.xml)
 
 ## Related
-- ClassConnect (the software behind the Tuition Hub portal, for other coaching institutes): https://classconnects.vercel.app/
+- ClassConnect (the software behind the Tuition Hub portal, for other coaching institutes): https://classconnect.madebygrads.me/

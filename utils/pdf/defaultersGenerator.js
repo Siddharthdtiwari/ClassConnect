@@ -323,7 +323,7 @@ async function drawFeeDefaultersReport(doc, data) {
       const footerX = M + (W - M * 2 - footerWidth) / 2;
       doc.fillColor('#9ca3af')
         .text(footerPart1, footerX, doc.page.height - 40, { continued: true, lineBreak: false })
-        .fillColor('#4b2d84').text(footerPart2, { link: 'https://classconnects.vercel.app' });
+        .fillColor('#4b2d84').text(footerPart2, { link: 'https://classconnect.madebygrads.me' });
     }
   }
 
@@ -500,7 +500,7 @@ async function drawAttendanceDefaultersReport(doc, data) {
       const footerX = M + (W - M * 2 - footerWidth) / 2;
       doc.fillColor('#9ca3af')
         .text(footerPart1, footerX, doc.page.height - 40, { continued: true, lineBreak: false })
-        .fillColor('#4b2d84').text(footerPart2, { link: 'https://classconnects.vercel.app' });
+        .fillColor('#4b2d84').text(footerPart2, { link: 'https://classconnect.madebygrads.me' });
     }
   }
 

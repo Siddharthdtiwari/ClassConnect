@@ -9,6 +9,16 @@ const { NA_STATUS, NA_REASONS, feeYearForMonth, naMonthSet, billableMonths } = r
 const { logAudit } = require("../../utils/auditService");
 const { sendFeeReminder } = require("../../utils/emailService");
 const { renderError } = require("../../utils/renderError");
+
+// Academic months that have fully passed, i.e. every month before the current one
+// (the academic year starts in May). In May nothing has passed yet; in June only May has.
+// (The old lookup table was off by one and, in May, returned all twelve months.)
+const CALENDAR_TO_ACADEMIC_INDEX = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
+function monthsBeforeCurrent(allMonths, today = new Date()) {
+  const idx = CALENDAR_TO_ACADEMIC_INDEX[today.getMonth()];
+  return allMonths.slice(0, idx);
+}
+exports.monthsBeforeCurrent = monthsBeforeCurrent;
 exports.renderRevenueReport = async (req, res) => {
   try {
     const months = ACADEMIC_MONTHS;
@@ -174,10 +184,7 @@ exports.renderFeeDefaulters = async (req, res) => {
     const currentAcademicYear = calculateCurrentAcademicYear();
     
     if (selectedYearStr === currentAcademicYear) {
-      const currentMonth = today.getMonth();
-      const monthMap = { 5:0, 6:1, 7:2, 8:3, 9:4, 10:5, 11:6, 0:7, 1:8, 2:9, 3:10, 4:11 };
-      const elapsedIndex = monthMap[currentMonth] !== undefined ? monthMap[currentMonth] : 11;
-      elapsedMonths = allMonths.slice(0, elapsedIndex + 1);
+      elapsedMonths = monthsBeforeCurrent(allMonths, today);
     }
 
     const defaulters = [];
@@ -262,10 +269,7 @@ exports.downloadFeeDefaulters = async (req, res) => {
     const currentAcademicYear = calculateCurrentAcademicYear();
     
     if (selectedYearStr === currentAcademicYear) {
-      const currentMonth = today.getMonth();
-      const monthMap = { 5:0, 6:1, 7:2, 8:3, 9:4, 10:5, 11:6, 0:7, 1:8, 2:9, 3:10, 4:11 };
-      const elapsedIndex = monthMap[currentMonth] !== undefined ? monthMap[currentMonth] : 11;
-      elapsedMonths = allMonths.slice(0, elapsedIndex + 1);
+      elapsedMonths = monthsBeforeCurrent(allMonths, today);
     }
 
     let defaulters = [];
@@ -543,76 +547,130 @@ exports.renderBulkFees = async (req, res) => {
   }
 };
 
+// ---- Bulk fee save (web grid and mobile app share this) ----
+// Every row is validated and scoped to the batches the caller may manage BEFORE anything is
+// written, so a bad row can never leave the grid half-saved, and request values can never
+// reach a database filter as anything but plain strings/numbers.
+const BULK_METHODS = ["Cash", "UPI", "Razorpay"];
+
+function validateBulkFeeUpdates(updates, allowedBatchIds) {
+  const allowed = new Set((allowedBatchIds || []).map(String));
+  const errors = [];
+  const clean = [];
+  updates.forEach((u, idx) => {
+    const row = idx + 1;
+    if (!u || typeof u !== "object" || Array.isArray(u)) return errors.push(`Row ${row}: invalid`);
+    const studentId = typeof u.studentId === "string" ? u.studentId.trim() : "";
+    const standard = typeof u.standard === "string" ? u.standard : "";
+    const month = typeof u.month === "string" ? u.month : "";
+    const year = Number(u.year);
+    if (!studentId || studentId.length > 40) return errors.push(`Row ${row}: bad student id`);
+    if (!/^[a-f0-9]{24}$/i.test(standard)) return errors.push(`Row ${row}: bad batch`);
+    if (!allowed.has(standard)) return errors.push(`Row ${row}: batch is outside the year you are viewing`);
+    if (!ACADEMIC_MONTHS.includes(month)) return errors.push(`Row ${row}: bad month`);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) return errors.push(`Row ${row}: bad year`);
+    const item = { studentId, standard, month, year };
+    if (u.deleteAction === true) {
+      item.deleteAction = true;
+    } else {
+      const amount = Number(u.amount);
+      const method = typeof u.method === "string" ? u.method : "";
+      const datePaid = new Date(u.datePaid);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 10000000) return errors.push(`Row ${row}: bad amount`);
+      if (!BULK_METHODS.includes(method)) return errors.push(`Row ${row}: bad payment method`);
+      if (isNaN(datePaid.getTime())) return errors.push(`Row ${row}: bad date`);
+      Object.assign(item, { amount, method, datePaid });
+    }
+    clean.push(item);
+  });
+  return { errors, clean };
+}
+
+exports.applyBulkFeeUpdates = async function applyBulkFeeUpdates(updates, allowedBatchIds) {
+  const { sendFeeReceipt } = require("../../utils/emailService");
+  const { errors, clean } = validateBulkFeeUpdates(updates, allowedBatchIds);
+  if (errors.length) return { ok: false, errors };
+
+  const saved = [], deleted = [], skipped = [], unchanged = [];
+  for (const u of clean) {
+    const label = `${u.studentId} ${u.month} ${u.year}`;
+    if (u.deleteAction) {
+      const gone = await Fee.findOneAndDelete({ studentId: u.studentId, month: u.month, year: u.year, batch: u.standard, status: { $ne: NA_STATUS } });
+      if (gone) deleted.push(`${label} (₹${gone.amount}${gone.receiptNo ? `, ${gone.receiptNo}` : ""}${gone.razorpay_payment_id ? `, Razorpay ${gone.razorpay_payment_id}` : ""})`);
+      continue;
+    }
+
+    const studentObj = await User.findOne({ studentId: u.studentId, batch: u.standard }).populate("batch");
+    if (!studentObj) { skipped.push(`${label} (student not in batch)`); continue; }
+
+    let fee = await Fee.findOne({ studentId: u.studentId, month: u.month, year: u.year, batch: u.standard });
+    if (fee && fee.status === NA_STATUS) { skipped.push(`${label} (month is N/A)`); continue; }
+
+    if (fee) {
+      const sameDay = fee.datePaid && new Date(fee.datePaid).toISOString().slice(0, 10) === u.datePaid.toISOString().slice(0, 10);
+      if (fee.status === "Paid" && fee.amount === u.amount && fee.method === u.method && sameDay) { unchanged.push(label); continue; }
+      fee.amount = u.amount;
+      fee.method = u.method;
+      fee.datePaid = u.datePaid;
+      fee.status = "Paid";
+      fee.studentEmail = studentObj.email || "";
+      fee.userRef = studentObj._id;
+    } else {
+      fee = new Fee({
+        studentId: u.studentId,
+        studentName: studentObj.studentName,
+        studentEmail: studentObj.email || "",
+        userRef: studentObj._id,
+        batch: u.standard,
+        month: u.month,
+        year: u.year,
+        amount: u.amount,
+        method: u.method,
+        datePaid: u.datePaid,
+        status: "Paid",
+      });
+    }
+    const savedFee = await fee.save();
+    saved.push(`${label} (₹${u.amount} ${u.method})`);
+
+    if (studentObj.email && u.amount > 0) {
+      sendFeeReceipt(studentObj.email, studentObj.studentName, u.month, u.year, u.amount, {
+        fee: savedFee.toObject(),
+        student: studentObj.toObject ? studentObj.toObject() : studentObj,
+      }).catch(err => console.error(`[Bulk Save] Error sending receipt to ${studentObj.email}:`, err));
+    }
+  }
+  return { ok: true, saved, deleted, skipped, unchanged };
+};
+
+function bulkFeeAuditText(r, suffix = "") {
+  const cap = (a) => a.slice(0, 25).join("; ") + (a.length > 25 ? `; +${a.length - 25} more` : "");
+  const parts = [];
+  if (r.saved.length) parts.push(`saved ${r.saved.length}: ${cap(r.saved)}`);
+  if (r.deleted.length) parts.push(`DELETED ${r.deleted.length}: ${cap(r.deleted)}`);
+  if (r.skipped.length) parts.push(`skipped ${r.skipped.length}: ${cap(r.skipped)}`);
+  return `Bulk fee save${suffix}: ${parts.join(" | ") || "no changes"}${r.unchanged.length ? ` (${r.unchanged.length} unchanged)` : ""}`;
+}
+exports.bulkFeeAuditText = bulkFeeAuditText;
+
 exports.processBulkSave = async (req, res) => {
   try {
-    const { updates } = req.body;
-    if (!updates || !Array.isArray(updates)) {
+    const { updates } = req.body || {};
+    if (!Array.isArray(updates) || updates.length > 2000) {
       return res.status(400).json({ success: false, message: "Invalid updates data." });
     }
-
-    const { sendFeeReceipt } = require("../../utils/emailService");
-
-    for (const update of updates) {
-      const { studentId, standard, amount, month, year, method, datePaid, deleteAction } = update;
-      
-      if (deleteAction) {
-        await Fee.findOneAndDelete({ studentId, month, year, batch: standard, status: { $ne: NA_STATUS } });
-        continue;
-      }
-
-      const studentObj = await User.findOne({ studentId, batch: standard }).populate('batch');
-      if (!studentObj) {
-        console.warn(`[Bulk Save] Student not found for studentId: ${studentId}`);
-        continue;
-      }
-
-      let fee = await Fee.findOne({ studentId, month, year, batch: standard });
-      if (fee && fee.status === NA_STATUS) {
-        // Month is marked not-applicable — un-mark it on Manage Fees before collecting.
-        console.warn(`[Bulk Save] Skipped ${month} for ${studentId}: month is marked N/A.`);
-        continue;
-      }
-      if (!fee) {
-        fee = new Fee({
-          studentId,
-          studentName: studentObj.studentName,
-          studentEmail: studentObj.email || "",
-          userRef: studentObj._id,
-          batch: standard,
-          month,
-          year,
-          amount,
-          method,
-          datePaid,
-          status: "Paid"
-        });
-      } else {
-        fee.amount = amount;
-        fee.method = method;
-        fee.datePaid = datePaid;
-        fee.status = "Paid";
-        fee.studentEmail = studentObj.email || "";
-        fee.userRef = studentObj._id;
-      }
-
-      const savedFee = await fee.save();
-
-      if (studentObj.email && Number(amount) > 0) {
-        sendFeeReceipt(studentObj.email, studentObj.studentName, month, year, amount, {
-          fee: savedFee.toObject(),
-          student: studentObj.toObject ? studentObj.toObject() : studentObj
-        }).catch(err => console.error(`[Bulk Save] Error sending email to ${studentObj.email}:`, err));
-      }
+    const r = await exports.applyBulkFeeUpdates(updates, req.viewingBatches);
+    if (!r.ok) {
+      return res.status(400).json({ success: false, message: `Nothing was saved. ${r.errors.slice(0, 5).join("; ")}${r.errors.length > 5 ? ` (+${r.errors.length - 5} more)` : ""}` });
     }
-
     await logAudit(req, {
       action: "BULK_UPDATE",
       entityType: "Fee",
-      details: `Bulk saved fee records (${updates.length} updates).`,
+      details: bulkFeeAuditText(r),
       academicYear: req.viewingYear
     });
-
-    res.json({ success: true, message: "Bulk fees updated successfully" });
+    const note = r.skipped.length ? ` ${r.skipped.length} skipped (${r.skipped.slice(0, 3).join("; ")}${r.skipped.length > 3 ? "..." : ""}).` : "";
+    res.json({ success: true, message: `Bulk fees updated: ${r.saved.length} saved, ${r.deleted.length} deleted.${note}` });
   } catch (err) {
     console.error("Error saving bulk fees:", err);
     res.status(500).json({ success: false, message: "Error saving bulk fees" });
@@ -803,14 +861,18 @@ exports.deleteFee = async (req, res) => {
       req.session.error = "Fee record not found.";
       return res.redirect('/teacher/manage_fees');
     }
-    
+    if (!(req.viewingBatches || []).map(String).includes(String(fee.batch))) {
+      req.session.error = "You are not allowed to delete this fee record.";
+      return res.redirect('/teacher/manage_fees');
+    }
+
     await Fee.findByIdAndDelete(feeId);
     
     await logAudit(req, {
       action: "DELETE",
       entityType: "Fee",
       entityId: feeId,
-      details: `Deleted fee record for ${fee.studentName} (${fee.month} ${fee.year}, ₹${fee.amount})`,
+      details: `Deleted fee record for ${fee.studentName} (${fee.studentId}): ${fee.month} ${fee.year}, ₹${fee.amount}, ${fee.status}${fee.method ? `, ${fee.method}` : ""}${fee.datePaid ? `, paid ${new Date(fee.datePaid).toISOString().slice(0, 10)}` : ""}${fee.receiptNo ? `, receipt ${fee.receiptNo}` : ""}${fee.razorpay_payment_id ? `, Razorpay ${fee.razorpay_payment_id}` : ""}`,
       academicYear: req.viewingYear
     });
 

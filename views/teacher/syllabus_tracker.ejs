@@ -268,7 +268,7 @@
                       <div 
                         class="chapter-pill status-${status}" 
                         data-batch="${batch.id}"
-                        data-subject="${subject}" 
+                        data-subject="${escapeHtml(subject)}" 
                         data-chapter="${i}" 
                         data-status="${status}"
                         ondblclick="toggleStatus(this)"
@@ -295,7 +295,7 @@
                     studentRowsHtml += `
                       <div class="student-progress-row">
                         <div class="student-progress-summary" onclick="toggleStudentChapters('${rowId}')">
-                          <span class="student-progress-name">${s.studentName}</span>
+                          <span class="student-progress-name">${escapeHtml(s.studentName)}</span>
                           <span class="student-progress-bar-track">
                             <span class="student-progress-bar-fill" style="width:${pct}%"></span>
                           </span>
@@ -309,14 +309,14 @@
                   });
 
                   subjectCardsHtml += `
-                    <div class="stat-card subject-card" data-subject="${subject}">
+                    <div class="stat-card subject-card" data-subject="${escapeHtml(subject)}">
                       <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-bold font-mono tracking-tight" style="color: var(--fg);">${batch.name} - ${subject}</h2>
+                        <h2 class="text-xl font-bold font-mono tracking-tight" style="color: var(--fg);">${escapeHtml(batch.name)} - ${escapeHtml(subject)}</h2>
                         <div class="flex items-center gap-2">
-                          <button onclick="updateChapterCount(this, '${batch.id}', '${subject}', 'remove')" class="w-8 h-8 rounded-full bg-theme-bg2 border border-theme-bd flex items-center justify-center text-theme-fg hover:bg-red-500 hover:text-white transition-colors disabled:opacity-50" ${totalChapters <= 1 ? 'disabled' : ''}>
+                          <button onclick="updateChapterCount(this, '${batch.id}', this.closest('.subject-card').dataset.subject, 'remove')" class="w-8 h-8 rounded-full bg-theme-bg2 border border-theme-bd flex items-center justify-center text-theme-fg hover:bg-red-500 hover:text-white transition-colors disabled:opacity-50" ${totalChapters <= 1 ? 'disabled' : ''}>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
                           </button>
-                          <button onclick="updateChapterCount(this, '${batch.id}', '${subject}', 'add')" class="w-8 h-8 rounded-full bg-theme-bg2 border border-theme-bd flex items-center justify-center text-theme-fg hover:bg-emerald-500 hover:text-white transition-colors">
+                          <button onclick="updateChapterCount(this, '${batch.id}', this.closest('.subject-card').dataset.subject, 'add')" class="w-8 h-8 rounded-full bg-theme-bg2 border border-theme-bd flex items-center justify-center text-theme-fg hover:bg-emerald-500 hover:text-white transition-colors">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                           </button>
                         </div>

@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanText, cleanMobile, cleanUrl, cleanPaperRef } = require("../utils/inputClean");
 
 const studyMaterialSchema = new mongoose.Schema(
   {
@@ -7,15 +8,15 @@ const studyMaterialSchema = new mongoose.Schema(
       ref: "Batch",
       required: true,
     },
-    subject: { type: String, required: true, trim: true },
+    subject: { type: String, required: true, trim: true, set: cleanText(80) },
     materialType: {
       type: String,
       required: true,
       enum: ["PDF", "Video", "Document", "Link", "Image", "textbook", "questionPaper", "notes"],
     },
-    description: { type: String, trim: true },
-    filePath: { type: String },
-    url: { type: String, trim: true },
+    description: { type: String, trim: true, set: cleanText(500) },
+    filePath: { type: String, set: cleanUrl },
+    url: { type: String, trim: true, set: cleanUrl },
   },
   { timestamps: true }
 );

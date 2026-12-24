@@ -66,6 +66,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (result.status === "success") {
               alert("Payment successful!");
               window.location.href = "/student/dashboard";
+            } else if (result.status === "pending") {
+              alert(result.message || "Your payment was received and is being recorded. Please check your fee page shortly.");
+              window.location.href = "/student/fee_payment";
             } else {
               alert("Payment verification failed. Please contact support.");
               enableButton();

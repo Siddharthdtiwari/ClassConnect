@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanText, cleanMobile, cleanUrl, cleanPaperRef } = require("../utils/inputClean");
 
 const userSchema = new mongoose.Schema(
   {
@@ -8,15 +9,15 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
     studentId: { type: String, required: true },
-    studentName: { type: String, required: true, trim: true },
-    email: { type: String, trim: true, lowercase: true },
+    studentName: { type: String, required: true, trim: true, set: cleanText(100) },
+    email: { type: String, trim: true, lowercase: true, set: cleanText(120) },
     password: {
       type: String,
       required: true,
       minlength: 8,
       select: false,
     },
-    mobileNo: { type: String, required: true, trim: true },
+    mobileNo: { type: String, required: true, trim: true, set: cleanMobile },
     // A batch (e.g. "6th") can be run as two separate sessions in the same
     // standard -- this subdivides it without needing a whole extra Batch.
     session: { type: String, enum: ["Morning", "Evening", "NA"], default: "NA" },

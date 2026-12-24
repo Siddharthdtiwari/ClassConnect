@@ -128,6 +128,34 @@ exports.processDeleteTest = async (req, res) => {
   }
 };
 
+exports.processBulkDeleteTests = async (req, res) => {
+  try {
+    const ids = [...new Set([].concat(req.body.ids || []).map(String))].filter(id => mongoose.Types.ObjectId.isValid(id));
+    if (!ids.length) return res.status(400).json({ success: false, message: "No tests selected." });
+    if (ids.length > 200) return res.status(400).json({ success: false, message: "Select at most 200 tests at a time." });
+
+    const allowed = (req.viewingBatches || []).map(String);
+    const tests = await Test.find({ _id: { $in: ids }, batch: { $in: allowed } }).select("_id batch").lean();
+    if (!tests.length) return res.status(404).json({ success: false, message: "No matching tests found." });
+
+    const testIds = tests.map(t => t._id);
+    await Test.deleteMany({ _id: { $in: testIds } });
+    await Score.deleteMany({ testId: { $in: testIds } });
+    for (const b of new Set(tests.map(t => String(t.batch)))) await User.recalculatePoints(b);
+
+    await logAudit(req, {
+      action: "DELETE",
+      entityType: "Test",
+      details: `Bulk deleted ${tests.length} test(s)`,
+      academicYear: req.viewingYear
+    });
+    res.json({ success: true, deleted: tests.length });
+  } catch (err) {
+    console.error("Bulk delete tests error:", err);
+    res.status(500).json({ success: false, message: "Failed to delete tests." });
+  }
+};
+
 exports.renderManageScore = async (req, res) => {
   try {
     const batches = await Batch.find({ academicYear: req.viewingYear });
@@ -202,10 +230,32 @@ exports.apiSaveScores = async (req, res) => {
       return res.status(404).json({ error: "Test not found" });
     }
 
+    if (!(req.viewingBatches || []).map(String).includes(String(test.batch))) {
+      return res.status(403).json({ success: false, message: "Not authorized for this batch" });
+    }
+    if (scores.length > 1000) {
+      return res.status(400).json({ success: false, message: "Too many rows in one save." });
+    }
+    // A mark must be blank (absent) or between 0 and the test's total; reject the whole save so nothing is half-written.
+    const bad = scores.filter(s => s.score !== null && s.score !== undefined && !(typeof s.score === "number" && Number.isFinite(s.score) && s.score >= 0 && s.score <= test.totalMarks));
+    if (bad.length) {
+      return res.status(400).json({ success: false, message: `Marks must be between 0 and ${test.totalMarks}. Check: ${bad.slice(0, 5).map(b => b.studentId).join(", ")}${bad.length > 5 ? ` and ${bad.length - 5} more` : ""}.` });
+    }
+
+    // Look everything up once instead of once per student.
+    const rows = scores.filter(r => r && typeof r === "object" && typeof r.studentId === "string");
+    const ids = [...new Set(rows.map(r => r.studentId))];
+    const [students, existing] = await Promise.all([
+      User.find({ studentId: { $in: ids }, batch: test.batch }),
+      Score.find({ testId: test._id, studentId: { $in: ids } }).select("studentId score").lean(),
+    ]);
+    const studentMap = new Map(students.map(st => [st.studentId, st]));
+    const previous = new Map(existing.map(e => [e.studentId, e.score]));
+
     const operations = [];
     const emailsToSend = [];
-    for (const s of scores) {
-      const student = await User.findOne({ studentId: s.studentId, batch: test.batch });
+    for (const s of rows) {
+      const student = studentMap.get(s.studentId);
       if (!student) continue;
 
       const percentage = calculatePercentage(s.score, test.totalMarks);
@@ -225,8 +275,12 @@ exports.apiSaveScores = async (req, res) => {
           upsert: true
         }
       });
-      
-      if (student.email) {
+
+      // Only tell a student about a mark that is new or has changed, so saving the sheet
+      // again after fixing one typo does not re-send everyone's email.
+      const hasMark = s.score !== null && s.score !== undefined;
+      const changed = !previous.has(s.studentId) || previous.get(s.studentId) !== s.score;
+      if (student.email && hasMark && changed) {
         emailsToSend.push({
           email: student.email,
           name: student.studentName,
@@ -242,26 +296,27 @@ exports.apiSaveScores = async (req, res) => {
       await logAudit(req, {
         action: "BULK_UPDATE",
         entityType: "Score",
-        details: `Saved scores for test: ${test.testName}`,
+        details: `Saved scores for test: ${test.testName} (${operations.length} students, ${emailsToSend.length} new or changed marks)`,
         academicYear: req.viewingYear
       });
-      
-      // Send emails asynchronously but wait for them to finish before responding in Serverless env
+
+      // Points first: the marks are what matter. Emails are slow (the mail transport sends
+      // one message per second) and must never be able to stop the leaderboard updating.
+      await User.recalculatePoints(test.batch);
+
       await Promise.all(emailsToSend.map(record => {
         const logMeta = { studentRef: record.studentRef, academicYear: req.viewingYear };
         return sendTestMarks(
-          record.email, 
-          record.name, 
-          test.testName, 
-          test.subject, 
-          record.score, 
-          test.totalMarks, 
-          record.percentage, 
+          record.email,
+          record.name,
+          test.testName,
+          test.subject,
+          record.score,
+          test.totalMarks,
+          record.percentage,
           logMeta
         ).catch(e => console.error("Failed to send test marks email:", e));
       }));
-
-      await User.recalculatePoints(test.batch);
     }
 
     res.json({ success: true, message: "Scores saved successfully!" });
@@ -610,26 +665,39 @@ exports.processAddTest = async (req, res) => {
       return res.status(400).json({ success: false, message: "Please upload a question paper file or provide a link." });
     }
 
-    const newTest = new Test({
-      testName,
-      batch: batchId,
-      subject,
-      topic: topic || "General",
-      totalMarks: totalMarks ? Number(totalMarks) : 100,
-      testDate: testDate || new Date(),
-      questionPaper: questionPaperUrl,
-      htmlContent: htmlContent ? sanitizeHtml(htmlContent, TEST_HTML_SANITIZE_OPTIONS) : ""
-    });
+    // The main batch plus any "also add to" batches, de-duplicated and limited to batches this user may manage.
+    const extra = [].concat(req.body.extraBatchIds || []);
+    const allowed = new Set((req.viewingBatches || []).map(String));
+    const batchIds = [...new Set([batchId, ...extra].filter(Boolean).map(String))]
+      .filter(id => mongoose.Types.ObjectId.isValid(id));
+    if (!batchIds.length || batchIds.some(id => !allowed.has(id))) {
+      return res.status(403).json({ success: false, message: "You can only add tests to your own batches." });
+    }
 
-    await newTest.save();
+    const cleanHtml = htmlContent ? sanitizeHtml(htmlContent, TEST_HTML_SANITIZE_OPTIONS) : "";
+    const created = [];
+    for (const id of batchIds) {
+      const newTest = new Test({
+        testName,
+        batch: id,
+        subject,
+        topic: topic || "General",
+        totalMarks: totalMarks ? Number(totalMarks) : 100,
+        testDate: testDate || new Date(),
+        questionPaper: questionPaperUrl,
+        htmlContent: cleanHtml
+      });
+      await newTest.save();
+      created.push(newTest);
+    }
     await logAudit(req, {
       action: "CREATE",
       entityType: "Test",
-      entityId: newTest._id,
-      details: `Created new test: ${testName}`,
+      entityId: created[0]._id,
+      details: created.length === 1 ? `Created new test: ${testName}` : `Created test "${testName}" in ${created.length} batches`,
       academicYear: req.viewingYear
     });
-    res.json({ success: true, message: "Test added successfully!" });
+    res.json({ success: true, message: created.length === 1 ? "Test added successfully!" : `Test added to ${created.length} batches!` });
   } catch (err) {
     console.error("Add test process error:", err);
     res.status(500).json({ success: false, message: "Failed to add test." });

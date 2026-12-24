@@ -221,6 +221,7 @@
                 <table class="data-table">
                   <thead>
                     <tr>
+                      <th class="w-10"><input type="checkbox" class="bulk-all accent-purple-500" aria-label="Select all tests in <%= cls %>"></th>
                       <th class="text-left">Test Name</th>
                       <th class="text-left">Subject</th>
                       <th class="text-left">Topic</th>
@@ -233,6 +234,7 @@
                   <tbody>
                     <% byClass[cls].forEach(test => { %>
                     <tr class="test-row hover:bg-theme-bgch/50 transition-all">
+                      <td><input type="checkbox" class="bulk-chk accent-purple-500" value="<%= test._id %>" aria-label="Select <%= test.testName %>"></td>
                       <td>
                         <div class="font-bold text-theme-fg search-name leading-snug"><%= test.testName %></div>
                       </td>
@@ -311,6 +313,25 @@
         </div>
 
         <!-- =================== ADD TEST MODAL =================== -->
+        <div id="bulk-bar" class="bulk-bar hidden" role="region" aria-label="Bulk actions">
+          <span class="bulk-bar-count text-sm font-bold text-theme-fg"><span id="bulk-count">0</span> selected</span>
+          <button type="button" id="bulk-clear" class="text-xs font-bold uppercase tracking-wider font-mono text-theme-fdd hover:text-theme-fg">Clear</button>
+          <button type="button" id="bulk-delete" class="text-xs font-bold uppercase tracking-wider font-mono bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700">Delete selected</button>
+        </div>
+
+        <dialog id="bulk-del-dialog" aria-labelledby="bulk-del-title" class="rounded-2xl p-0 border border-theme-b text-theme-fg shadow-2xl" style="background:var(--bg2);max-width:28rem;width:calc(100vw - 2rem)">
+          <div class="p-6">
+            <h2 id="bulk-del-title" class="text-lg font-extrabold mb-1" style="color:var(--rt)"></h2>
+            <p class="text-sm text-theme-fdd mb-3">These tests and every mark entered for them will be deleted:</p>
+            <ul id="bulk-del-list" class="text-sm rounded-xl border border-theme-b p-3 max-h-56 overflow-y-auto grid gap-1"></ul>
+            <p class="text-xs mt-3 font-semibold" style="color:var(--rt)">This cannot be undone. Student points are recalculated afterwards.</p>
+            <div class="flex justify-end gap-3 mt-5">
+              <button type="button" id="bulk-del-cancel" class="px-4 py-2 text-sm font-bold rounded-lg border border-theme-b hover:bg-theme-bgch/50">Cancel</button>
+              <button type="button" id="bulk-del-ok" class="px-4 py-2 text-sm font-bold rounded-lg text-white bg-red-600 hover:bg-red-700">Delete</button>
+            </div>
+          </div>
+        </dialog>
+
         <div class="modal-overlay" id="add-test-modal">
           <div class="modal-box max-w-md" style="background: var(--bgc); border: 1px solid var(--bd); border-radius: 18px; padding: 24px;">
             
@@ -350,6 +371,20 @@
                     </select>
                   </div>
                 </div>
+
+                <% if (batches.length > 1) { %>
+                <fieldset class="border border-theme-b rounded-lg px-3 py-2.5">
+                  <legend class="px-1 text-[0.62rem] font-bold text-theme-fdd font-mono uppercase tracking-widest">Also add to (optional)</legend>
+                  <div id="add-extra-batches" class="flex flex-wrap gap-x-4 gap-y-1.5">
+                    <% batches.forEach(batch => { %>
+                    <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-theme-fg cursor-pointer" data-batch="<%= batch._id %>">
+                      <input type="checkbox" name="extraBatchIds" value="<%= batch._id %>" class="accent-purple-500"> <%= batch.name %>
+                    </label>
+                    <% }) %>
+                  </div>
+                  <p class="mt-1.5 text-[0.7rem] text-theme-fdd">Creates the same test (same name, subject, marks, date and paper) in each ticked batch.</p>
+                </fieldset>
+                <% } %>
 
                 <div>
                   <label for="add-topic" class="block text-[0.62rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Topic</label>
@@ -475,7 +510,15 @@
   </div>
 
   <script>
+    const CSRF_TOKEN = "<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>";
     function handleBatchChange(selectEl, subjectSelectId) {
+      if (selectEl.id === 'add-batchId') {
+        document.querySelectorAll('#add-extra-batches label').forEach(l => {
+          const same = l.dataset.batch === selectEl.value;
+          l.classList.toggle('hidden', same);
+          if (same) l.querySelector('input').checked = false;
+        });
+      }
       const option = selectEl.options[selectEl.selectedIndex];
       const batchName = option ? option.text : '';
       const subjectDropdown = document.getElementById(subjectSelectId);
@@ -630,6 +673,66 @@
           showFormMessage('add-message-box', 'Network Error: Failed to submit test', 'error');
         }
       });
+
+      // Bulk select and delete
+      (function () {
+        const bar = document.getElementById('bulk-bar');
+        const countEl = document.getElementById('bulk-count');
+        const chks = () => Array.from(document.querySelectorAll('.bulk-chk'));
+        const refresh = () => {
+          const n = chks().filter(c => c.checked).length;
+          countEl.textContent = n;
+          bar.classList.toggle('hidden', n === 0);
+          document.querySelectorAll('.bulk-all').forEach(a => {
+            const own = Array.from(a.closest('table').querySelectorAll('.bulk-chk'));
+            a.checked = own.length > 0 && own.every(c => c.checked);
+            a.indeterminate = !a.checked && own.some(c => c.checked);
+          });
+        };
+        document.addEventListener('change', e => {
+          if (e.target.classList.contains('bulk-chk')) refresh();
+          if (e.target.classList.contains('bulk-all')) {
+            // only rows currently visible (search may hide some)
+            e.target.closest('table').querySelectorAll('.bulk-chk').forEach(c => {
+              if (!c.closest('tr').classList.contains('hidden') && c.closest('tr').style.display !== 'none') c.checked = e.target.checked;
+            });
+            refresh();
+          }
+        });
+        document.getElementById('bulk-clear').addEventListener('click', () => { chks().forEach(c => c.checked = false); refresh(); });
+        const dlg = document.getElementById('bulk-del-dialog');
+        document.getElementById('bulk-delete').addEventListener('click', () => {
+          const sel = chks().filter(c => c.checked);
+          if (!sel.length) return;
+          document.getElementById('bulk-del-title').textContent = 'Delete ' + sel.length + ' test' + (sel.length === 1 ? '' : 's') + '?';
+          const ul = document.getElementById('bulk-del-list'); ul.innerHTML = '';
+          sel.forEach(c => {
+            const tr = c.closest('tr');
+            const li = document.createElement('li');
+            const name = (tr.querySelector('.search-name') || {}).textContent || 'Test';
+            const sub = (tr.querySelector('.search-sub') || {}).textContent || '';
+            li.textContent = name.trim() + (sub.trim() ? ' (' + sub.trim() + ')' : '');
+            ul.appendChild(li);
+          });
+          dlg.showModal(); document.getElementById('bulk-del-cancel').focus();
+        });
+        document.getElementById('bulk-del-cancel').addEventListener('click', () => dlg.close());
+        document.getElementById('bulk-del-ok').addEventListener('click', async () => {
+          const ids = chks().filter(c => c.checked).map(c => c.value);
+          if (!ids.length) { dlg.close(); return; }
+          const btn = document.getElementById('bulk-del-ok'); btn.disabled = true;
+          try {
+            const res = await fetch('/teacher/bulk_delete_tests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+              body: JSON.stringify({ ids })
+            });
+            const out = await res.json();
+            if (!out.success) throw new Error(out.message || 'Failed');
+            window.location.reload();
+          } catch (err) { dlg.close(); alert('Could not delete: ' + err.message); btn.disabled = false; }
+        });
+      })();
 
       // Edit Test AJAX submission
       document.getElementById("edit-test-form").addEventListener("submit", async function(e) {

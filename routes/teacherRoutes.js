@@ -57,6 +57,7 @@ router.get("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin,
 router.post("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, upload.single("profilePhoto"), catchAsync(studentController.processEditProfile));
 router.get("/teacher/view_profile/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderViewProfile));
 router.get("/teacher/bulk_add_students", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderBulkAddStudents));
+router.post("/teacher/bulk_student_status", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(studentController.processBulkStudentStatus));
 router.post("/teacher/toggle_active/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.toggleActiveStatus));
 router.post("/teacher/bulk_save_students", ensureDBConnection, requireTeacherLogin, express.json({ limit: '10mb' }), catchAsync(studentController.processBulkSaveStudents));
 router.get("/teacher/bulk_student_reports", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.generateBulkStudentReports));
@@ -76,7 +77,7 @@ router.post("/teacher/bulk_save_attendance", ensureDBConnection, requireTeacherL
 
 // Fee Management
 router.get("/teacher/manage_fees", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, catchAsync(feeController.renderManageFees));
-router.post("/teacher/manage_fees/delete/:id", ensureDBConnection, requireTeacherLogin, requireAdminOnly, catchAsync(feeController.deleteFee));
+router.post("/teacher/manage_fees/delete/:id", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, catchAsync(feeController.deleteFee));
 router.post("/teacher/add_fees", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, catchAsync(feeController.processAddFees));
 router.post("/teacher/fee_month_na", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, express.json({ limit: '10mb' }), catchAsync(feeController.setMonthApplicability));
 router.get("/teacher/revenue_report", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, catchAsync(feeController.renderRevenueReport));
@@ -92,6 +93,7 @@ router.get("/teacher/fee_summary/:id", ensureDBConnection, requireTeacherLogin, 
 router.get("/teacher/manage_tests", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderManageTests));
 router.get("/teacher/generate_paper", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderGeneratePaper));
 router.post("/teacher/add_test", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processAddTest));
+router.post("/teacher/bulk_delete_tests", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(testController.processBulkDeleteTests));
 router.post("/teacher/delete_test/:id", ensureDBConnection, requireTeacherLogin, catchAsync(testController.processDeleteTest));
 router.post("/teacher/edit_test/:id", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processEditTest));
 router.get("/teacher/manage_score", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderManageScore));

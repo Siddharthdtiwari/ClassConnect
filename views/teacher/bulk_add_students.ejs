@@ -302,14 +302,14 @@
             tbody.innerHTML += `
               <tr class="border-b border-theme-bd">
                 <td class="text-theme-fdd text-xs font-mono">${index + 1}</td>
-                <td class="font-bold text-theme-fg">${row.studentName || '<span class="text-brand-red font-semibold">Missing</span>'}</td>
-                <td class="font-mono text-xs text-theme-pt font-bold">${row.studentId || '<span class="text-brand-red font-semibold">Missing</span>'}</td>
-                <td class="text-xs text-theme-fd">${row.batchId || '<span class="text-brand-red font-semibold">Missing</span>'}</td>
-                <td class="text-xs text-theme-fd">${row.mobileNo || '<span class="text-brand-red font-semibold">Missing</span>'}</td>
-                <td class="text-theme-fg font-semibold">&#8377;${row.monthlyFee || '0'}</td>
-                <td class="text-xs text-theme-fdd">${row.email || '—'}</td>
-                <td class="text-xs text-theme-fdd">${row.admissionDate || '—'}</td>
-                <td class="text-xs text-theme-fdd">${row.session || 'NA'}</td>
+                <td class="font-bold text-theme-fg">${row.studentName ? escapeHtml(row.studentName) : '<span class="text-brand-red font-semibold">Missing</span>'}</td>
+                <td class="font-mono text-xs text-theme-pt font-bold">${row.studentId ? escapeHtml(row.studentId) : '<span class="text-brand-red font-semibold">Missing</span>'}</td>
+                <td class="text-xs text-theme-fd">${row.batchId ? escapeHtml(row.batchId) : '<span class="text-brand-red font-semibold">Missing</span>'}</td>
+                <td class="text-xs text-theme-fd">${row.mobileNo ? escapeHtml(row.mobileNo) : '<span class="text-brand-red font-semibold">Missing</span>'}</td>
+                <td class="text-theme-fg font-semibold">&#8377;${escapeHtml(row.monthlyFee || '0')}</td>
+                <td class="text-xs text-theme-fdd">${row.email ? escapeHtml(row.email) : '—'}</td>
+                <td class="text-xs text-theme-fdd">${row.admissionDate ? escapeHtml(row.admissionDate) : '—'}</td>
+                <td class="text-xs text-theme-fdd">${row.session ? escapeHtml(row.session) : 'NA'}</td>
                 <td class="text-xs text-theme-fdd">${row.isActive === undefined || row.isActive === '' ? 'true' : row.isActive}</td>
               </tr>
             `;

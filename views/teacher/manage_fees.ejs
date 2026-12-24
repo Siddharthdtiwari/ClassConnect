@@ -300,7 +300,8 @@
                                   <svg xmlns="http://www.w3.org/2000/svg" width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                                 </a>
                               <% } %>
-                              <form method="POST" action="/teacher/manage_fees/delete/<%= record.feeId %>" class="inline" onsubmit="return confirm('Are you sure you want to delete this fee record? This cannot be undone.');">
+                              <form method="POST" action="/teacher/manage_fees/delete/<%= record.feeId %>" class="inline fee-del-form"
+                                data-student="<%= student.studentName %>" data-sid="<%= student.studentId %>" data-month="<%= month %>" data-amount="<%= record.amount.toLocaleString('en-IN') %>" data-method="<%= record.method || '' %>" data-date="<%= formatDate(record.datePaid, {day:'numeric',month:'short',year:'numeric'}) %>">
                                 <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                                 <button type="submit" class="btn-icon-sm text-[7px] bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white border border-rose-500/20 p-1 rounded flex items-center justify-center transition-colors font-bold uppercase" title="Delete Fee">
                                   <svg xmlns="http://www.w3.org/2000/svg" width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
@@ -513,6 +514,19 @@
     </div>
   </div>
 
+
+  <dialog id="fee-del-dialog" aria-labelledby="fee-del-title" class="rounded-2xl p-0 border border-theme-b text-theme-fg shadow-2xl" style="background:var(--bg2);max-width:26rem;width:calc(100% - 2rem)">
+    <div class="p-6">
+      <h2 id="fee-del-title" class="text-lg font-extrabold mb-1" style="color:var(--rt)">Delete this fee payment?</h2>
+      <p class="text-sm text-theme-fdd mb-4">You are about to permanently delete:</p>
+      <dl id="fee-del-details" class="text-sm rounded-xl border border-theme-b p-4 grid gap-1.5" style="grid-template-columns:auto 1fr;column-gap:1rem"></dl>
+      <p class="text-xs text-theme-fdd mt-3">The receipt link for this payment will stop working. This cannot be undone.</p>
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" id="fee-del-cancel" class="px-4 py-2 text-sm font-bold rounded-lg border border-theme-b hover:bg-theme-bgch/50">Cancel</button>
+        <button type="button" id="fee-del-confirm" class="px-4 py-2 text-sm font-bold rounded-lg bg-red-600 text-white hover:bg-red-700">Delete</button>
+      </div>
+    </div>
+  </dialog>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const searchInput = document.getElementById("student-search");
@@ -733,6 +747,36 @@
         });
       }
     });
+
+    // Confirm before deleting a fee payment: show exactly which one
+    (function () {
+      const dlg = document.getElementById('fee-del-dialog');
+      if (!dlg || !dlg.showModal) return;
+      let pending = null;
+      document.addEventListener('submit', (e) => {
+        const f = e.target.closest ? e.target.closest('.fee-del-form') : null;
+        if (!f || f.dataset.confirmed) return;
+        e.preventDefault();
+        pending = f;
+        const d = f.dataset, box = document.getElementById('fee-del-details');
+        box.innerHTML = '';
+        [['Student', d.student + (d.sid ? ' (' + d.sid + ')' : '')], ['Month', d.month], ['Amount', '\u20B9' + d.amount], ['Paid via', d.method], ['Paid on', d.date]]
+          .filter(r => r[1]).forEach(([k, v]) => {
+            const dt = document.createElement('dt'); dt.className = 'text-theme-fdd'; dt.textContent = k;
+            const dd = document.createElement('dd'); dd.className = 'font-bold'; dd.textContent = v;
+            box.append(dt, dd);
+          });
+        dlg.showModal();
+        document.getElementById('fee-del-cancel').focus();
+      });
+      document.getElementById('fee-del-cancel').addEventListener('click', () => { dlg.close(); pending = null; });
+      document.getElementById('fee-del-confirm').addEventListener('click', () => {
+        if (!pending) return;
+        pending.dataset.confirmed = '1';
+        const f = pending; pending = null; dlg.close(); f.submit();
+      });
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) { dlg.close(); pending = null; } });
+    })();
   </script>
 </body>
 

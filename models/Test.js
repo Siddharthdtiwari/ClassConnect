@@ -1,18 +1,19 @@
 const mongoose = require("mongoose");
+const { cleanText, cleanMobile, cleanUrl, cleanPaperRef } = require("../utils/inputClean");
 
 const testSchema = new mongoose.Schema(
   {
-    testName: { type: String, required: true, trim: true },
+    testName: { type: String, required: true, trim: true, set: cleanText(120) },
     batch: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Batch",
       required: true,
     },
-    subject: { type: String, required: true, trim: true },
-    topic: { type: String, required: true, trim: true },
+    subject: { type: String, required: true, trim: true, set: cleanText(80) },
+    topic: { type: String, required: true, trim: true, set: cleanText(160) },
     totalMarks: { type: Number, required: true, min: 1 },
     testDate: { type: Date, required: true },
-    questionPaper: { type: String, required: false },
+    questionPaper: { type: String, required: false, set: cleanPaperRef },
     htmlContent: { type: String, default: "" },
   },
   { timestamps: true }

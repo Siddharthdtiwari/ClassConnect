@@ -163,11 +163,11 @@
 
             if (item.type.toLowerCase() === "test") {
               mainTitle = item.testName || "Unnamed Test";
-              infoHtml = `<p class="text-xs font-mono text-theme-fd mt-1 uppercase tracking-wide">SUB: <span class="font-bold text-theme-fg">${item.subject}</span> &bull; TOPIC: ${item.topic}</p>`;
+              infoHtml = `<p class="text-xs font-mono text-theme-fd mt-1 uppercase tracking-wide">SUB: <span class="font-bold text-theme-fg">${escapeHtml(item.subject)}</span> &bull; TOPIC: ${escapeHtml(item.topic)}</p>`;
               typeBadge = `<span class="text-xs font-mono font-bold px-3 py-1 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/30 uppercase tracking-widest">Question Paper</span>`;
             } else {
               mainTitle = item.topic || item.subject;
-              infoHtml = `<p class="text-xs font-mono text-theme-fd mt-1 uppercase tracking-wide">SUB: <span class="font-bold text-theme-fg">${item.subject}</span></p>`;
+              infoHtml = `<p class="text-xs font-mono text-theme-fd mt-1 uppercase tracking-wide">SUB: <span class="font-bold text-theme-fg">${escapeHtml(item.subject)}</span></p>`;
               const typeLabels = { 
                 textbook: { bg: 'bg-blue-500/10', text: 'text-blue-500', border: 'border-blue-500/30', label: 'Textbook' }, 
                 notes: { bg: 'bg-green-500/10', text: 'text-green-500', border: 'border-green-500/30', label: 'Notes' } 
@@ -182,14 +182,14 @@
             <div class="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-xl sm:rounded-2xl icon-wrapper shadow-inner">${getIcon(item.type)}</div>
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap mb-2">${typeBadge}</div>
-                <p class="font-unbounded font-bold text-theme-fg text-base sm:text-lg leading-snug break-words">${mainTitle}</p>
+                <p class="font-unbounded font-bold text-theme-fg text-base sm:text-lg leading-snug break-words">${escapeHtml(mainTitle)}</p>
                 ${infoHtml}
             </div>
         </div>
         <div class="flex-shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
             ${
               item.filePath
-                ? `<a href="${item.filePath}" target="_blank" class="btn-primary w-full sm:w-auto text-xs py-2.5 px-5 shadow-lg flex items-center justify-center gap-2 font-bold uppercase tracking-wider"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>View</a>`
+                ? `<a href="${escapeHtml(safeHref(item.filePath))}" target="_blank" class="btn-primary w-full sm:w-auto text-xs py-2.5 px-5 shadow-lg flex items-center justify-center gap-2 font-bold uppercase tracking-wider"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>View</a>`
                 : `<span class="text-xs text-theme-fdd italic font-mono bg-theme-bg/50 px-3 py-1.5 rounded border border-theme-bd flex items-center justify-center">No file attached</span>`
             }
         </div>

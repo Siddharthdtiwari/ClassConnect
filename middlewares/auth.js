@@ -101,6 +101,12 @@ const requireStudentLogin = async (req, res, next) => {
       return renderError(req, res, 400, "No batch has been assigned to your account yet. Please contact your teacher or admin.");
     }
 
+    // A deactivated student may still log in, but every page except logout shows a
+    // "contact us to activate your profile" notice instead of their data.
+    if (student.isActive === false && req.path !== "/student/logout") {
+      return res.status(403).render("student/deactivated", { studentName: student.studentName });
+    }
+
     req.user = student;
     next();
   } catch (err) {

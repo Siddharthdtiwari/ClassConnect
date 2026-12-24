@@ -49,6 +49,20 @@
   </script>
   <script src="/js/background.js" defer></script>
   <script>
+    // Escape text before it is put into innerHTML / template strings. Names, subjects, links
+    // and similar come from people other than the viewer (students, other staff).
+    window.escapeHtml = function (v) {
+      return String(v == null ? '' : v).replace(/[&<>"'`]/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[ch];
+      });
+    };
+    // Only http(s) links may become an href; anything else (javascript:, data:) becomes "#".
+    window.safeHref = function (v) {
+      var t = String(v == null ? '' : v).trim();
+      return /^https?:\/\//i.test(t) ? t : '#';
+    };
+  </script>
+  <script>
     // Global fetch interceptor for CSRF protection
     const originalFetch = window.fetch;
     window.fetch = async function() {

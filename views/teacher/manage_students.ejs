@@ -226,6 +226,7 @@
                 <table class="data-table">
                   <thead>
                     <tr>
+                      <th class="w-10"><input type="checkbox" class="bulk-all accent-purple-500" aria-label="Select all students in <%= cls %>"></th>
                       <th class="text-left">Student Details</th>
                       <th class="text-left">Contact Information</th>
                       <th class="text-left">Monthly Fee</th>
@@ -235,6 +236,7 @@
                   <tbody>
                     <% byBatch[cls].forEach(student => { %>
                     <tr class="student-row hover:bg-theme-bgch/50 transition-all <%= student.isActive === false ? 'opacity-50 grayscale' : '' %>">
+                      <td><input type="checkbox" class="bulk-chk accent-purple-500" value="<%= student._id %>" data-name="<%= student.studentName %>" data-sid="<%= student.studentId %>" aria-label="Select <%= student.studentName %>"></td>
                       <td>
                         <div class="flex items-center gap-3.5">
                           <img src="<%= student.profilePhoto || 'https://placehold.co/96x96/ffffff/5d3a9b?text=' + encodeURIComponent(student.studentName.charAt(0)) %>" alt="Profile" class="w-10 h-10 rounded-full border border-theme-bd object-cover shadow-sm flex-shrink-0" />
@@ -402,8 +404,85 @@
     </div>
   </div>
 
+  <div id="bulk-bar" class="bulk-bar hidden" role="region" aria-label="Bulk actions">
+    <span class="bulk-bar-count text-sm font-bold text-theme-fg"><span id="bulk-count">0</span> selected</span>
+    <button type="button" id="bulk-clear" class="text-xs font-bold uppercase tracking-wider font-mono text-theme-fdd hover:text-theme-fg">Clear</button>
+    <button type="button" id="bulk-activate" class="text-xs font-bold uppercase tracking-wider font-mono border border-theme-b rounded-lg px-4 py-2 text-theme-pt hover:bg-theme-bgch/50">Activate</button>
+    <button type="button" id="bulk-deactivate" class="text-xs font-bold uppercase tracking-wider font-mono bg-red-600 text-white rounded-lg px-4 py-2 hover:bg-red-700">Deactivate</button>
+  </div>
+
+  <dialog id="bulk-dialog" aria-labelledby="bulk-dialog-title" class="rounded-2xl p-0 border border-theme-b text-theme-fg shadow-2xl" style="background:var(--bg2);max-width:28rem;width:calc(100% - 2rem)">
+    <div class="p-6">
+      <h2 id="bulk-dialog-title" class="text-lg font-extrabold mb-1"></h2>
+      <p id="bulk-dialog-lead" class="text-sm text-theme-fdd mb-3"></p>
+      <ul id="bulk-dialog-list" class="text-sm rounded-xl border border-theme-b p-3 max-h-56 overflow-y-auto grid gap-1"></ul>
+      <p id="bulk-dialog-note" class="text-xs text-theme-fdd mt-3"></p>
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" id="bulk-dialog-cancel" class="px-4 py-2 text-sm font-bold rounded-lg border border-theme-b hover:bg-theme-bgch/50">Cancel</button>
+        <button type="button" id="bulk-dialog-ok" class="px-4 py-2 text-sm font-bold rounded-lg text-white"></button>
+      </div>
+    </div>
+  </dialog>
+
   <script>
+    const CSRF_TOKEN = "<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>";
     document.addEventListener("DOMContentLoaded", () => {
+      // Bulk activate / deactivate with a named confirmation
+      (function () {
+        const bar = document.getElementById('bulk-bar'), countEl = document.getElementById('bulk-count');
+        const dlg = document.getElementById('bulk-dialog');
+        const chks = () => Array.from(document.querySelectorAll('.bulk-chk'));
+        const picked = () => chks().filter(c => c.checked);
+        const refresh = () => {
+          const n = picked().length;
+          countEl.textContent = n; bar.classList.toggle('hidden', n === 0);
+          document.querySelectorAll('.bulk-all').forEach(a => {
+            const own = Array.from(a.closest('table').querySelectorAll('.bulk-chk'));
+            a.checked = own.length > 0 && own.every(c => c.checked);
+            a.indeterminate = !a.checked && own.some(c => c.checked);
+          });
+        };
+        document.addEventListener('change', e => {
+          if (e.target.classList.contains('bulk-chk')) refresh();
+          if (e.target.classList.contains('bulk-all')) {
+            e.target.closest('table').querySelectorAll('.bulk-chk').forEach(c => { if (c.closest('tr').style.display !== 'none') c.checked = e.target.checked; });
+            refresh();
+          }
+        });
+        document.getElementById('bulk-clear').addEventListener('click', () => { chks().forEach(c => c.checked = false); refresh(); });
+
+        let mode = null;
+        function ask(active) {
+          const sel = picked(); if (!sel.length) return;
+          mode = active;
+          document.getElementById('bulk-dialog-title').textContent = (active ? 'Activate ' : 'Deactivate ') + sel.length + ' student' + (sel.length === 1 ? '' : 's') + '?';
+          document.getElementById('bulk-dialog-title').style.color = active ? 'var(--pt)' : 'var(--rt)';
+          document.getElementById('bulk-dialog-lead').textContent = active ? 'These students will get full access to their portal again:' : 'These students will be marked inactive. When they log in they will only see a message to contact the centre to activate their profile:';
+          const ul = document.getElementById('bulk-dialog-list'); ul.innerHTML = '';
+          sel.forEach(c => { const li = document.createElement('li'); li.className = 'font-semibold'; li.textContent = c.dataset.name + (c.dataset.sid ? ' (' + c.dataset.sid + ')' : ''); ul.appendChild(li); });
+          document.getElementById('bulk-dialog-note').textContent = active ? 'You can deactivate them again at any time.' : 'Nothing is deleted: fees, marks and attendance stay. They are also hidden from leaderboards and get no emails. You can activate them again at any time.';
+          const ok = document.getElementById('bulk-dialog-ok');
+          ok.textContent = active ? 'Activate' : 'Deactivate'; ok.style.background = active ? 'var(--p)' : '#dc2626';
+          dlg.showModal(); document.getElementById('bulk-dialog-cancel').focus();
+        }
+        document.getElementById('bulk-activate').addEventListener('click', () => ask(true));
+        document.getElementById('bulk-deactivate').addEventListener('click', () => ask(false));
+        document.getElementById('bulk-dialog-cancel').addEventListener('click', () => dlg.close());
+        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+        document.getElementById('bulk-dialog-ok').addEventListener('click', async () => {
+          const ok = document.getElementById('bulk-dialog-ok'); ok.disabled = true;
+          try {
+            const res = await fetch('/teacher/bulk_student_status', {
+              method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+              body: JSON.stringify({ ids: picked().map(c => c.value), isActive: mode })
+            });
+            const out = await res.json();
+            if (!out.success) throw new Error(out.message || 'Failed');
+            window.location.reload();
+          } catch (err) { alert('Could not update: ' + err.message); ok.disabled = false; dlg.close(); }
+        });
+      })();
+
       const searchInput = document.getElementById("student-search");
       const classSections = document.querySelectorAll(".class-section");
 

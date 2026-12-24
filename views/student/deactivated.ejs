@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Profile deactivated | Tuition Hub</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/images/logo.png">
+  <link href="/css/style.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+<body class="bg-theme-bg text-theme-fg font-sans min-h-screen flex items-center justify-center relative overflow-hidden">
+
+  <%- include('../partials/background') %>
+
+  <main class="relative z-10 text-center px-4 max-w-lg mx-auto py-10">
+    <div class="mb-8 flex justify-center">
+      <div class="w-28 h-28 flex items-center justify-center rounded-full shadow-2xl border-4 border-theme-b" style="background: var(--bg2);">
+        <svg class="w-14 h-14 text-theme-pt" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+        </svg>
+      </div>
+    </div>
+
+    <h1 class="text-2xl md:text-3xl font-unbounded font-bold text-theme-fg mb-4">Your profile is deactivated</h1>
+    <p class="text-theme-fd text-base leading-relaxed mb-2">
+      <% if (typeof studentName !== 'undefined' && studentName) { %>Hi <strong><%= studentName %></strong>, y<% } else { %>Y<% } %>our profile is currently deactivated.
+    </p>
+    <p class="text-theme-fd text-base leading-relaxed mb-8">Please contact us to activate your profile.</p>
+
+    <div class="rounded-2xl border border-theme-b p-5 mb-8" style="background: var(--bg2);">
+      <p class="text-xs font-mono uppercase tracking-widest text-theme-fdd mb-3">Contact Tuition Hub</p>
+      <p class="text-lg font-bold">
+        <a class="text-theme-pt underline" href="tel:+919967466955">+91 99674 66955</a>
+      </p>
+      <p class="text-lg font-bold mt-1">
+        <a class="text-theme-pt underline" href="tel:+918451826909">+91 84518 26909</a>
+      </p>
+    </div>
+
+    <a href="/student/logout" class="inline-flex items-center justify-center bg-theme-p hover:bg-theme-pt text-white font-unbounded font-bold py-3 px-8 rounded-xl shadow-lg transition-all">Log out</a>
+  </main>
+
+</body>
+</html>

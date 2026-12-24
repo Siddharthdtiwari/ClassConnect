@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const Razorpay = require("razorpay");
 const User = require("../../models/User");
 const Fee = require("../../models/Fee");
+const PaymentOrder = require("../../models/PaymentOrder");
 const { NA_STATUS } = require("../../utils/feeHelpers");
 const { logAudit } = require("../../utils/auditService");
 const { sendFeeReceipt } = require("../../utils/emailService");
@@ -121,30 +122,101 @@ exports.renderFeePayment = async (req, res) => {
   }
 };
 
+// ---------- Online payment (Razorpay) ----------
+// Rules enforced here, regardless of what the browser or the mobile app sends:
+//  * the amount of an order is decided and checked on the server: a whole number of
+//    months (n x the student's monthly fee), at most the number of months currently due;
+//  * every order is stored (PaymentOrder) against the student who created it, and a
+//    payment is only ever recorded for the student who owns that order;
+//  * the amount Razorpay actually captured must equal the order amount;
+//  * recording is idempotent: the months are fixed once, and a replay, a retry or the
+//    webhook arriving as well can never credit anything twice.
+
+const MONTHS = [
+  "May", "June", "July", "August", "September", "October",
+  "November", "December", "January", "February", "March", "April",
+];
+const CALENDAR_TO_ACADEMIC = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
+const FEE_DUE_DAY = 10;
+const PROCESSING_STALE_MS = 2 * 60 * 1000;
+
+// Months that are currently due for a student: elapsed months with no fee row at all
+// (a Paid, Pending or N/A row settles the month). Same rule the fee page shows.
+async function getDueMonths(student, now = new Date()) {
+  const currentAcademicIndex = CALENDAR_TO_ACADEMIC[now.getMonth()];
+  const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
+  const academicStartYear = student.batch && student.batch.academicYear
+    ? parseInt(student.batch.academicYear.split("-")[0], 10)
+    : (now.getMonth() >= 4 ? now.getFullYear() : now.getFullYear() - 1);
+  const yearFor = (idx) => (idx < 8 ? academicStartYear : academicStartYear + 1);
+
+  const fees = await Fee.find({ studentId: student.studentId, batch: student.batch._id }).select("month year").lean();
+  const due = [];
+  for (let idx = 0; idx < monthsElapsed; idx++) {
+    const year = yearFor(idx);
+    if (!fees.some((f) => f.month === MONTHS[idx] && Number(f.year) === year)) {
+      due.push({ month: MONTHS[idx], year });
+    }
+  }
+  return due;
+}
+
+function payerIdOf(req) {
+  return req.session?.userId || (req.user && req.user._id) || null;
+}
+
 exports.createOrder = async (req, res) => {
   try {
-    const { amount } = req.body;
-    if (!amount || amount <= 0) {
+    const payerId = payerIdOf(req);
+    const student = payerId ? await User.findById(payerId).populate("batch").lean() : null;
+    if (!student || !student.batch) {
+      return res.status(400).json({ error: "Your account is not set up for online payment. Please contact the centre." });
+    }
+
+    const monthlyFee = Number(student.monthlyFee || 0);
+    if (!Number.isInteger(monthlyFee) || monthlyFee <= 0) {
+      return res.status(400).json({ error: "Your monthly fee is not set yet. Please contact the centre." });
+    }
+    const amount = Number(req.body.amount);
+    if (!Number.isInteger(amount) || amount <= 0) {
       return res.status(400).json({ error: "Invalid amount" });
     }
-    const options = {
-      amount: Math.round(amount * 100),
+    if (amount % monthlyFee !== 0) {
+      return res.status(400).json({ error: `Amount must be a whole number of months (multiples of \u20B9${monthlyFee}).` });
+    }
+    const monthsCount = amount / monthlyFee;
+    const due = await getDueMonths(student);
+    if (due.length === 0) {
+      return res.status(400).json({ error: "No fee is due right now." });
+    }
+    if (monthsCount > due.length) {
+      return res.status(400).json({ error: `Only ${due.length} month(s) are due (\u20B9${due.length * monthlyFee}).` });
+    }
+
+    const order = await razorpay.orders.create({
+      amount: amount * 100,
       currency: "INR",
-      receipt: `receipt_order_${new Date().getTime()}`,
-    };
-    const order = await razorpay.orders.create(options);
-    if (!order) {
+      receipt: `rc_${Date.now()}`,
+      notes: { studentId: String(student.studentId), userId: String(student._id) },
+    });
+    if (!order || !order.id) {
       return res.status(500).json({ status: "failure", message: "Error creating order" });
     }
 
-    // Web sets req.session.userId; the JWT mobile API sets req.user.
-    const payerId = req.session?.userId || (req.user && req.user._id);
-    const student = payerId ? await User.findById(payerId).populate('batch').lean() : null;
+    await PaymentOrder.create({
+      orderId: order.id,
+      userId: student._id,
+      batch: student.batch._id,
+      amount,
+      monthlyFee,
+      monthsCount,
+    });
+
     await logAudit(req, {
       action: "SYSTEM_ACTION",
       entityType: "Fee",
-      details: `Payment order created for ₹${amount}${student ? ` (${student.studentName})` : ""} — order ${order.id}`,
-      academicYear: (student && student.batch && student.batch.academicYear) || "N/A",
+      details: `Payment order created for \u20B9${amount} (${monthsCount} month(s)) by ${student.studentName} \u2014 order ${order.id}`,
+      academicYear: student.batch.academicYear || "N/A",
       ...studentAttribution(req, student),
     });
 
@@ -155,167 +227,222 @@ exports.createOrder = async (req, res) => {
   }
 };
 
-exports.verifyPayment = async (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, amount } = req.body;
-  const secret = process.env.RAZORPAY_KEY_SECRET;
+/**
+ * Record a captured payment against its order. Safe to call any number of times, from
+ * verify-payment and from the webhook, concurrently or not.
+ * Returns { state }: recorded | busy | unknown | mismatch | failed.
+ */
+async function recordCapturedPayment({ req, order, payment, source, attribution }) {
+  // Cross-checks between what we asked for and what Razorpay says it captured.
+  if (payment.status !== "captured") return { state: "mismatch", reason: `payment status ${payment.status}` };
+  if (payment.order_id !== order.orderId) return { state: "mismatch", reason: "payment belongs to another order" };
+  if (Number(payment.amount) !== order.amount * 100) return { state: "mismatch", reason: "captured amount differs from the order" };
 
-  const shasum = crypto.createHmac("sha256", secret);
-  shasum.update(`${razorpay_order_id}|${razorpay_payment_id}`);
-  const digest = shasum.digest("hex");
+  if (order.status === "recorded") return { state: "recorded" };
 
-  if (digest === razorpay_signature) {
-    console.log("Payment is legitimate and verified.");
+  const claimed = await PaymentOrder.findOneAndUpdate(
+    {
+      orderId: order.orderId,
+      $or: [
+        { status: { $in: ["created", "failed"] } },
+        { status: "processing", processingAt: { $lt: new Date(Date.now() - PROCESSING_STALE_MS) } },
+      ],
+    },
+    { $set: { status: "processing", processingAt: new Date(), paymentId: payment.id, source, error: "" } },
+    { new: true }
+  );
+  if (!claimed) {
+    const current = await PaymentOrder.findOne({ orderId: order.orderId }).lean();
+    return { state: current && current.status === "recorded" ? "recorded" : "busy" };
+  }
 
-    // Declared here (not with const/let inside the try below) so it's still
-    // reachable from the catch block if something fails partway through —
-    // the failure log needs to know who was paying even when the payment
-    // itself couldn't be recorded.
-    let student;
-    try {
-      // Web portal sets req.session.userId; the JWT mobile API sets req.user (see routes/api/studentRoutes.js).
-      const payerId = req.session?.userId || (req.user && req.user._id);
-      student = await User.findById(payerId).populate('batch');
-      if (!student) {
-        throw new Error("Student not found for session.");
+  let student;
+  try {
+    student = await User.findById(claimed.userId).populate("batch");
+    if (!student || !student.batch) throw new Error("Student or batch no longer exists.");
+
+    // Fix the months once; a retry reuses them.
+    let months = (claimed.months || []).map((m) => ({ month: m.month, year: m.year }));
+    if (months.length === 0) {
+      const due = await getDueMonths(student);
+      months = due.slice(0, claimed.monthsCount);
+      if (months.length === 0) {
+        throw new Error("No months are due any more (already settled another way). Payment needs a manual refund or review.");
       }
+      await PaymentOrder.updateOne({ _id: claimed._id }, { $set: { months } });
+    }
 
-      const alreadyProcessed = await Fee.findOne({
-        razorpay_payment_id: razorpay_payment_id,
-        batch: student.batch._id,
-      });
-      if (alreadyProcessed) {
-        console.log(`Payment ${razorpay_payment_id} already recorded — skipping duplicate.`);
-        return res.json({ status: "success", orderId: razorpay_order_id, paymentId: razorpay_payment_id });
-      }
-
-      const months = [
-        "May", "June", "July", "August", "September", "October",
-        "November", "December", "January", "February", "March", "April"
-      ];
-      const calendarToAcademic = {
-        4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5,
-        10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11,
-      };
-
-      const now = new Date();
-      const currentMonthIndex = now.getMonth();
-      const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
-      const FEE_DUE_DAY = 10;
-      const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
-
-      // The HMAC signature above only proves (order_id, payment_id) came from Razorpay —
-      // it says nothing about the amount, which the client also controls. Fetch the
-      // actual captured payment from Razorpay's API rather than trusting req.body.amount,
-      // otherwise a client could pay a small amount and claim a large one was paid.
-      const razorpayPayment = await razorpay.payments.fetch(razorpay_payment_id);
-      if (razorpayPayment.status !== "captured") {
-        throw new Error(`Payment ${razorpay_payment_id} is not captured (status: ${razorpayPayment.status}).`);
-      }
-      const verifiedAmount = Math.floor(razorpayPayment.amount / 100); // paise -> rupees
-
-      const paidFees = await Fee.find({
-        studentId: student.studentId,
-        batch: student.batch._id,
-      }).lean();
-      const paidMonths = paidFees.map((f) => f.month);
-      const monthlyFee = student.monthlyFee || 1;
-      const amountPaid = verifiedAmount;
-      const monthsCount = Math.max(1, Math.floor(amountPaid / monthlyFee));
-
-      const dueMonths = [];
-      for (let i = 0; i < monthsElapsed && dueMonths.length < monthsCount; i++) {
-        const monthToCheck = months[i];
-        if (!paidMonths.includes(monthToCheck)) {
-          dueMonths.push(monthToCheck);
-        }
-      }
-
-      if (dueMonths.length === 0) {
-        dueMonths.push(months[calendarToAcademic[now.getMonth()]]);
-      }
-
-      let academicStartYear;
-      if (student.batch && student.batch.academicYear) {
-        academicStartYear = parseInt(student.batch.academicYear.split("-")[0]);
-      } else {
-        academicStartYear = currentMonthIndex >= 4 ? now.getFullYear() : now.getFullYear() - 1;
-      }
-      const yearForMonthIndex = (idx) => idx < 8 ? academicStartYear : academicStartYear + 1;
-      const perMonthAmount = Math.floor(amountPaid / dueMonths.length);
-
-      for (let i = 0; i < dueMonths.length; i++) {
-        const dueMonth = dueMonths[i];
-        const monthIdx = months.indexOf(dueMonth);
-        const feeYear = yearForMonthIndex(monthIdx);
-        
-        const feeData = {
+    const baseId = payment.id;
+    const created = [];
+    const skipped = [];
+    for (let i = 0; i < months.length; i++) {
+      const { month, year } = months[i];
+      const paymentRef = claimed.monthsCount > 1 ? `${baseId}-${i + 1}` : baseId;
+      try {
+        const fee = await new Fee({
           studentId: student.studentId,
           studentName: student.studentName,
           studentEmail: student.email || "",
           userRef: student._id,
-          month: dueMonth,
-          year: feeYear,
-          amount: perMonthAmount,
+          month,
+          year,
+          amount: claimed.monthlyFee,
           method: "Razorpay",
           status: "Paid",
           datePaid: new Date(),
-          batch: student.batch ? student.batch._id : null,
-        };
-        
-        feeData.razorpay_payment_id = dueMonths.length > 1 ? `${razorpay_payment_id}-${i + 1}` : razorpay_payment_id;
-        
-        const newFee = new Fee(feeData);
-        const savedFee = await newFee.save();
-        console.log(`Fee record created for ${dueMonth} — payment ID: ${razorpay_payment_id}`);
-        
-        if (student.email && Number(perMonthAmount) > 0) {
-          sendFeeReceipt(student.email, student.studentName, dueMonth, feeYear, perMonthAmount, {
-            fee: savedFee.toObject(),
-            student: student,
-          })
-            .catch(err => console.error("Fee receipt email failed:", err));
+          batch: student.batch._id,
+          razorpay_payment_id: paymentRef,
+        }).save();
+        created.push(fee);
+      } catch (err) {
+        if (err && err.code === 11000) {
+          // The month already has a row: ours from an earlier attempt (fine) or someone else's.
+          const existing = await Fee.findOne({ studentId: student.studentId, batch: student.batch._id, month, year }).lean();
+          if (!existing || existing.razorpay_payment_id !== paymentRef) skipped.push(`${month} ${year}`);
+        } else {
+          throw err;
         }
       }
-
-      await logAudit(req, {
-        action: "CREATE",
-        entityType: "Fee",
-        details: `Online payment of ₹${amountPaid} verified for ${student.studentName} — ${dueMonths.join(", ")} (Razorpay ${razorpay_payment_id})`,
-        academicYear: (student.batch && student.batch.academicYear) || "N/A",
-        ...studentAttribution(req, student),
-      });
-    } catch (dbError) {
-      console.error("Error saving fee to DB after payment verification:", dbError);
-      // Razorpay confirmed this payment as legitimate — a failure here means money has
-      // moved but our ledger may not reflect it, which is exactly the kind of gap this
-      // log exists to surface for manual reconciliation.
-      await logAudit(req, {
-        action: "SYSTEM_ACTION",
-        entityType: "Fee",
-        details: `Payment verified (order ${razorpay_order_id}, payment ${razorpay_payment_id}) but recording the fee failed: ${dbError.message}`,
-        academicYear: (student && student.batch && student.batch.academicYear) || "N/A",
-        ...studentAttribution(req, student),
-      });
     }
 
-    res.json({
-      status: "success",
-      orderId: razorpay_order_id,
-      paymentId: razorpay_payment_id,
+    await PaymentOrder.updateOne(
+      { _id: claimed._id },
+      { $set: { status: "recorded", recordedAt: new Date(), error: skipped.length ? `Skipped (already settled): ${skipped.join(", ")}` : "" } }
+    );
+
+    await logAudit(req, {
+      action: "CREATE",
+      entityType: "Fee",
+      details: `Online payment of \u20B9${claimed.amount} recorded for ${student.studentName} \u2014 ${months.map((m) => m.month).join(", ")} (Razorpay ${baseId}, ${source})${skipped.length ? `. NEEDS REVIEW: ${skipped.join(", ")} were already settled, part of this payment may need a refund` : ""}`,
+      academicYear: student.batch.academicYear || "N/A",
+      ...(attribution || studentAttribution(req, student)),
     });
-  } else {
-    console.warn(`Payment signature mismatch for order ${razorpay_order_id}, payment ${razorpay_payment_id}.`);
-    const payerId = req.session?.userId || (req.user && req.user._id);
-    const student = payerId ? await User.findById(payerId).populate('batch').lean() : null;
+
+    if (student.email) {
+      await Promise.allSettled(created.map((fee) =>
+        sendFeeReceipt(student.email, student.studentName, fee.month, fee.year, fee.amount, {
+          fee: fee.toObject(),
+          student,
+        })
+      ));
+    }
+    return { state: "recorded" };
+  } catch (err) {
+    console.error("Recording captured payment failed:", err);
+    await PaymentOrder.updateOne({ _id: claimed._id }, { $set: { status: "failed", error: String(err.message || err).slice(0, 300) } });
     await logAudit(req, {
       action: "SYSTEM_ACTION",
       entityType: "Fee",
-      details: `Payment verification FAILED — invalid signature (order ${razorpay_order_id}, payment ${razorpay_payment_id}, ₹${amount})`,
+      details: `Payment captured (order ${order.orderId}, payment ${payment.id}) but recording failed: ${err.message}. Needs manual reconciliation.`,
       academicYear: (student && student.batch && student.batch.academicYear) || "N/A",
+      ...(attribution || studentAttribution(req, student)),
+    });
+    return { state: "failed" };
+  }
+}
+
+exports.verifyPayment = async (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  const payerId = payerIdOf(req);
+
+  const isStr = (v) => typeof v === "string" && v.length > 0 && v.length < 100;
+  if (!isStr(razorpay_order_id) || !isStr(razorpay_payment_id) || !isStr(razorpay_signature) || !secret) {
+    return res.status(400).json({ status: "failure", message: "Invalid payment details." });
+  }
+
+  const expected = crypto.createHmac("sha256", secret).update(`${razorpay_order_id}|${razorpay_payment_id}`).digest("hex");
+  const given = Buffer.from(razorpay_signature, "utf8");
+  const wanted = Buffer.from(expected, "utf8");
+  const signatureOk = given.length === wanted.length && crypto.timingSafeEqual(given, wanted);
+
+  const student = payerId ? await User.findById(payerId).populate("batch").lean() : null;
+  const auditYear = (student && student.batch && student.batch.academicYear) || "N/A";
+
+  if (!signatureOk) {
+    console.warn(`Payment signature mismatch for order ${razorpay_order_id}.`);
+    await logAudit(req, {
+      action: "SYSTEM_ACTION",
+      entityType: "Fee",
+      details: `Payment verification FAILED \u2014 invalid signature (order ${razorpay_order_id}, payment ${razorpay_payment_id})`,
+      academicYear: auditYear,
       ...studentAttribution(req, student),
     });
-    res.status(400).json({ status: "failure", message: "Invalid signature." });
+    return res.status(400).json({ status: "failure", message: "Invalid signature." });
   }
+
+  // The order must exist and belong to the student who is verifying it.
+  const order = await PaymentOrder.findOne({ orderId: razorpay_order_id });
+  if (!order || !payerId || String(order.userId) !== String(payerId)) {
+    await logAudit(req, {
+      action: "SYSTEM_ACTION",
+      entityType: "Fee",
+      details: `Payment verification REJECTED \u2014 order ${razorpay_order_id} was not created by this student (payment ${razorpay_payment_id})`,
+      academicYear: auditYear,
+      ...studentAttribution(req, student),
+    });
+    return res.status(403).json({ status: "failure", message: "This payment does not belong to your account." });
+  }
+
+  let payment;
+  try {
+    payment = await razorpay.payments.fetch(razorpay_payment_id);
+  } catch (err) {
+    console.error("Razorpay payment fetch failed:", err);
+    return res.status(202).json({ status: "pending", message: "We could not confirm your payment yet. If money was deducted it will be recorded automatically; otherwise contact the centre." });
+  }
+
+  const result = await recordCapturedPayment({ req, order, payment, source: "verify" });
+  if (result.state === "recorded") {
+    return res.json({ status: "success", orderId: razorpay_order_id, paymentId: razorpay_payment_id });
+  }
+  if (result.state === "mismatch") {
+    await logAudit(req, {
+      action: "SYSTEM_ACTION",
+      entityType: "Fee",
+      details: `Payment verification REJECTED \u2014 ${result.reason} (order ${razorpay_order_id}, payment ${razorpay_payment_id})`,
+      academicYear: auditYear,
+      ...studentAttribution(req, student),
+    });
+    return res.status(400).json({ status: "failure", message: "Payment could not be verified." });
+  }
+  // busy (another request is recording it) or failed (will be retried by the webhook / needs review)
+  return res.status(202).json({
+    status: "pending",
+    message: "Your payment was received and is being recorded. Please check your fee page in a minute, or contact the centre quoting payment id " + razorpay_payment_id + ".",
+  });
+};
+
+// Razorpay -> server notification. Records payments whose browser never came back to
+// verify-payment (tab closed, network lost). Needs RAZORPAY_WEBHOOK_SECRET and the
+// webhook (events payment.captured / order.paid) configured in the Razorpay dashboard.
+exports.razorpayWebhook = async (req, res) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret) return res.status(503).json({ error: "Webhook not configured" });
+
+  const signature = req.get("x-razorpay-signature");
+  const raw = req.rawBody;
+  if (!signature || !raw) return res.status(400).json({ error: "Bad request" });
+  const expected = crypto.createHmac("sha256", secret).update(raw).digest("hex");
+  const a = Buffer.from(signature, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(400).json({ error: "Invalid signature" });
+
+  const event = req.body && req.body.event;
+  if (event !== "payment.captured" && event !== "order.paid") return res.json({ ok: true, ignored: event });
+  const payment = req.body.payload && req.body.payload.payment && req.body.payload.payment.entity;
+  if (!payment || !payment.order_id) return res.json({ ok: true, ignored: "no payment" });
+
+  const order = await PaymentOrder.findOne({ orderId: payment.order_id });
+  if (!order) return res.json({ ok: true, ignored: "unknown order" });
+
+  const attribution = { performedBy: "Razorpay webhook", performedById: "razorpay", userRole: "System" };
+  const result = await recordCapturedPayment({ req, order, payment, source: "webhook", attribution });
+  if (result.state === "failed" || result.state === "busy") {
+    // Non-2xx makes Razorpay retry later.
+    return res.status(500).json({ ok: false, state: result.state });
+  }
+  res.json({ ok: true, state: result.state });
 };
 
 exports.downloadReceipt = async (req, res) => {

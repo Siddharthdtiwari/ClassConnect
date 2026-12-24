@@ -243,7 +243,7 @@ router.get('/students', async (req, res) => {
   try {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
-    const students = await User.find({ batch: { $in: batchIds }, role: 'student' }).populate('batch').lean();
+    const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
     res.json({ students });
   } catch (err) {
     res.status(500).json({ error: 'Error loading students' });
@@ -271,8 +271,7 @@ router.post('/students', validate(createStudentSchema), async (req, res) => {
       email,
       password: hashedPassword,
       mobileNo,
-      monthlyFee: monthlyFee || 0,
-      role: 'student'
+      monthlyFee: monthlyFee || 0
     });
     
     await newStudent.save();
@@ -404,7 +403,7 @@ router.delete('/students/:id', requireAdminOnlyApi, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Student not found' });
     const student = await User.findById(req.params.id);
-    if (!student || student.role !== 'student') {
+    if (!student) {
       return res.status(404).json({ error: 'Student not found' });
     }
     await User.findByIdAndDelete(req.params.id);
@@ -566,34 +565,22 @@ router.get('/tests', async (req, res) => {
 });
 
 // Create New Test
-router.post('/tests', upload.single('questionPaperFile'), validate(createTestSchema), async (req, res) => {
-  try {
-    const { batchId, subject, testDate, totalMarks, testType } = req.body;
-    const academicYear = req.body.academicYear || calculateCurrentAcademicYear();
-    
-    let fileUrl = null;
-    if (req.file) {
-      const uploadRes = await uploadToCloudinary(req.file.buffer, "test-papers");
-      fileUrl = uploadRes.secure_url;
-    }
-
-    const test = new Test({
-      batch: batchId,
-      subject,
-      testDate: new Date(testDate),
-      totalMarks: Number(totalMarks),
-      testType: testType || 'Class Test',
-      fileUrl: fileUrl
-    });
-    await test.save();
-    
-    await logAudit(req, { action: 'CREATE', entityType: 'Test', entityId: test._id, details: `Created test for ${subject}`, academicYear , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
-    res.json({ success: true, test });
-  } catch (err) {
-    console.error('Error creating test:', err);
-    res.status(500).json({ error: 'Error creating test' });
+// The app has sent both naming styles over time (batchId/batch, testName/subject, testType/topic);
+// accept either, then use the same code as the website so both create tests identically.
+router.post('/tests', upload.single('questionPaperFile'), require('../../middlewares/batchContext').loadBatches, (req, res, next) => {
+  const b = req.body || {};
+  b.batchId = b.batchId || b.batch;
+  b.testName = b.testName || [b.subject, b.testType].filter(Boolean).join(' ') || undefined;
+  b.topic = b.topic || b.testType;
+  if (!b.questionPaperLink && !b.htmlContent && !req.file) {
+    // Phone app tests can be created without a paper: store a placeholder so the test still exists.
+    b.htmlContent = '<p>No question paper attached.</p>';
   }
-});
+  if (!b.batchId || !b.testName || !b.testDate || !b.subject) {
+    return res.status(400).json({ success: false, error: 'batchId, subject, testDate and a test name are required' });
+  }
+  next();
+}, testController.processAddTest);
 
 router.get('/tests/:batchId', async (req, res) => {
   try {
@@ -616,47 +603,20 @@ router.get('/scores/:batchId/:testId', async (req, res) => {
   }
 });
 
-router.post('/scores/:testId', async (req, res) => {
-  try {
-    const { scores } = req.body; // Array of { studentId, marksObtained }
-    const academicYear = req.body.academicYear || calculateCurrentAcademicYear();
-    if (!require('mongoose').Types.ObjectId.isValid(req.params.testId)) return res.status(404).json({ error: "Test not found" });
-    const test = await Test.findById(req.params.testId);
-    
-    if (!test) return res.status(404).json({ error: 'Test not found' });
-    
-    for (const scoreData of scores) {
-      const { studentId, marksObtained } = scoreData;
-      let scoreDoc = await Score.findOne({ testId: test._id, studentId });
-      
-      if (scoreDoc) {
-        scoreDoc.marksObtained = marksObtained;
-        scoreDoc.percentage = ((marksObtained / test.totalMarks) * 100).toFixed(2);
-      } else {
-        // Scope to the test's batch — studentId repeats across other batches/years.
-        const student = await User.findOne({ studentId, batch: test.batch });
-        if (!student) continue;
-
-        scoreDoc = new Score({
-          testId: test._id,
-          batch: test.batch,
-          studentId,
-          studentName: student.studentName,
-          totalMarks: test.totalMarks,
-          marksObtained,
-          percentage: ((marksObtained / test.totalMarks) * 100).toFixed(2)
-        });
-      }
-      await scoreDoc.save();
-    }
-    
-    await logAudit(req, { action: 'UPDATE', entityType: 'Score', details: `Updated scores for test ${test.subject}`, academicYear , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
-    res.json({ success: true, message: 'Scores saved successfully' });
-  } catch (err) {
-    console.error('Save scores error:', err);
-    res.status(500).json({ error: 'Error saving scores' });
-  }
-});
+// Accepts { scores: [{ studentId, score }] } (older app builds send marksObtained instead).
+router.post('/scores/:testId', require('../../middlewares/batchContext').loadBatches, (req, res, next) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.testId)) return res.status(404).json({ error: 'Test not found' });
+  const rows = Array.isArray(req.body.scores) ? req.body.scores : [];
+  req.body = {
+    testId: req.params.testId,
+    scores: rows.map(r => {
+      const raw = r.score !== undefined ? r.score : r.marksObtained;
+      const n = raw === '' || raw === null || raw === undefined ? null : Number(raw);
+      return { studentId: r.studentId, score: Number.isNaN(n) ? -1 : n };
+    })
+  };
+  next();
+}, testController.apiSaveScores);
 
 // ========== TIMETABLE ==========
 router.get('/timetable', async (req, res) => {
@@ -683,7 +643,7 @@ router.post('/timetable', async (req, res) => {
       batch: batchId,
       examDate: new Date(examDate),
       subject,
-      examType: examType || 'Internal Exam',
+      examType: examType || 'Class Test',
       chapters: chapters || 'All'
     });
     await entry.save();
@@ -852,7 +812,7 @@ router.get('/defaulters/fees', requireAdminOrOwnerApi, async (req, res) => {
     if (!month) return res.status(400).json({ error: 'Month is required' });
 
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
-    const allStudents = await User.find({ batch: { $in: batchIds }, role: 'student' }).populate('batch').lean();
+    const allStudents = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
     
     // Paid and N/A both settle a month — N/A means it was never owed.
     const settledFees = await Fee.find({ month, status: { $in: ['Paid', NA_STATUS] }, batch: { $in: batchIds } }).lean();
@@ -987,6 +947,7 @@ router.put('/students/:id', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Student not found' });
     const student = await User.findById(req.params.id);
     if (!student) return res.status(404).json({ error: 'Student not found' });
+    const before = { _id: student._id, studentId: student.studentId, batch: student.batch, studentName: student.studentName };
     if (password && String(password).trim() !== '') {
       student.password = await bcrypt.hash(String(password).trim(), 12);
     }
@@ -1003,6 +964,7 @@ router.put('/students/:id', async (req, res) => {
     if (batchId) student.batch = batchId;
     if (typeof isActive === 'boolean') student.isActive = isActive;
     await student.save();
+    await require('../../utils/studentRecords').migrateStudentRecords(before, student);
     await logAudit(req, { action: 'UPDATE', entityType: 'User', entityId: student._id, details: `Updated student: ${student.studentName}${typeof isActive === 'boolean' ? ` (${isActive ? 'Active' : 'Inactive'})` : ''}`, academicYear: calculateCurrentAcademicYear() , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
     res.json({ success: true, student });
   } catch (err) {
@@ -1043,13 +1005,15 @@ router.put('/tests/:id', async (req, res) => {
   }
 });
 
-router.delete('/tests/:id', async (req, res) => {
+router.delete('/tests/:id', require('../../middlewares/batchContext').loadBatches, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Test not found' });
     const test = await Test.findById(req.params.id);
     if (!test) return res.status(404).json({ error: 'Test not found' });
-    await Score.deleteMany({ test: test._id });
+    if (!(req.viewingBatches || []).map(String).includes(String(test.batch))) return res.status(403).json({ error: 'Not authorized for this batch' });
+    await Score.deleteMany({ testId: test._id });
     await Test.findByIdAndDelete(req.params.id);
+    await User.recalculatePoints(test.batch);
     await logAudit(req, { action: 'DELETE', entityType: 'Test', details: `Deleted test: ${test.subject}`, academicYear: calculateCurrentAcademicYear() , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
     res.json({ success: true });
   } catch (err) {
@@ -1208,7 +1172,7 @@ router.post('/bulk_save_attendance', async (req, res) => {
 router.get('/bulk_fees', requireAdminOrOwnerApi, async (req, res) => {
   try {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
-    const students = await User.find({ batch: { $in: req.viewingBatches }, role: 'student' }).lean();
+    const students = await User.find({ batch: { $in: req.viewingBatches } }).lean();
     const fees = await Fee.find({ batch: { $in: req.viewingBatches }, status: { $in: ['Paid', NA_STATUS] } }).lean();
 
     const months = ['May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March', 'April'];
@@ -1245,65 +1209,24 @@ router.get('/bulk_fees', requireAdminOrOwnerApi, async (req, res) => {
 
 router.post('/bulk_save', requireAdminOrOwnerApi, async (req, res) => {
   try {
-    const { updates } = req.body;
-    if (!updates || !Array.isArray(updates)) return res.status(400).json({ error: 'Missing updates array' });
+    const { updates } = req.body || {};
+    if (!Array.isArray(updates) || updates.length > 2000) return res.status(400).json({ error: 'Missing updates array' });
 
-    for (const update of updates) {
-      // studentId is only unique per (studentId, batch) — scoping every query by
-      // update.standard (the batch id, same field name the web bulk-save uses)
-      // instead of guessing req.viewingBatches[0] keeps this from touching a
-      // different student who happens to share the same studentId in another batch.
-      if (update.deleteAction) {
-        await Fee.findOneAndDelete({
-          studentId: update.studentId,
-          month: update.month,
-          year: update.year,
-          batch: update.standard,
-          status: { $ne: NA_STATUS }
-        });
-      } else {
-        let fee = await Fee.findOne({
-          studentId: update.studentId,
-          month: update.month,
-          year: update.year,
-          batch: update.standard
-        });
-
-        // Month is marked not-applicable — un-mark it on Manage Fees before collecting.
-        if (fee && fee.status === NA_STATUS) continue;
-
-        if (fee) {
-          fee.amount = update.amount;
-          fee.method = update.method;
-          fee.datePaid = new Date(update.datePaid);
-          fee.status = 'Paid';
-        } else {
-          fee = new Fee({
-            studentId: update.studentId,
-            studentName: update.studentName,
-            month: update.month,
-            year: update.year,
-            amount: update.amount,
-            method: update.method,
-            datePaid: new Date(update.datePaid),
-            status: 'Paid',
-            batch: update.standard
-          });
-        }
-        await fee.save();
-      }
-    }
+    // Same validated, batch-scoped logic as the web grid (controllers/teacher/feeController.js).
+    const feeController = require('../../controllers/teacher/feeController');
+    const r = await feeController.applyBulkFeeUpdates(updates, req.viewingBatches);
+    if (!r.ok) return res.status(400).json({ error: `Nothing was saved. ${r.errors.slice(0, 5).join('; ')}` });
 
     await logAudit(req, {
       action: 'BULK_UPDATE',
       entityType: 'Fee',
-      details: `Bulk saved fee records (${updates.length} updates, mobile app)`,
-      academicYear: calculateCurrentAcademicYear(),
+      details: feeController.bulkFeeAuditText(r, ' (mobile app)'),
+      academicYear: req.viewingYear || calculateCurrentAcademicYear(),
       performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId,
       userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'
     });
 
-    res.json({ success: true });
+    res.json({ success: true, saved: r.saved.length, deleted: r.deleted.length, skipped: r.skipped });
   } catch (err) {
     console.error('Bulk save fees error:', err);
     res.status(500).json({ error: 'Failed to save bulk fees' });

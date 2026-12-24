@@ -153,7 +153,11 @@ app.locals.formatDateTime = (date, opts = {}) =>
   date ? new Date(date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...opts }) : '';
 
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
-app.use(express.json({ limit: '10mb' }));
+// rawBody is kept only for the Razorpay webhook, whose signature is computed over the exact bytes sent.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/webhooks/razorpay')) req.rawBody = buf; }
+}));
 // images change rarely: let browsers keep them for a week
 app.use("/images", express.static(path.join(__dirname, "public", "images"), { maxAge: "7d" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -214,7 +218,8 @@ app.use((req, res, next) => {
 
   // Determine user role
   req.isStudent = req.session?.role === 'student';
-  req.isTeacher = req.session?.role === 'teacher';
+  // Every staff role (teacher, admin, owner) is staff: all of them may view other academic years.
+  req.isTeacher = ['teacher', 'admin', 'owner'].includes(req.session?.role);
 
   // Teachers can view different years via query param (?year=2023-2024)
   // Students ALWAYS see only the current year
@@ -454,6 +459,22 @@ app.use('/api', cors({
 
 // IMPORTANT: Vercel serverless cold starts need to ensure DB connection before handling API requests
 app.use('/api', ensureDBConnection);
+
+// Scheduled job (Vercel Cron calls this with "Authorization: Bearer <CRON_SECRET>").
+// 18:30 UTC is midnight in India. Fails closed if CRON_SECRET is not set.
+app.get('/api/cron/exam-reminders', require('./utils/catchAsync')(async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  const given = String(req.headers.authorization || '');
+  const expected = `Bearer ${secret}`;
+  const ok = secret && given.length === expected.length &&
+    require('crypto').timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  if (!ok) return res.status(401).json({ error: 'Unauthorized' });
+  const result = await require('./services/cronService').runExamReminders();
+  res.json({ success: true, ...result });
+}));
+
+// Razorpay -> server payment notification (signature-verified inside the handler; CSRF-exempt like all /api paths)
+app.post('/api/webhooks/razorpay', require('./utils/catchAsync')(require('./controllers/student/feeController').razorpayWebhook));
 
 app.use('/api/v1/auth', apiAuthRoutes);
 app.use('/api/v1/student', apiStudentRoutes);

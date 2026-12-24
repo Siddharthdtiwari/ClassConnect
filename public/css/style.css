@@ -608,6 +608,16 @@ html {
 }
 .modal-box { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #global-powered-by { z-index: 40 !important; }
+/* Floating bar for bulk actions: opaque (the theme card colour is see-through), above the
+   "Powered by" strip, and the strip steps aside while the bar is showing. */
+.bulk-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1rem;
+  background: var(--bg2); border: 1px solid var(--b, rgba(124,58,237,.35)); border-radius: .75rem; box-shadow: 0 10px 40px rgba(0,0,0,.45); padding: .75rem 1.25rem; max-width: calc(100vw - 1.5rem); }
+.bulk-bar.hidden { display: none; }
+.bulk-bar .bulk-bar-count { margin-right: auto; }
+@media (max-width: 640px) { .bulk-bar { left: .75rem; right: .75rem; transform: none; max-width: none; justify-content: space-between; } }
+body:has(.bulk-bar:not(.hidden)) #global-powered-by { display: none !important; }
+body:has(.bulk-bar:not(.hidden)) { padding-bottom: 5rem; }
 body:has(.modal-overlay.open, .modal.active) #global-powered-by { display: none !important; }
 @media (max-width: 768px) { #global-powered-by { display: none !important; } }
 

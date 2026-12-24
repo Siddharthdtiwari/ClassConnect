@@ -251,10 +251,10 @@
                         <span class="font-unbounded font-extrabold text-xl ${grade.text}">${grade.label}</span>
                       </div>
                       <div class="min-w-0">
-                        <p class="font-unbounded font-bold text-theme-fg text-lg truncate mb-2">${test.testName || "Test"}</p>
+                        <p class="font-unbounded font-bold text-theme-fg text-lg truncate mb-2">${escapeHtml(test.testName || "Test")}</p>
                         <div class="flex flex-wrap items-center gap-3">
-                          <span class="text-[10px] font-mono font-bold px-3 py-1 rounded-full bg-theme-p/10 text-theme-pt border border-theme-p/30 uppercase tracking-widest">${test.subject}</span>
-                          ${test.topic ? `<span class="text-xs font-mono text-theme-fd uppercase tracking-wide">TOPIC: <span class="font-bold text-theme-fg">${test.topic}</span></span>` : ""}
+                          <span class="text-[10px] font-mono font-bold px-3 py-1 rounded-full bg-theme-p/10 text-theme-pt border border-theme-p/30 uppercase tracking-widest">${escapeHtml(test.subject)}</span>
+                          ${test.topic ? `<span class="text-xs font-mono text-theme-fd uppercase tracking-wide">TOPIC: <span class="font-bold text-theme-fg">${escapeHtml(test.topic)}</span></span>` : ""}
                         </div>
                       </div>
                     </div>

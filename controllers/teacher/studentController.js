@@ -195,7 +195,11 @@ exports.processEditProfile = async (req, res) => {
     }
 
     if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) return renderError(req, res, 400, "Invalid Student ID");
-    await User.findByIdAndUpdate(req.params.id, updateData);
+    const before = await User.findById(req.params.id).select("studentId batch studentName").lean();
+    if (!before) return renderError(req, res, 404, "Student not found");
+    const updated = await User.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    // Fees, marks and attendance follow the student when the name, ID or batch changes.
+    await require("../../utils/studentRecords").migrateStudentRecords(before, updated);
     await logAudit(req, {
       action: "UPDATE",
       entityType: "User",
@@ -207,6 +211,36 @@ exports.processEditProfile = async (req, res) => {
   } catch (err) {
     console.error(err);
     renderError(req, res, 500, "Error updating profile");
+  }
+};
+
+exports.processBulkStudentStatus = async (req, res) => {
+  try {
+    const mongoose = require("mongoose");
+    const ids = [...new Set([].concat(req.body.ids || []).map(String))].filter(id => mongoose.Types.ObjectId.isValid(id));
+    const isActive = req.body.isActive;
+    if (typeof isActive !== "boolean") return res.status(400).json({ success: false, message: "Choose Activate or Deactivate." });
+    if (!ids.length) return res.status(400).json({ success: false, message: "No students selected." });
+    if (ids.length > 500) return res.status(400).json({ success: false, message: "Select at most 500 students at a time." });
+
+    const allowed = (req.viewingBatches || []).map(String);
+    const students = await User.find({ _id: { $in: ids }, batch: { $in: allowed } }).select("_id studentName isActive").lean();
+    if (!students.length) return res.status(404).json({ success: false, message: "No matching students found." });
+
+    const changing = students.filter(st => (st.isActive !== false) !== isActive);
+    if (changing.length) {
+      await User.updateMany({ _id: { $in: changing.map(st => st._id) } }, { $set: { isActive } });
+    }
+    await logAudit(req, {
+      action: "UPDATE",
+      entityType: "User",
+      details: `Bulk ${isActive ? "activated" : "deactivated"} ${changing.length} student(s): ${changing.slice(0, 10).map(st => st.studentName).join(", ")}${changing.length > 10 ? "..." : ""}`,
+      academicYear: req.viewingYear || "All"
+    });
+    res.json({ success: true, changed: changing.length, unchanged: students.length - changing.length });
+  } catch (err) {
+    console.error("Bulk student status error:", err);
+    res.status(500).json({ success: false, message: "Failed to update students." });
   }
 };
 

@@ -177,6 +177,25 @@
 
             <!-- Student Score Entry List -->
             <div id="student-list-container" class="hidden animate-fade-in">
+              <!-- Bulk entry: paste from Excel / upload CSV -->
+              <div class="mb-4 flex flex-wrap items-center gap-2">
+                <button type="button" id="bulk-paste-toggle" class="px-3 py-2 text-xs font-bold rounded-lg border border-theme-b text-theme-pt hover:bg-theme-bgch/50 uppercase tracking-wider font-mono" aria-expanded="false" aria-controls="bulk-paste-panel">Paste or import marks</button>
+                <button type="button" id="bulk-template" class="px-3 py-2 text-xs font-bold rounded-lg border border-theme-b text-theme-fdd hover:bg-theme-bgch/50 uppercase tracking-wider font-mono">Download template (CSV)</button>
+                <label class="px-3 py-2 text-xs font-bold rounded-lg border border-theme-b text-theme-fdd hover:bg-theme-bgch/50 uppercase tracking-wider font-mono cursor-pointer">Upload CSV
+                  <input type="file" id="bulk-file" accept=".csv,.tsv,.txt,text/csv" class="sr-only">
+                </label>
+                <button type="button" id="bulk-clear-all" class="px-3 py-2 text-xs font-bold rounded-lg border border-theme-b text-brand-red hover:bg-theme-bgch/50 uppercase tracking-wider font-mono">Clear all marks</button>
+              </div>
+              <div id="bulk-paste-panel" class="hidden mb-4 p-4 rounded-xl border border-theme-b bg-theme-bgc">
+                <p class="text-xs text-theme-fdd mb-2">Copy two columns from Excel or Google Sheets and paste here: <strong>Student ID (or exact name)</strong> then <strong>marks</strong>. Write <code>AB</code> or leave blank for absent. A header row is fine.</p>
+                <textarea id="bulk-paste-text" rows="6" class="w-full px-3 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg font-mono text-sm" placeholder="TH001&#9;18&#10;TH002&#9;AB&#10;TH003&#9;21.5" aria-label="Pasted marks"></textarea>
+                <div class="mt-2 flex gap-2">
+                  <button type="button" id="bulk-apply" class="btn-solid-purple text-xs px-4 py-2">Fill the table</button>
+                  <button type="button" id="bulk-cancel" class="px-3 py-2 text-xs font-bold rounded-lg border border-theme-b text-theme-fdd uppercase tracking-wider font-mono">Cancel</button>
+                </div>
+              </div>
+              <div id="bulk-report" class="hidden mb-4 p-3 rounded-lg text-xs font-semibold border border-theme-b" role="status" aria-live="polite"></div>
+
               <div class="overflow-x-auto rounded-xl border border-theme-b bg-theme-bgc mb-6">
                 <table class="data-table">
                   <thead>
@@ -239,6 +258,116 @@
         setTimeout(() => box.classList.add('hidden'), 3500);
       }
 
+      // ---- Bulk entry (fills the table only; nothing is saved until "Save Test Scores") ----
+      let currentTotal = null;
+      const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const bulkReport = document.getElementById("bulk-report");
+      const bulkPanel = document.getElementById("bulk-paste-panel");
+      const bulkToggle = document.getElementById("bulk-paste-toggle");
+      const ABSENT = new Set(["ab", "a", "absent", "abs", "-", "na", "n/a"]);
+
+      function setPanel(open) {
+        bulkPanel.classList.toggle("hidden", !open);
+        bulkToggle.setAttribute("aria-expanded", String(open));
+      }
+      bulkToggle.addEventListener("click", () => setPanel(bulkPanel.classList.contains("hidden")));
+      document.getElementById("bulk-cancel").addEventListener("click", () => setPanel(false));
+
+      function splitLine(line) {
+        // Pick the delimiter from characters outside quotes, so "Doe, John";21 is read as two cells.
+        let bare = "", inq = false;
+        for (const ch of line) { if (ch === '"') inq = !inq; else if (!inq) bare += ch; }
+        const d = bare.includes("\t") ? "\t" : (bare.includes(";") ? ";" : ",");
+        // minimal CSV: honour "quoted, names"
+        const out = []; let cur = "", q = false;
+        for (const ch of line) {
+          if (ch === '"') q = !q;
+          else if (ch === d && !q) { out.push(cur); cur = ""; }
+          else cur += ch;
+        }
+        out.push(cur);
+        return out.map((c) => c.trim());
+      }
+
+      function applyBulk(text) {
+        const rows = Array.from(studentScoreList.querySelectorAll("tr"));
+        const byId = new Map(), byName = new Map();
+        rows.forEach((r) => {
+          byId.set(norm(r.dataset.studentId), r);
+          const n = norm(r.querySelector("td:nth-child(2)").textContent.replace(/Share\s*$/i, ""));
+          byName.set(n, byName.has(n) ? null : r); // null = ambiguous name
+        });
+        const blank = [], filled = [], absent = [], missing = [], over = [], invalid = [], dup = [];
+        const seen = new Set();
+        const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        lines.forEach((line, i) => {
+          const cells = splitLine(line);
+          if (cells.length < 2) { invalid.push(line.slice(0, 30)); return; }
+          const key = norm(cells[0]);
+          let rawScore = cells[cells.length - 1];
+          // European decimal comma ("21,5") only when the columns are split by ; or a tab.
+          if (/^\d+,\d+$/.test(rawScore)) rawScore = rawScore.replace(",", ".");
+          const isNum = /^-?\d+(\.\d+)?$/.test(rawScore);
+          if (i === 0 && !isNum && !ABSENT.has(norm(rawScore)) && !byId.has(key) && !byName.has(key)) return; // header row
+          const row = byId.get(key) || byName.get(key);
+          if (!row) { missing.push(cells[0] || "(blank)"); return; }
+          if (seen.has(row)) { dup.push(cells[0]); return; }
+          const input = row.querySelector("input.score-input");
+          if (rawScore === "") { blank.push(cells[0]); return; } // an empty cell never overwrites a mark
+          if (ABSENT.has(norm(rawScore))) { seen.add(row); input.value = ""; absent.push(cells[0]); return; }
+          if (!isNum) { invalid.push(`${cells[0]}: ${rawScore}`); return; }
+          const v = parseFloat(rawScore);
+          if (v < 0 || (currentTotal !== null && v > currentTotal)) { over.push(`${cells[0]} (${rawScore})`); return; }
+          seen.add(row); input.value = v; filled.push(cells[0]);
+        });
+        const list = (a) => a.slice(0, 6).join(", ") + (a.length > 6 ? ` +${a.length - 6} more` : "");
+        const parts = [`${filled.length} filled`];
+        if (absent.length) parts.push(`${absent.length} absent`);
+        if (blank.length) parts.push(`${blank.length} left unchanged (empty cell)`);
+        const problems = [];
+        if (missing.length) problems.push(`Not found in this batch: ${list(missing)}`);
+        if (over.length) problems.push(`Outside 0 to ${currentTotal}: ${list(over)}`);
+        if (invalid.length) problems.push(`Not understood: ${list(invalid)}`);
+        if (dup.length) problems.push(`Listed twice (first kept): ${list(dup)}`);
+        const ok = problems.length === 0;
+        bulkReport.className = `mb-4 p-3 rounded-lg text-xs font-semibold border ${ok ? "border-[var(--gt)]/30 bg-[var(--gg)] text-brand-green" : "border-[var(--rt)]/30 bg-[var(--rg)] text-brand-red"}`;
+        bulkReport.innerHTML = "";
+        const head = document.createElement("div");
+        head.textContent = `${parts.join(", ")}. Check the table, then press Save Test Scores.`;
+        bulkReport.appendChild(head);
+        problems.forEach((t) => { const d = document.createElement("div"); d.textContent = t; bulkReport.appendChild(d); });
+        bulkReport.classList.remove("hidden");
+        return filled.length + absent.length;
+      }
+
+      document.getElementById("bulk-apply").addEventListener("click", () => {
+        const n = applyBulk(document.getElementById("bulk-paste-text").value);
+        if (n) setPanel(false);
+      });
+      document.getElementById("bulk-file").addEventListener("change", async (e) => {
+        const f = e.target.files[0]; e.target.value = "";
+        if (!f) return;
+        if (f.size > 1024 * 1024) { showFormMessage("File is too large (max 1 MB).", "error"); return; }
+        applyBulk(await f.text());
+      });
+      document.getElementById("bulk-clear-all").addEventListener("click", () => {
+        if (!confirm("Clear every mark in the table? Nothing is saved until you press Save.")) return;
+        studentScoreList.querySelectorAll("input.score-input").forEach((i) => (i.value = ""));
+        bulkReport.classList.add("hidden");
+      });
+      document.getElementById("bulk-template").addEventListener("click", () => {
+        const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+        const lines = ["Student ID,Student Name,Marks (blank = absent)"];
+        studentScoreList.querySelectorAll("tr").forEach((r) => {
+          const name = r.querySelector("td:nth-child(2)").textContent.replace(/Share\s*$/i, "").trim();
+          lines.push([q(r.dataset.studentId), q(name), r.querySelector("input.score-input").value].join(","));
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" }));
+        a.download = `marks-${(testFilter.options[testFilter.selectedIndex]?.text || "test").replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}.csv`;
+        a.click(); URL.revokeObjectURL(a.href);
+      });
+
       standardFilter.addEventListener("change", async () => {
         const standard = standardFilter.value;
         testFilter.innerHTML = '<option value="">Select Test...</option>';
@@ -254,7 +383,7 @@
           tests.forEach((t) => {
             const option = document.createElement("option");
             option.value = t._id;
-            option.textContent = `${t.testName} — ${t.subject} (${t.topic})`;
+            option.textContent = `${escapeHtml(t.testName)} — ${escapeHtml(t.subject)} (${t.topic})`;
             testFilter.appendChild(option);
           });
 
@@ -274,6 +403,8 @@
           const studentScores = await res.json();
 
           studentScoreList.innerHTML = "";
+          bulkReport.classList.add("hidden");
+          currentTotal = studentScores.length ? Number(studentScores[0].totalMarks) : null;
           studentScores.forEach((s) => {
             const row = document.createElement("tr");
             row.dataset.studentId = s.studentId;
@@ -281,19 +412,19 @@
             
             let waBtn = "";
             if (s.mobileNo && s.score !== null) {
-              const text = encodeURIComponent(`Hi ${s.studentName},\n\nYour marks for the ${s.testName} test are out!\n\nYou scored ${s.score}/${s.totalMarks}.\n\nKeep up the good work!`);
-              waBtn = `<a target="_blank" href="https://wa.me/91${s.mobileNo}?text=${text}" class="ml-2 bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 px-2 py-1 rounded flex items-center gap-1 transition-colors text-[9px] font-bold uppercase tracking-wider inline-flex">
+              const text = encodeURIComponent(`Hi ${escapeHtml(s.studentName)},\n\nYour marks for the ${s.testName} test are out!\n\nYou scored ${s.score}/${s.totalMarks}.\n\nKeep up the good work!`);
+              waBtn = `<a target="_blank" href="https://wa.me/91${encodeURIComponent(s.mobileNo)}?text=${text}" class="ml-2 bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 px-2 py-1 rounded flex items-center gap-1 transition-colors text-[9px] font-bold uppercase tracking-wider inline-flex">
                   <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> Share
                 </a>`;
             }
             
             row.innerHTML = `
-              <td class="font-mono text-xs text-theme-pt font-bold">${s.studentId}</td>
-              <td class="font-bold text-theme-fg"><div class="flex items-center">${s.studentName}${waBtn}</div></td>
+              <td class="font-mono text-xs text-theme-pt font-bold">${escapeHtml(s.studentId)}</td>
+              <td class="font-bold text-theme-fg"><div class="flex items-center">${escapeHtml(s.studentName)}${waBtn}</div></td>
               <td class="text-center relative">
                 <div class="flex items-center justify-center gap-2">
                   <input type="number" value="${s.score !== null ? s.score : ""}" 
-                    placeholder="Marks (blank=AB)" min="0" step="any"
+                    placeholder="Marks (blank=AB)" min="0" max="${s.totalMarks}" step="any"
                     class="score-input px-4 py-1.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:outline-none focus:border-theme-p font-mono text-sm w-36 font-extrabold text-center transition-all focus:ring-2 focus:ring-theme-pm/20">
                   <button type="button" onclick="this.previousElementSibling.value=''; this.previousElementSibling.focus();" class="px-2 py-1 text-[10px] font-bold rounded bg-red-100 text-red-600 border border-red-200 hover:bg-red-200 uppercase tracking-widest whitespace-nowrap transition-colors" title="Mark Absent">AB</button>
                 </div>
@@ -443,21 +574,21 @@
                   <th class="px-4 py-3 text-left font-semibold font-mono text-xs whitespace-nowrap" rowspan="2">ID</th>
                   <th class="px-4 py-3 text-left font-semibold font-mono text-xs whitespace-nowrap" rowspan="2">Student Name</th>`;
             tests.forEach(t => {
-              header += `<th class="px-4 py-3 text-center font-bold font-mono text-xs whitespace-nowrap">${t.testName}</th>`;
+              header += `<th class="px-4 py-3 text-center font-bold font-mono text-xs whitespace-nowrap">${escapeHtml(t.testName)}</th>`;
             });
             header += `<th class="px-4 py-3 text-center font-bold font-mono text-xs whitespace-nowrap" rowspan="2" style="background: var(--pm) !important;">Avg %</th></tr>`;
 
             header += `<tr class="grid-header-sub border-b border-theme-bd">`;
             tests.forEach(t => {
-              header += `<th class="px-3 py-1.5 text-center text-[10px] font-mono font-bold whitespace-nowrap">${t.subject} <span class="text-[9px] font-normal opacity-70">(${t.topic})</span></th>`;
+              header += `<th class="px-3 py-1.5 text-center text-[10px] font-mono font-bold whitespace-nowrap">${escapeHtml(t.subject)} <span class="text-[9px] font-normal opacity-70">(${t.topic})</span></th>`;
             });
             header += `</tr></thead>`;
 
             let body = "<tbody>";
             students.forEach((st) => {
               body += `<tr class="hover:bg-theme-bgch/40 border-b border-theme-bd transition-all">`;
-              body += `<td class="px-4 py-3 font-mono text-theme-pt text-xs font-bold whitespace-nowrap">${st.studentId}</td>`;
-              body += `<td class="px-4 py-3 font-bold text-theme-fg whitespace-nowrap">${st.studentName}</td>`;
+              body += `<td class="px-4 py-3 font-mono text-theme-pt text-xs font-bold whitespace-nowrap">${escapeHtml(st.studentId)}</td>`;
+              body += `<td class="px-4 py-3 font-bold text-theme-fg whitespace-nowrap">${escapeHtml(st.studentName)}</td>`;
 
               let totalPct = 0, scoredCount = 0;
               tests.forEach(t => {

@@ -670,6 +670,10 @@
       const changedCells = document.querySelectorAll('.changed-cell:not(.na-cell)');
       if (changedCells.length === 0) return;
 
+      // Clearing an amount that was already paid deletes that payment, so ask first.
+      const toRemove = [...changedCells].filter(c => c.classList.contains('paid-existing') && c.querySelector('.data-amount').value === '').length;
+      if (toRemove && !(await askConfirm(`You cleared ${toRemove} payment(s) that were already recorded. Saving will delete them. Continue?`, 'Delete payments'))) return;
+
       const saveBtn = document.getElementById('save-btn');
       const originalText = saveBtn.innerHTML;
       saveBtn.innerHTML = `Saving...`;

@@ -671,6 +671,158 @@ exports.processAddTest = async (req, res) => {
   }
 };
 
+
+exports.renderBulkTests = async (req, res) => {
+  try {
+    const batches = await Batch.find({ academicYear: req.viewingYear });
+    batches.sort(sortBatches);
+    const tests = await Test.find({ batch: { $in: batches.map(b => b._id) } }).sort({ testDate: -1 }).lean();
+    const counts = await Score.aggregate([
+      { $match: { testId: { $in: tests.map(t => t._id) } } },
+      { $group: { _id: "$testId", n: { $sum: 1 } } }
+    ]);
+    const scored = Object.fromEntries(counts.map(c => [String(c._id), c.n]));
+    res.render("teacher/bulk_tests", { batches, tests, scored });
+  } catch (err) {
+    console.error("Bulk tests page error:", err);
+    renderError(req, res, 500, "Error");
+  }
+};
+
+exports.renderBulkMarks = async (req, res) => {
+  try {
+    const batches = await Batch.find({ academicYear: req.viewingYear });
+    batches.sort(sortBatches);
+    res.render("teacher/bulk_marks", { batches });
+  } catch (err) {
+    console.error("Bulk marks page error:", err);
+    renderError(req, res, 500, "Error");
+  }
+};
+
+// Create many tests in one go. All rows are checked first; if any row is wrong nothing is created.
+exports.processBulkCreateTests = async (req, res) => {
+  try {
+    const rows = req.body && req.body.tests;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ success: false, message: "Add at least one test." });
+    }
+    if (rows.length > 100) {
+      return res.status(400).json({ success: false, message: "At most 100 tests per save." });
+    }
+    const allowed = new Set((req.viewingBatches || []).map(String));
+    const docs = [];
+    const problems = [];
+    rows.forEach((r, i) => {
+      const n = i + 1;
+      const name = String((r && r.testName) || "").trim();
+      const subject = String((r && r.subject) || "").trim();
+      const marks = Number(r && r.totalMarks);
+      const date = new Date(r && r.testDate);
+      if (!name) return problems.push(`Row ${n}: test name is missing.`);
+      if (!subject) return problems.push(`Row ${n}: subject is missing.`);
+      if (!mongoose.Types.ObjectId.isValid(r.batchId) || !allowed.has(String(r.batchId))) return problems.push(`Row ${n}: pick one of your batches.`);
+      if (!Number.isFinite(marks) || marks < 1 || marks > 1000) return problems.push(`Row ${n}: total marks must be 1 to 1000.`);
+      if (isNaN(date.getTime())) return problems.push(`Row ${n}: date is not valid.`);
+      docs.push({
+        testName: name,
+        batch: r.batchId,
+        subject,
+        topic: String(r.topic || "").trim() || "General",
+        totalMarks: marks,
+        testDate: date,
+        questionPaper: String(r.questionPaperLink || "").trim(),
+        htmlContent: ""
+      });
+    });
+    if (problems.length) {
+      return res.status(400).json({ success: false, message: problems.slice(0, 8).join(" ") + (problems.length > 8 ? ` (+${problems.length - 8} more)` : "") });
+    }
+    const created = [];
+    for (const d of docs) {
+      const t = new Test(d);
+      await t.save();
+      created.push(t);
+    }
+    await logAudit(req, {
+      action: "CREATE",
+      entityType: "Test",
+      entityId: created[0]._id,
+      details: `Bulk created ${created.length} test(s)`,
+      academicYear: req.viewingYear
+    });
+    res.json({ success: true, message: `${created.length} test${created.length === 1 ? "" : "s"} created.`, count: created.length });
+  } catch (err) {
+    console.error("Bulk create tests error:", err);
+    res.status(500).json({ success: false, message: "Failed to create tests." });
+  }
+};
+
+
+// Edit many existing tests at once. The batch of an existing test never changes here (that would orphan its marks).
+exports.processBulkUpdateTests = async (req, res) => {
+  try {
+    const rows = req.body && req.body.tests;
+    if (!Array.isArray(rows) || !rows.length) return res.status(400).json({ success: false, message: "Nothing to update." });
+    if (rows.length > 200) return res.status(400).json({ success: false, message: "At most 200 tests per save." });
+    const allowed = new Set((req.viewingBatches || []).map(String));
+    const ids = rows.map(r => r && r.id).filter(id => mongoose.Types.ObjectId.isValid(id));
+    const found = await Test.find({ _id: { $in: ids } });
+    const byId = new Map(found.map(t => [String(t._id), t]));
+    const problems = [], work = [];
+    rows.forEach((r, i) => {
+      const n = i + 1;
+      const t = r && byId.get(String(r.id));
+      if (!t || !allowed.has(String(t.batch))) return problems.push(`Row ${n}: test not found.`);
+      const name = String(r.testName || "").trim(), subject = String(r.subject || "").trim();
+      const marks = Number(r.totalMarks), date = new Date(r.testDate);
+      if (!name || !subject) return problems.push(`Row ${n}: name and subject are required.`);
+      if (!Number.isFinite(marks) || marks < 1 || marks > 1000) return problems.push(`Row ${n}: total marks must be 1 to 1000.`);
+      if (isNaN(date.getTime())) return problems.push(`Row ${n}: date is not valid.`);
+      work.push({ t, name, subject, marks, date, topic: String(r.topic || "").trim() || "General", link: String(r.questionPaperLink || "").trim() });
+    });
+    if (problems.length) return res.status(400).json({ success: false, message: problems.slice(0, 8).join(" ") });
+    for (const w of work) {
+      w.t.testName = w.name; w.t.subject = w.subject; w.t.topic = w.topic;
+      w.t.totalMarks = w.marks; w.t.testDate = w.date;
+      if (w.link) w.t.questionPaper = w.link;
+      await w.t.save();
+    }
+    await logAudit(req, { action: "UPDATE", entityType: "Test", entityId: work[0].t._id, details: `Bulk edited ${work.length} test(s)`, academicYear: req.viewingYear });
+    res.json({ success: true, message: `${work.length} test${work.length === 1 ? "" : "s"} updated.`, count: work.length });
+  } catch (err) {
+    console.error("Bulk update tests error:", err);
+    res.status(500).json({ success: false, message: "Failed to update tests." });
+  }
+};
+
+// Whole-batch marks matrix: every student against every test.
+exports.apiScoreMatrix = async (req, res) => {
+  try {
+    const allowed = (req.viewingBatches || []).map(String);
+    const { batchId } = req.params;
+    const all = batchId === "all";
+    if (!all && !allowed.includes(batchId)) return res.status(403).json({ error: "Not authorized for this batch" });
+    const ids = all ? allowed : [batchId];
+    const [tests, students, scores] = await Promise.all([
+      Test.find({ batch: { $in: ids } }).sort({ testDate: 1 }).lean(),
+      User.find({ batch: { $in: ids } }).populate("batch").lean(),
+      Score.find({ batch: { $in: ids } }).select("studentId testId score").lean()
+    ]);
+    students.sort(sortStudentsByBatchAndId);
+    const marks = {};
+    scores.forEach(s => { (marks[s.studentId] = marks[s.studentId] || {})[String(s.testId)] = s.score; });
+    res.json({
+      tests: tests.map(t => ({ id: String(t._id), batch: String(t.batch), name: t.testName, subject: t.subject, total: t.totalMarks, date: t.testDate })),
+      students: students.map(s => ({ id: s.studentId, name: s.studentName, batch: s.batch ? String(s.batch._id) : "", batchName: s.batch ? s.batch.name : "" })),
+      marks
+    });
+  } catch (err) {
+    console.error("Score matrix error:", err);
+    res.status(500).json({ error: "Failed to load marks" });
+  }
+};
+
 exports.generatePaperAI = async (req, res) => {
   try {
     const { 

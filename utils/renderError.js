@@ -18,6 +18,10 @@ function renderError(req, res, status, safeMessage) {
     });
   }
 
+  if (status === 403) {
+    return res.status(403).render("error/403", { safeMessage });
+  }
+
   return res.status(status).render("error/500", {
     error: {},
     statusCode: status,

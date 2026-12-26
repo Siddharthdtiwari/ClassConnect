@@ -107,7 +107,7 @@
             const status = statuses[i.toString()] || 'incomplete';
             const displayContent = status === 'completed' ? `${i} ✓` : i;
             const attrs = interactive
-              ? `data-subject="${subject}" data-chapter="${i}" data-status="${status}" ondblclick="toggleMyProgress(this)" style="cursor:pointer"`
+              ? `data-subject="${escapeHtml(subject)}" data-chapter="${i}" data-status="${status}" ondblclick="toggleMyProgress(this)" style="cursor:pointer"`
               : '';
             html += `<div class="chapter-pill status-${status}" title="Chapter ${i}" ${attrs}>${displayContent}</div>`;
           }
@@ -129,7 +129,7 @@
           const subjectCard = `
             <div class="stat-card">
               <div class="flex justify-between items-center mb-5">
-                <h2 class="text-xl font-bold font-mono tracking-tight" style="color: var(--fg);">${subject}</h2>
+                <h2 class="text-xl font-bold font-mono tracking-tight" style="color: var(--fg);">${escapeHtml(subject)}</h2>
                 <span class="text-xs font-mono font-bold text-theme-pt">Your progress: ${myCompleted}/${totalChapters} • ${pct}%</span>
               </div>
               <div class="mb-4">

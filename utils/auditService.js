@@ -40,6 +40,13 @@ const logAudit = async (req, {
       }
     }
 
+    // Mobile API requests have no session; the signed-in staff member is on req.teacher.
+    if (performedBy === "System" && req && req.teacher && req.teacher.teacherName) {
+      performedBy = req.teacher.teacherName;
+      performedById = req.teacher.teacherId || performedById;
+      userRole = req.teacher.role ? req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1) : "Teacher";
+    }
+
     if (performedByOverride) performedBy = performedByOverride;
     if (performedByIdOverride) performedById = performedByIdOverride;
     if (userRoleOverride) userRole = userRoleOverride;

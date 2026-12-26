@@ -335,17 +335,23 @@ router.get('/profile', async (req, res) => {
 
 router.put('/profile', async (req, res) => {
   try {
-    const { name, email, mobileNo, password } = req.body;
+    const { email, mobileNo, password } = req.body; // the name is set by the centre and cannot be changed here
     const student = await User.findById(req.user._id);
     let passwordChanged = false;
 
-    if (name) {
-      student.studentName = name;
-      student.name = name;
+    const { cleanText, cleanMobile } = require('../../utils/inputClean');
+    if (email !== undefined && email !== '') {
+      const e = cleanText(120)(String(email)).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return res.status(400).json({ error: 'Please enter a valid email address.' });
+      student.email = e;
     }
-    if (email) student.email = email;
-    if (mobileNo) student.mobileNo = mobileNo;
+    if (mobileNo) {
+      const m = cleanMobile(String(mobileNo));
+      if (m.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+      student.mobileNo = m;
+    }
     if (password) {
+      if (String(password).length < 6 || String(password).length > 72) return res.status(400).json({ error: 'Password must be 6 to 72 characters.' });
       const bcrypt = require('bcrypt');
       student.password = await bcrypt.hash(password, 12);
       passwordChanged = true;

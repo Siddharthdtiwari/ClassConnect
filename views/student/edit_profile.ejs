@@ -112,8 +112,9 @@
               <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                 <svg class="w-5 h-5 text-theme-fd" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
               </div>
-              <input type="text" id="studentName" name="studentName" class="form-input pl-12" value="<%= student.studentName %>" placeholder="Your full name" />
+              <input type="text" id="studentName" class="form-input pl-12 opacity-70 cursor-not-allowed" value="<%= student.studentName %>" readonly aria-describedby="name-note" />
             </div>
+            <p id="name-note" class="text-xs text-theme-fdd mt-2">Your name is set by the centre. Ask them if it needs correcting.</p>
           </div>
 
           <!-- Mobile Number -->
@@ -137,6 +138,15 @@
               <input type="email" id="email" name="email" class="form-input pl-12" value="<%= student.email || '' %>" placeholder="email@example.com" />
             </div>
           </div>
+
+          <!-- Change password (optional) -->
+          <fieldset class="border border-theme-b rounded-xl p-5 grid gap-4">
+            <legend class="px-2 text-xs font-mono font-bold text-theme-fdd uppercase tracking-widest">Change password (optional)</legend>
+            <input type="password" name="currentPassword" autocomplete="current-password" class="form-input" placeholder="Current password" aria-label="Current password" />
+            <input type="password" name="newPassword" autocomplete="new-password" minlength="6" class="form-input" placeholder="New password (at least 6 characters)" aria-label="New password" />
+            <input type="password" name="confirmPassword" autocomplete="new-password" minlength="6" class="form-input" placeholder="Repeat new password" aria-label="Repeat new password" />
+            <p class="text-xs text-theme-fdd">Leave these empty to keep your current password.</p>
+          </fieldset>
 
           <!-- Student ID (read-only) -->
           <div>

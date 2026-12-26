@@ -629,3 +629,49 @@ body:has(.modal-overlay.open, .modal.active) #global-powered-by { display: none 
   .floating-theme-toggle { bottom: 12px !important; right: 12px !important; transform: scale(.85); transform-origin: bottom right; opacity: .9; }
 }
 body:has(.modal-overlay.open, .modal.active) .floating-theme-toggle { display: none !important; }
+
+/* ─── Touch targets ──────────────────────────────────
+   On phones and tablets (coarse pointers) make buttons, selects, inputs and sidebar links at least
+   44px tall so they are easy to hit; text inputs stay at 16px so iOS does not zoom the page. */
+@media (pointer: coarse) {
+  button, [role="button"], select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), .btn-primary, .btn-outline, .btn-solid-purple { min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; }
+  td > a, th > a { display: inline-block; padding: .35rem .15rem; }
+  input, select, textarea { font-size: max(16px, 1em); }
+}
+
+/* ─── Tablet and phone fixes ─────────────────────────── */
+/* Actions column: on narrower screens the table scrolls sideways; keep the Actions column pinned to
+   the right edge so edit/delete are always reachable (background.ejs marks the column). */
+@media (max-width: 1023px) {
+  table.data-table, .overflow-x-auto table { overflow: visible !important; }
+  table .col-actions { position: sticky; right: 0; z-index: 2; background: var(--bg2); box-shadow: -8px 0 12px -8px rgba(0,0,0,.35); }
+}
+/* Stat numbers must never be clipped: scale with the card, break if still too long. */
+.stat-value { font-size: clamp(1.25rem, 4.2vw, 2.2rem) !important; overflow-wrap: anywhere; }
+@media (min-width: 1100px) { .stat-value { font-size: 2.2rem !important; } }
+/* Delete buttons read as destructive, not as primary actions. */
+td form[action*="/delete"] button[type="submit"], td button.text-brand-red {
+  background: rgba(220,38,38,.12) !important; color: #ef4444 !important; border: 1px solid rgba(220,38,38,.45) !important;
+  border-radius: .5rem; padding: .3rem .7rem; }
+/* The floating theme button sat on top of page content on phones. */
+@media (max-width: 640px) { body:has(.floating-theme-toggle) { padding-bottom: 4.5rem; } }
+/* Never smaller than 11px on tablets and phones. */
+@media (max-width: 1023px) {
+  .text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[0\.55rem\], .text-\[0\.58rem\], .text-\[0\.6rem\], .text-\[0\.62rem\], .text-\[0\.65rem\] { font-size: 11px !important; }
+}
+/* Bigger hit areas for things that were too small to tap. */
+@media (pointer: coarse) {
+  td:has(> input[type="checkbox"]), th:has(> input[type="checkbox"]) { min-width: 44px; text-align: center; }
+  input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
+  td a, td button { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .sb-hamburger-btn, .sb-mobile-home-btn { min-width: 44px; min-height: 44px; }
+}
+/* Phones: the pinned Actions column shows icons only, so it does not cover the student's name. */
+@media (max-width: 640px) {
+  td.col-actions { padding-left: .5rem !important; padding-right: .5rem !important; width: auto !important; }
+  td.col-actions > div, td.col-actions { white-space: nowrap; }
+  td.col-actions a, td.col-actions button { font-size: 0 !important; gap: 0 !important; padding: .4rem !important; }
+  td.col-actions a svg, td.col-actions button svg { width: 20px; height: 20px; font-size: 1rem; }
+  td.col-actions form button[type="submit"], td.col-actions button.text-brand-red { font-size: 11px !important; padding: .35rem .5rem !important; }
+}

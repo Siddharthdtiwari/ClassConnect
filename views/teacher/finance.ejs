@@ -386,7 +386,7 @@
                       <%= isIncome ? '+' : '-' %>₹<%= t.amount.toLocaleString('en-IN') %>
                     </td>
                     <td class="text-center">
-                      <form method="POST" action="/teacher/finance/delete/<%= t._id %>" onsubmit="return confirm('Delete this transaction entry?')">
+                      <form method="POST" action="/teacher/finance/delete/<%= t._id %>" data-confirm="Delete this transaction entry?">
                         <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                         <button type="submit" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors" title="Delete Transaction">
                           <svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>

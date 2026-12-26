@@ -3,6 +3,8 @@ const Batch = require("../../models/Batch");
 const User = require("../../models/User");
 const Test = require("../../models/Test");
 const Fee = require("../../models/Fee");
+const Score = require("../../models/Score");
+const Attendance = require("../../models/Attendance");
 const AuditLog = require("../../models/AuditLog");
 const { logAudit } = require("../../utils/auditService");
 const bcrypt = require("bcrypt");
@@ -95,6 +97,20 @@ exports.renderDashboard = async (req, res) => {
 
     const totalRevenue = revenueAggregation.length > 0 ? revenueAggregation[0].total : 0;
 
+    // Students whose marks and attendance are slipping (simple rules, see utils/studentInsights.js).
+    let attention = [];
+    try {
+      const since = new Date(Date.now() - 62 * 24 * 60 * 60 * 1000);
+      const [people, allScores, sheets] = await Promise.all([
+        User.find({ batch: { $in: yearBatches }, isActive: { $ne: false } }).select("studentName studentId batch isActive").populate("batch", "name").lean(),
+        Score.find({ batch: { $in: yearBatches } }).select("studentId batch score percentage createdAt").lean(),
+        Attendance.find({ batch: { $in: yearBatches }, date: { $gte: since } }).select("batch date records").lean(),
+      ]);
+      attention = require("../../utils/studentInsights").findAtRisk(people, allScores, sheets);
+    } catch (e) {
+      console.error("At-risk calculation failed:", e.message);
+    }
+
     // Calculate dynamic student count per active batch
     const batchCounts = await Promise.all(
       activeBatches.map(async (b) => {
@@ -115,6 +131,7 @@ exports.renderDashboard = async (req, res) => {
       recentPayments,
       recentAudits,
       batchCounts,
+      attention,
       viewingYear: academicYear,
     });
   } catch (err) {

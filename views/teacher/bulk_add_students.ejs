@@ -363,7 +363,7 @@
       tr.scrollIntoView({ behavior: 'smooth', block: 'end' });
     });
 
-    document.getElementById('save-grid-btn').addEventListener('click', () => {
+    document.getElementById('save-grid-btn').addEventListener('click', async () => {
       const rows = document.querySelectorAll('.student-grid-row');
       const dataToSave = [];
       let missingFields = false;
@@ -405,7 +405,7 @@
         return;
       }
       if (missingFields) {
-        if(!confirm("Some rows are missing required fields (ID, Name, Mobile). They will be skipped. Continue?")) {
+        if(!(await askConfirm("Some rows are missing required fields (ID, Name, Mobile). They will be skipped. Continue?", "Skip them and save"))) {
           return;
         }
       }

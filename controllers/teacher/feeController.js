@@ -10,13 +10,14 @@ const { logAudit } = require("../../utils/auditService");
 const { sendFeeReminder } = require("../../utils/emailService");
 const { renderError } = require("../../utils/renderError");
 
-// Academic months that have fully passed, i.e. every month before the current one
-// (the academic year starts in May). In May nothing has passed yet; in June only May has.
-// (The old lookup table was off by one and, in May, returned all twelve months.)
+// Academic months whose fee is due. The academic year starts in May and a month's fee is due
+// on the 10th (the same rule the student pages use): on 9 June only May is due, on 10 June
+// May and June are. (The old lookup table was off by one and, in May, returned all twelve months.)
 const CALENDAR_TO_ACADEMIC_INDEX = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
+const FEE_DUE_DAY = 10;
 function monthsBeforeCurrent(allMonths, today = new Date()) {
   const idx = CALENDAR_TO_ACADEMIC_INDEX[today.getMonth()];
-  return allMonths.slice(0, idx);
+  return allMonths.slice(0, today.getDate() >= FEE_DUE_DAY ? idx + 1 : idx);
 }
 exports.monthsBeforeCurrent = monthsBeforeCurrent;
 exports.renderRevenueReport = async (req, res) => {

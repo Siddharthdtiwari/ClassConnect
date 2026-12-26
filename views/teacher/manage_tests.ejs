@@ -221,7 +221,7 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th class="w-10"><input type="checkbox" class="bulk-all accent-purple-500" aria-label="Select all tests in <%= cls %>"></th>
+                      <% if (["admin","owner"].includes(userRole)) { %><th class="w-10"><input type="checkbox" class="bulk-all accent-purple-500" aria-label="Select all tests in <%= cls %>"></th><% } %>
                       <th class="text-left">Test Name</th>
                       <th class="text-left">Subject</th>
                       <th class="text-left">Topic</th>
@@ -234,7 +234,7 @@
                   <tbody>
                     <% byClass[cls].forEach(test => { %>
                     <tr class="test-row hover:bg-theme-bgch/50 transition-all">
-                      <td><input type="checkbox" class="bulk-chk accent-purple-500" value="<%= test._id %>" aria-label="Select <%= test.testName %>"></td>
+                      <% if (["admin","owner"].includes(userRole)) { %><td><input type="checkbox" class="bulk-chk accent-purple-500" value="<%= test._id %>" aria-label="Select <%= test.testName %>"></td><% } %>
                       <td>
                         <div class="font-bold text-theme-fg search-name leading-snug"><%= test.testName %></div>
                       </td>
@@ -286,7 +286,7 @@
                             data-signature="<%= signId(test._id) %>"
                             class="text-theme-pt hover:text-theme-p text-xs font-bold uppercase tracking-wider font-mono">Edit</button>
                           <span class="text-theme-bd">|</span>
-                          <form action="/teacher/delete_test/<%= test._id %>" method="POST" class="inline m-0" onsubmit="return confirm('WARNING: Are you sure you want to delete this test? This cannot be undone.');">
+                          <form action="/teacher/delete_test/<%= test._id %>" method="POST" class="inline m-0" data-confirm="Delete this test and every mark entered for it? This cannot be undone.">
                             <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                             <button type="submit" class="text-brand-red hover:opacity-85 text-xs font-bold uppercase tracking-wider font-mono">Delete</button>
                           </form>
@@ -678,7 +678,9 @@
       (function () {
         const bar = document.getElementById('bulk-bar');
         const countEl = document.getElementById('bulk-count');
-        const chks = () => Array.from(document.querySelectorAll('.bulk-chk'));
+        // Only rows currently shown count: a row hidden by the search or batch filter is never selected.
+        const rowShown = c => { const tr = c.closest('tr'); return !tr.classList.contains('hidden') && tr.style.display !== 'none'; };
+        const chks = () => Array.from(document.querySelectorAll('.bulk-chk')).filter(c => { if (!rowShown(c)) c.checked = false; return rowShown(c); });
         const refresh = () => {
           const n = chks().filter(c => c.checked).length;
           countEl.textContent = n;

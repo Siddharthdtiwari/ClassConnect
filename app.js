@@ -196,19 +196,29 @@ const { csrfSynchronisedProtection } = csrfSync({
   }
 });
 
-// Conditional CSRF Middleware (skip for API routes)
+// CSRF: only the anonymous contact form (it has no session to ride on), the token-authenticated mobile API (/api/v1/*), the Razorpay webhook (signed by
+// Razorpay) and the anonymous issue reporter are exempt. Every other request, including the
+// browser's own /api/* calls, must carry the CSRF token.
+const CSRF_EXEMPT = [/^\/contact$/, /^\/api\/v1\//, /^\/api\/webhooks\//, /^\/api\/report-issue$/, /^\/api\/cron\//];
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api/')) return next();
+  if (CSRF_EXEMPT.some((re) => re.test(req.path))) return next();
   csrfSynchronisedProtection(req, res, next);
 });
 
-// Inject CSRF Token into all views
+// Inject the CSRF token into views. Creating a token writes a session, so anonymous visitors
+// only get one on pages that actually have a form to submit (login, contact, password reset);
+// everyone else browsing public pages stays session-free.
+const TOKEN_PAGES = /^\/(student|teacher)\/(login|forgot|reset)|^\/(login|contact|forgot|reset)/;
 app.use((req, res, next) => {
-  if (!req.path.startsWith('/api/')) {
+  const hasSession = !!(req.session && (req.session.userId || req.session.role || req.session.csrfToken));
+  if (!CSRF_EXEMPT.some((re) => re.test(req.path)) && (hasSession || TOKEN_PAGES.test(req.path))) {
     res.locals.csrfToken = req.csrfToken();
   }
   next();
 });
+
+// Current path, so the staff sidebar can highlight the page you are on.
+app.use((req, res, next) => { res.locals.path = req.path; next(); });
 
 // Academic Year Context Middleware
 // Auto-calculates and injects current academic year into all requests
@@ -259,13 +269,16 @@ const contactTransport = nodemailer.createTransport({
   },
 });
 
+const MongoRateStore = require('./utils/mongoRateStore');
 const contactLimiter = rateLimit({
+  store: new MongoRateStore('contact'),
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 5,
   message: "Too many contact requests from this IP, please try again after an hour"
 });
 
 const reportIssueLimiter = rateLimit({
+  store: new MongoRateStore('report-issue'),
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 1,
   message: "You can only report an issue once every 15 minutes."
@@ -371,6 +384,8 @@ app.post("/contact", contactLimiter, async (req, res) => {
     message,
   ].join("\n");
 
+  // Visitors type these fields, so escape them before they go into an HTML email.
+  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const htmlContent = `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eaeaea; border-radius: 8px; overflow: hidden;">
   <div style="background-color: #f8f9fa; padding: 25px 20px; border-bottom: 1px solid #eaeaea; text-align: center;">
@@ -381,25 +396,25 @@ app.post("/contact", contactLimiter, async (req, res) => {
     <table style="width: 100%; border-collapse: collapse;">
       <tr>
         <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; width: 30%; color: #666; font-weight: 600;">Name</td>
-        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;">${name}</td>
+        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;">${esc(name)}</td>
       </tr>
       <tr>
         <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #666; font-weight: 600;">Email</td>
-        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;"><a href="mailto:${email}" style="color: #7c3aed; text-decoration: none;">${email}</a></td>
+        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;"><a href="mailto:${esc(email)}" style="color: #7c3aed; text-decoration: none;">${esc(email)}</a></td>
       </tr>
       <tr>
         <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #666; font-weight: 600;">Phone</td>
-        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;">${phone || 'N/A'}</td>
+        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;">${esc(phone) || 'N/A'}</td>
       </tr>
       <tr>
         <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #666; font-weight: 600;">Role</td>
-        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;">${role || 'N/A'}</td>
+        <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; color: #333;">${esc(role) || 'N/A'}</td>
       </tr>
     </table>
     <div style="margin-top: 25px;">
       <p style="margin: 0 0 10px; color: #666; font-weight: 600;">Message:</p>
       <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; color: #333; line-height: 1.6; border: 1px solid #eaeaea;">
-        ${message.replace(/\n/g, '<br>')}
+        ${esc(message).replace(/\n/g, '<br>')}
       </div>
     </div>
   </div>
@@ -497,14 +512,23 @@ app.use((req, res) => {
 // CSRF Error Handler
 app.use((err, req, res, next) => {
   if (err.code === 'EBADCSRFTOKEN') {
-    return res.status(403).send('Form tampered or session expired. Please refresh the page and try again.');
+    if (req.originalUrl.startsWith('/api/') || req.headers.accept?.includes('application/json')) {
+      return res.status(403).json({ success: false, message: 'Your session expired. Please refresh the page and try again.' });
+    }
+    return res.status(403).render('error/403', { safeMessage: 'Your session expired or the form was out of date. Please go back, refresh the page and try again.' });
   }
   next(err);
 });
 
 // 500 Error Handler - General server errors
 app.use((err, req, res, next) => {
-  console.error('❌ Server Error:', err);
+  // In production log the message and where it happened, not the whole error object
+  // (full objects can carry request bodies, query text and personal data into the logs).
+  if (process.env.NODE_ENV === 'production') {
+    console.error('❌ Server Error:', err && err.name, '-', err && err.message, '-', req.method, req.path);
+  } else {
+    console.error('❌ Server Error:', err);
+  }
   const isDev = process.env.NODE_ENV !== 'production';
 
   if (err.name === 'CastError' || err.name === 'ValidationError') {

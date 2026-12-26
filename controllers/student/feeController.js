@@ -109,11 +109,15 @@ exports.renderFeePayment = async (req, res) => {
     const monthlyFee = Number(student.monthlyFee || 0);
     const dueMonthsCount = feesByMonth.filter((f) => f.status === "Due").length;
     const totalDue = monthlyFee * dueMonthsCount;
+    const aheadMonthsCount = feesByMonth.filter((f) => f.status === "Not Yet Due").length;
 
     res.render("student/fee_payment", {
       student,
       feesByMonth,
       totalDue,
+      dueMonthsCount,
+      aheadMonthsCount,
+      monthlyFee,
       razorpayKeyId: process.env.RAZORPAY_KEY_ID,
     });
   } catch (err) {
@@ -142,7 +146,7 @@ const PROCESSING_STALE_MS = 2 * 60 * 1000;
 
 // Months that are currently due for a student: elapsed months with no fee row at all
 // (a Paid, Pending or N/A row settles the month). Same rule the fee page shows.
-async function getDueMonths(student, now = new Date()) {
+async function getDueMonths(student, now = new Date(), includeFuture = false) {
   const currentAcademicIndex = CALENDAR_TO_ACADEMIC[now.getMonth()];
   const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
   const academicStartYear = student.batch && student.batch.academicYear
@@ -152,7 +156,10 @@ async function getDueMonths(student, now = new Date()) {
 
   const fees = await Fee.find({ studentId: student.studentId, batch: student.batch._id }).select("month year").lean();
   const due = [];
-  for (let idx = 0; idx < monthsElapsed; idx++) {
+  for (let idx = 0; idx < MONTHS.length; idx++) {
+    // Overdue months first, then (when asked) the months not yet due, so paying ahead
+    // always settles the earliest unsettled month first.
+    if (idx >= monthsElapsed && !includeFuture) break;
     const year = yearFor(idx);
     if (!fees.some((f) => f.month === MONTHS[idx] && Number(f.year) === year)) {
       due.push({ month: MONTHS[idx], year });
@@ -185,12 +192,13 @@ exports.createOrder = async (req, res) => {
       return res.status(400).json({ error: `Amount must be a whole number of months (multiples of \u20B9${monthlyFee}).` });
     }
     const monthsCount = amount / monthlyFee;
-    const due = await getDueMonths(student);
-    if (due.length === 0) {
-      return res.status(400).json({ error: "No fee is due right now." });
+    // Paying ahead is allowed: any unsettled month of this academic year, earliest first.
+    const payable = await getDueMonths(student, new Date(), true);
+    if (payable.length === 0) {
+      return res.status(400).json({ error: "Every month of this year is already settled." });
     }
-    if (monthsCount > due.length) {
-      return res.status(400).json({ error: `Only ${due.length} month(s) are due (\u20B9${due.length * monthlyFee}).` });
+    if (monthsCount > payable.length) {
+      return res.status(400).json({ error: `Only ${payable.length} month(s) are left to pay this year (\u20B9${payable.length * monthlyFee}).` });
     }
 
     const order = await razorpay.orders.create({
@@ -234,6 +242,9 @@ exports.createOrder = async (req, res) => {
  */
 async function recordCapturedPayment({ req, order, payment, source, attribution }) {
   // Cross-checks between what we asked for and what Razorpay says it captured.
+  // "authorized" means the bank approved it but Razorpay has not captured it yet (it usually
+  // captures within moments). Treat it as still in progress, not as a failure.
+  if (payment.status === "authorized") return { state: "busy" };
   if (payment.status !== "captured") return { state: "mismatch", reason: `payment status ${payment.status}` };
   if (payment.order_id !== order.orderId) return { state: "mismatch", reason: "payment belongs to another order" };
   if (Number(payment.amount) !== order.amount * 100) return { state: "mismatch", reason: "captured amount differs from the order" };
@@ -264,7 +275,7 @@ async function recordCapturedPayment({ req, order, payment, source, attribution 
     // Fix the months once; a retry reuses them.
     let months = (claimed.months || []).map((m) => ({ month: m.month, year: m.year }));
     if (months.length === 0) {
-      const due = await getDueMonths(student);
+      const due = await getDueMonths(student, new Date(), true);
       months = due.slice(0, claimed.monthsCount);
       if (months.length === 0) {
         throw new Error("No months are due any more (already settled another way). Payment needs a manual refund or review.");
@@ -303,6 +314,11 @@ async function recordCapturedPayment({ req, order, payment, source, attribution 
           throw err;
         }
       }
+    }
+
+    const shortBy = claimed.monthsCount - months.length;
+    if (shortBy > 0) {
+      skipped.push(`${shortBy} month(s) beyond what was left to pay this year`);
     }
 
     await PaymentOrder.updateOne(

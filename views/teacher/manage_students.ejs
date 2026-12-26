@@ -226,7 +226,7 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th class="w-10"><input type="checkbox" class="bulk-all accent-purple-500" aria-label="Select all students in <%= cls %>"></th>
+                      <% if (["admin","owner"].includes(userRole)) { %><th class="w-10"><input type="checkbox" class="bulk-all accent-purple-500" aria-label="Select all students in <%= cls %>"></th><% } %>
                       <th class="text-left">Student Details</th>
                       <th class="text-left">Contact Information</th>
                       <th class="text-left">Monthly Fee</th>
@@ -236,7 +236,7 @@
                   <tbody>
                     <% byBatch[cls].forEach(student => { %>
                     <tr class="student-row hover:bg-theme-bgch/50 transition-all <%= student.isActive === false ? 'opacity-50 grayscale' : '' %>">
-                      <td><input type="checkbox" class="bulk-chk accent-purple-500" value="<%= student._id %>" data-name="<%= student.studentName %>" data-sid="<%= student.studentId %>" aria-label="Select <%= student.studentName %>"></td>
+                      <% if (["admin","owner"].includes(userRole)) { %><td><input type="checkbox" class="bulk-chk accent-purple-500" value="<%= student._id %>" data-name="<%= student.studentName %>" data-sid="<%= student.studentId %>" aria-label="Select <%= student.studentName %>"></td><% } %>
                       <td>
                         <div class="flex items-center gap-3.5">
                           <img src="<%= student.profilePhoto || 'https://placehold.co/96x96/ffffff/5d3a9b?text=' + encodeURIComponent(student.studentName.charAt(0)) %>" alt="Profile" class="w-10 h-10 rounded-full border border-theme-bd object-cover shadow-sm flex-shrink-0" />
@@ -431,7 +431,9 @@
       (function () {
         const bar = document.getElementById('bulk-bar'), countEl = document.getElementById('bulk-count');
         const dlg = document.getElementById('bulk-dialog');
-        const chks = () => Array.from(document.querySelectorAll('.bulk-chk'));
+        // Only rows currently shown count: a row hidden by the search or batch filter is never selected.
+        const rowShown = c => { const tr = c.closest('tr'); return !tr.classList.contains('hidden') && tr.style.display !== 'none'; };
+        const chks = () => Array.from(document.querySelectorAll('.bulk-chk')).filter(c => { if (!rowShown(c)) c.checked = false; return rowShown(c); });
         const picked = () => chks().filter(c => c.checked);
         const refresh = () => {
           const n = picked().length;

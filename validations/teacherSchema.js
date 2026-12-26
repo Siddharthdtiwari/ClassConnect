@@ -5,13 +5,19 @@ const createBatchSchema = z.object({
   whatsappLink: z.string().url("Must be a valid URL").optional().or(z.literal('')),
 }).passthrough();
 
+const objectId = z.string().regex(/^[a-fA-F0-9]{24}$/, "Invalid batch");
+const feeAmount = z.union([z.string(), z.number()]).optional().refine(
+  (v) => v === undefined || v === "" || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1000000),
+  "Monthly fee must be a number between 0 and 1,000,000"
+);
 const createStudentSchema = z.object({
-  studentName: z.string().min(1, "Student name is required"),
-  studentId: z.string().min(1, "Student ID is required"),
-  batchId: z.string().min(1, "Batch is required"),
-  mobileNo: z.string().optional().or(z.literal('')),
-  email: z.string().email().optional().or(z.literal('')),
-  monthlyFee: z.union([z.string(), z.number()]).optional(),
+  studentName: z.string().trim().min(2, "Student name is required").max(100),
+  studentId: z.string().trim().min(1, "Student ID is required").max(40),
+  batchId: objectId,
+  mobileNo: z.string().trim().regex(/^[0-9 +()-]{10,15}$/, "Enter a valid mobile number").optional().or(z.literal('')),
+  email: z.string().trim().email().max(120).optional().or(z.literal('')),
+  password: z.string().min(6, "Password must be at least 6 characters").max(72).optional(),
+  monthlyFee: feeAmount,
 }).passthrough();
 
 const createTeacherSchema = z.object({

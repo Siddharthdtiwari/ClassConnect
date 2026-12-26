@@ -21,6 +21,8 @@ const solutionController = require("../controllers/solutionController");
 const financeController = require("../controllers/teacher/financeController");
 
 const loginLimiter = rateLimit({
+  skipSuccessfulRequests: true, // a centre behind one shared connection must not lock itself out by logging in
+  store: new (require("../utils/mongoRateStore"))("teacher-login"),
   windowMs: 15 * 60 * 1000,
   max: 20,
   message: "Too many login attempts, please try again after 15 minutes"
@@ -55,9 +57,20 @@ router.get("/teacher/add_student", ensureDBConnection, requireTeacherLogin, catc
 router.post("/teacher/add_student", ensureDBConnection, requireTeacherLogin, upload.single("profilePhoto"), catchAsync(studentController.processAddStudent));
 router.get("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderEditProfile));
 router.post("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, upload.single("profilePhoto"), catchAsync(studentController.processEditProfile));
+// Report-card remark: AI draft (numbers only, teacher edits and saves) - limited to protect the AI quota.
+const remarkLimiter = require("express-rate-limit")({
+  store: new (require("../utils/mongoRateStore"))("remark-draft"),
+  windowMs: 60 * 60 * 1000,
+  max: 40,
+  keyGenerator: (req) => String(req.session && req.session.userId || "anon"),
+  validate: { keyGeneratorIpFallback: false },
+  message: { success: false, message: "Too many drafts this hour. Please try again later." },
+});
+router.post("/teacher/student/:id/remark/draft", ensureDBConnection, requireTeacherLogin, remarkLimiter, catchAsync(studentController.draftRemark));
+router.post("/teacher/student/:id/remark", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.saveRemark));
 router.get("/teacher/view_profile/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderViewProfile));
 router.get("/teacher/bulk_add_students", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderBulkAddStudents));
-router.post("/teacher/bulk_student_status", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(studentController.processBulkStudentStatus));
+router.post("/teacher/bulk_student_status", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, express.json({ limit: '1mb' }), catchAsync(studentController.processBulkStudentStatus));
 router.post("/teacher/toggle_active/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.toggleActiveStatus));
 router.post("/teacher/bulk_save_students", ensureDBConnection, requireTeacherLogin, express.json({ limit: '10mb' }), catchAsync(studentController.processBulkSaveStudents));
 router.get("/teacher/bulk_student_reports", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.generateBulkStudentReports));
@@ -93,13 +106,14 @@ router.get("/teacher/fee_summary/:id", ensureDBConnection, requireTeacherLogin, 
 router.get("/teacher/manage_tests", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderManageTests));
 router.get("/teacher/generate_paper", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderGeneratePaper));
 router.post("/teacher/add_test", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processAddTest));
-router.post("/teacher/bulk_delete_tests", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(testController.processBulkDeleteTests));
+router.post("/teacher/bulk_delete_tests", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, express.json({ limit: '1mb' }), catchAsync(testController.processBulkDeleteTests));
 router.post("/teacher/delete_test/:id", ensureDBConnection, requireTeacherLogin, catchAsync(testController.processDeleteTest));
 router.post("/teacher/edit_test/:id", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processEditTest));
 router.get("/teacher/manage_score", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderManageScore));
 
 router.get("/api/tests/:batchId", ensureDBConnection, requireTeacherLogin, catchAsync(testController.apiGetTests));
 router.get("/api/scores/:batchId/:testId", ensureDBConnection, requireTeacherLogin, catchAsync(testController.apiGetScores));
+router.post("/api/scores/notify", ensureDBConnection, requireTeacherLogin, catchAsync(testController.notifyScores));
 router.post("/api/scores/save", ensureDBConnection, requireTeacherLogin, catchAsync(testController.apiSaveScores));
 router.post("/api/ai/generate_paper", ensureDBConnection, requireTeacherLogin, catchAsync(testController.generatePaperAI));
 // API & Print routes for Consolidated Scores

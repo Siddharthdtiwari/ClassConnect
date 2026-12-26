@@ -147,12 +147,25 @@
           </div>
 
           <!-- Pay Button -->
-          <% if (totalDue > 0) { %>
-          <button id="pay-button" class="btn-primary w-full py-4 text-base flex justify-center shadow-xl" data-key="<%= razorpayKeyId %>" data-amount="<%= totalDue %>" data-name="<%= student.studentName %>" data-email="<%= student.email || '' %>" data-contact="<%= student.mobileNo %>">
+          <% const payableCount = dueMonthsCount + aheadMonthsCount; %>
+          <% if (payableCount > 0 && monthlyFee > 0) { %>
+          <div class="mb-4">
+            <label for="pay-months" class="block text-xs font-mono font-bold uppercase tracking-widest mb-2 opacity-70">Months to pay</label>
+            <select id="pay-months" class="form-input w-full">
+              <% for (let n = 1; n <= payableCount; n++) { %>
+              <option value="<%= n * monthlyFee %>" <%= n === (dueMonthsCount > 0 ? dueMonthsCount : 1) ? 'selected' : '' %>>
+                <%= n %> month<%= n === 1 ? '' : 's' %> · ₹<%= (n * monthlyFee).toLocaleString('en-IN') %><%= n > dueMonthsCount ? (dueMonthsCount > 0 ? ' (includes ' + (n - dueMonthsCount) + ' in advance)' : ' (in advance)') : '' %>
+              </option>
+              <% } %>
+            </select>
+          </div>
+          <% } %>
+          <% if (payableCount > 0 && monthlyFee > 0) { %>
+          <button id="pay-button" class="btn-primary w-full py-4 text-base flex justify-center shadow-xl" data-key="<%= razorpayKeyId %>" data-amount="<%= dueMonthsCount > 0 ? totalDue : monthlyFee %>" data-name="<%= student.studentName %>" data-email="<%= student.email || '' %>" data-contact="<%= student.mobileNo %>">
             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
             </svg>
-            Pay ₹<%= totalDue.toLocaleString() %> Now
+            <span id="pay-label">Pay ₹<%= (dueMonthsCount > 0 ? totalDue : monthlyFee).toLocaleString() %> Now</span>
           </button>
           <% } else { %>
           <button class="btn-outline w-full py-4 text-base flex justify-center cursor-not-allowed opacity-50" disabled>
@@ -260,6 +273,16 @@
 
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/js/payment-handler.js"></script>
+<script>
+  (function () {
+    var sel = document.getElementById('pay-months'), btn = document.getElementById('pay-button'), lab = document.getElementById('pay-label');
+    if (!sel || !btn) return;
+    sel.addEventListener('change', function () {
+      btn.dataset.amount = sel.value;
+      if (lab) lab.textContent = 'Pay \u20B9' + Number(sel.value).toLocaleString('en-IN') + ' Now';
+    });
+  })();
+</script>
 </body>
 
 </html>

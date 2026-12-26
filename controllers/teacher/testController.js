@@ -245,15 +245,10 @@ exports.apiSaveScores = async (req, res) => {
     // Look everything up once instead of once per student.
     const rows = scores.filter(r => r && typeof r === "object" && typeof r.studentId === "string");
     const ids = [...new Set(rows.map(r => r.studentId))];
-    const [students, existing] = await Promise.all([
-      User.find({ studentId: { $in: ids }, batch: test.batch }),
-      Score.find({ testId: test._id, studentId: { $in: ids } }).select("studentId score").lean(),
-    ]);
+    const students = await User.find({ studentId: { $in: ids }, batch: test.batch });
     const studentMap = new Map(students.map(st => [st.studentId, st]));
-    const previous = new Map(existing.map(e => [e.studentId, e.score]));
 
     const operations = [];
-    const emailsToSend = [];
     for (const s of rows) {
       const student = studentMap.get(s.studentId);
       if (!student) continue;
@@ -276,19 +271,6 @@ exports.apiSaveScores = async (req, res) => {
         }
       });
 
-      // Only tell a student about a mark that is new or has changed, so saving the sheet
-      // again after fixing one typo does not re-send everyone's email.
-      const hasMark = s.score !== null && s.score !== undefined;
-      const changed = !previous.has(s.studentId) || previous.get(s.studentId) !== s.score;
-      if (student.email && hasMark && changed) {
-        emailsToSend.push({
-          email: student.email,
-          name: student.studentName,
-          score: s.score,
-          percentage,
-          studentRef: student._id
-        });
-      }
     }
 
     if (operations.length > 0) {
@@ -296,27 +278,12 @@ exports.apiSaveScores = async (req, res) => {
       await logAudit(req, {
         action: "BULK_UPDATE",
         entityType: "Score",
-        details: `Saved scores for test: ${test.testName} (${operations.length} students, ${emailsToSend.length} new or changed marks)`,
+        details: `Saved scores for test: ${test.testName} (${operations.length} students)`,
         academicYear: req.viewingYear
       });
 
-      // Points first: the marks are what matter. Emails are slow (the mail transport sends
-      // one message per second) and must never be able to stop the leaderboard updating.
+      // Saving never emails anyone; the teacher sends marks with the Notify button.
       await User.recalculatePoints(test.batch);
-
-      await Promise.all(emailsToSend.map(record => {
-        const logMeta = { studentRef: record.studentRef, academicYear: req.viewingYear };
-        return sendTestMarks(
-          record.email,
-          record.name,
-          test.testName,
-          test.subject,
-          record.score,
-          test.totalMarks,
-          record.percentage,
-          logMeta
-        ).catch(e => console.error("Failed to send test marks email:", e));
-      }));
     }
 
     res.json({ success: true, message: "Scores saved successfully!" });
@@ -914,3 +881,60 @@ exports.processEditTest = async (req, res) => {
 
 
 
+
+
+// Emails the marks to students whose mark is new or has changed since they were last emailed.
+// Mail goes out about one message a second, so each press works for a few seconds and then
+// reports how many are left; press again to continue.
+exports.notifyScores = async (req, res) => {
+  try {
+    const { testId } = req.body || {};
+    if (!mongoose.Types.ObjectId.isValid(testId)) return res.status(400).json({ success: false, message: "Invalid test." });
+    const test = await Test.findById(testId);
+    if (!test) return res.status(404).json({ success: false, message: "Test not found." });
+    if (!(req.viewingBatches || []).map(String).includes(String(test.batch))) {
+      return res.status(403).json({ success: false, message: "Not authorized for this batch" });
+    }
+
+    const scores = await Score.find({ testId: test._id }).lean();
+    const pending = scores.filter(sc => sc.score !== null && sc.score !== undefined && sc.notifiedScore !== sc.score);
+    const students = await User.find({ studentId: { $in: pending.map(p => p.studentId) }, batch: test.batch, isActive: { $ne: false } }).lean();
+    const byId = new Map(students.map(st => [st.studentId, st]));
+
+    const deadline = Date.now() + 8000;
+    let sent = 0, noEmail = 0, failed = 0, left = 0;
+    for (const sc of pending) {
+      const st = byId.get(sc.studentId);
+      if (!st || !st.email) { noEmail++; continue; }
+      if (Date.now() > deadline) { left++; continue; }
+      try {
+        const ok = await sendTestMarks(st.email, st.studentName, test.testName, test.subject, sc.score, test.totalMarks, sc.percentage,
+          { studentRef: st._id, academicYear: req.viewingYear });
+        // Only a message the mail server accepted counts as notified; failures stay pending for next time.
+        if (ok === true) {
+          await Score.updateOne({ _id: sc._id }, { $set: { notifiedScore: sc.score } });
+          sent++;
+        } else {
+          failed++;
+        }
+      } catch (e) {
+        console.error("Failed to send test marks email:", e);
+        failed++;
+      }
+    }
+    await logAudit(req, {
+      action: "NOTIFY", entityType: "Score", entityId: test._id,
+      details: `Emailed marks for ${test.testName}: ${sent} sent, ${left} left, ${failed} failed, ${noEmail} without email`,
+      academicYear: req.viewingYear
+    });
+    const parts = [`${sent} email${sent === 1 ? "" : "s"} sent`];
+    if (left) parts.push(`${left} still to send: press the button again`);
+    if (failed) parts.push(`${failed} failed`);
+    if (noEmail) parts.push(`${noEmail} have no email on file`);
+    if (!pending.length) parts[0] = "Nothing new to send: every student already has their latest mark";
+    res.json({ success: true, message: parts.join(", ") + ".", sent, left, failed, noEmail });
+  } catch (err) {
+    console.error("Notify scores error:", err);
+    res.status(500).json({ success: false, message: "Could not send marks emails." });
+  }
+};

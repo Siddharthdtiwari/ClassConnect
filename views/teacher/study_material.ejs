@@ -545,7 +545,7 @@
 
     async function deleteMaterial(btn) {
       const id = btn.dataset.materialId;
-      if (!confirm("Are you sure you want to delete this study material?")) return;
+      if (!(await askConfirm("Delete this study material?", "Delete"))) return;
 
       btn.disabled = true;
       const originalText = btn.innerHTML;
@@ -583,7 +583,7 @@
     async function repostSingle(btn) {
       const id = btn.dataset.materialId;
       const name = btn.dataset.subject;
-      if (!confirm(`Are you sure you want to repost "${name}" to the current academic year (${currentAcademicYear})?`)) {
+      if (!(await askConfirm(`Repost "${name}" to the current academic year (${currentAcademicYear})?`, "Repost"))) {
         return;
       }
 
@@ -623,7 +623,7 @@
         return;
       }
 
-      if (!confirm(`Are you sure you want to repost all ${ids.length} materials of batch "${batchName}" to the current year (${currentAcademicYear})?`)) {
+      if (!(await askConfirm(`Repost all ${ids.length} materials of batch "${batchName}" to the current year (${currentAcademicYear})?`, "Repost all"))) {
         return;
       }
 

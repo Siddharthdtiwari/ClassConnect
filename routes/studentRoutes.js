@@ -19,6 +19,8 @@ const syllabusController = require("../controllers/student/syllabusController");
 const solutionController = require("../controllers/solutionController");
 
 const loginLimiter = rateLimit({
+  skipSuccessfulRequests: true, // a centre behind one shared connection must not lock itself out by logging in
+  store: new (require("../utils/mongoRateStore"))("student-login"),
   windowMs: 15 * 60 * 1000,
   max: 20,
   message: "Too many login attempts, please try again after 15 minutes"

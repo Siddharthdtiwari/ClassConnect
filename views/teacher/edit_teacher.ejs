@@ -72,6 +72,7 @@
             </div>
 
           <form id="edit-teacher-form" action="/teacher/edit_teacher/<%= teacher._id %>" method="POST" class="space-y-6">
+            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
             
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>

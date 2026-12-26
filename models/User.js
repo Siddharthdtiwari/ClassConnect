@@ -23,6 +23,8 @@ const userSchema = new mongoose.Schema(
     session: { type: String, enum: ["Morning", "Evening", "NA"], default: "NA" },
     profilePhoto: { type: String },
     points: { type: Number, default: 0, min: 0 },
+    // Teacher-approved remark printed on the report card (two short lines).
+    reportRemark: { type: String, default: "", trim: true, maxlength: 320, set: cleanText(320) },
     monthlyFee: { type: Number, default: 0, min: 0 },
     isActive: { type: Boolean, default: true },
     admissionDate: { type: Date, default: Date.now },

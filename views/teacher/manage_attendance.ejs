@@ -797,7 +797,7 @@
       const monthSelect = document.getElementById("month");
       const monthName = monthSelect.options[monthSelect.selectedIndex].text;
       const year = document.getElementById("year").value;
-      if (!confirm(`Are you sure you want to email the attendance report for ${monthName} ${year} to all students?`)) return;
+      if (!(await askConfirm(`Email the attendance report for ${monthName} ${year} to all students?`, 'Send emails'))) return;
       
       const originalText = btn.innerHTML;
       btn.disabled = true;

@@ -113,17 +113,9 @@ exports.generateReport = async (req, res) => {
     });
 
     const attendancePercentage =
-      totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+      (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
-    const allStudents = await User.find({ batch: student.batch._id })
-      .sort({ points: -1 })
-      .lean();
-
-    let studentRank = "-";
-    const rankIndex = allStudents.findIndex(s => s._id.toString() === student._id.toString());
-    if (rankIndex !== -1) {
-      studentRank = rankIndex + 1;
-    }
+    const studentRank = await require("../../utils/rank").yearRank(student);
 
     await generateStudentReportPDF(
       student,

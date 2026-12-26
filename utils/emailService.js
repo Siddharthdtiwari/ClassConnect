@@ -42,7 +42,7 @@ const isValidEmail = (email) => {
 const sendEmail = async (to, subject, htmlContent, attachments = [], logOptions = {}) => {
   if (!to || !isValidEmail(to)) {
     console.log(`Email skipped: Invalid or dummy email address '${to}'`);
-    return;
+    return false;
   }
   
   try {
@@ -55,7 +55,7 @@ const sendEmail = async (to, subject, htmlContent, attachments = [], logOptions 
     
     if (student && student.isActive === false) {
       console.log(`Email skipped for ${to} because student is inactive.`);
-      return;
+      return false;
     }
   } catch (err) {
     console.error("Error checking student active status before email:", err);
@@ -97,6 +97,8 @@ const sendEmail = async (to, subject, htmlContent, attachments = [], logOptions 
   } catch (logError) {
     console.error("Failed to log email to DB:", logError);
   }
+  // true only when the mail server accepted the message, so callers can tell sent from failed/skipped
+  return status === "Sent";
 };
 
 const sendFeeReceipt = async (studentEmail, studentName, month, year, amount, logMeta = {}) => {
@@ -220,7 +222,7 @@ const sendTestMarks = async (studentEmail, studentName, testName, subjectName, m
     academicYear: logMeta.academicYear
   };
 
-  await sendEmail(studentEmail, subject, htmlContent, [], logOptions);
+  return sendEmail(studentEmail, subject, htmlContent, [], logOptions);
 };
 
 const sendMonthEndAttendance = async (studentEmail, studentName, monthName, year, presentDays, absentDays, percentage, logMeta = {}) => {

@@ -16,6 +16,8 @@ const { logAudit } = require('../../utils/auditService');
 const JWT_SECRET = process.env.SESSION_SECRET;
 
 const loginLimiter = rateLimit({
+  skipSuccessfulRequests: true, // a centre behind one shared connection must not lock itself out by logging in
+  store: new (require("../../utils/mongoRateStore"))("api-login"),
   windowMs: 15 * 60 * 1000,
   max: 20,
   message: { error: 'Too many login attempts, please try again after 15 minutes' }

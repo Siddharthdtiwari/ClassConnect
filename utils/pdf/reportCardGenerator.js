@@ -182,6 +182,24 @@ async function drawStudentReport(doc, student, stats) {
 
   cursorY += 110;
 
+  // Teacher's remark: only what a teacher has read and saved is printed.
+  if (student.reportRemark) {
+    const remarkH = doc.font("Times-Italic").fontSize(11).heightOfString(student.reportRemark, { width: cardW - 40 });
+    if (cursorY + remarkH + 70 > doc.page.height - 60) {
+      doc.addPage();
+      doc.rect(0, 0, W, doc.page.height).fill("#fafafa");
+      cursorY = 50;
+    }
+    doc.fillColor("#4b2d84").font("Times-Bold").fontSize(12)
+      .text("TEACHER'S REMARKS", M, cursorY, { characterSpacing: 1 });
+    cursorY += 22;
+    doc.roundedRect(M, cursorY, cardW, remarkH + 24, 8).fill("white").stroke("#e5e7eb");
+    doc.rect(M, cursorY, 4, remarkH + 24).fill("#bde045");
+    doc.fillColor("#374151").font("Times-Italic").fontSize(11)
+      .text(student.reportRemark, M + 20, cursorY + 12, { width: cardW - 40 });
+    cursorY += remarkH + 24 + 30;
+  }
+
   function checkPageAdd(heightNeeded) {
     if (cursorY + heightNeeded > doc.page.height - 60) {
       doc.addPage();

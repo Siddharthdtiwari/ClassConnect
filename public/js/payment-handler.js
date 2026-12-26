@@ -5,16 +5,18 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  const originalLabel = payButton.textContent.trim();
+  let originalHtml = payButton.innerHTML;
 
   function enableButton() {
     payButton.disabled = false;
-    payButton.textContent = originalLabel;
+    payButton.innerHTML = originalHtml;
   }
 
   payButton.onclick = async function (e) {
     e.preventDefault();
 
+    // Keep whatever the button says now (the amount can change with the "months to pay" menu).
+    originalHtml = payButton.innerHTML;
     payButton.disabled = true;
     payButton.textContent = "Processing...";
 

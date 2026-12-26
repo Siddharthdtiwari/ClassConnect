@@ -210,7 +210,7 @@ router.get('/student_profile/:id', async (req, res) => {
       if (record && record.status === "A") absentDays++;
     });
 
-    const attendancePercentage = totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+    const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
     const allStudents = await User.find({ batch: { $in: batchIds } })
       .populate('batch')
@@ -252,7 +252,8 @@ router.get('/students', async (req, res) => {
 
 router.post('/students', validate(createStudentSchema), async (req, res) => {
   try {
-    const { batchId, studentId, studentName, email, password, mobileNo, monthlyFee } = req.body;
+    const { batchId, studentName, email, password, mobileNo, monthlyFee } = req.body;
+    const studentId = String(req.body.studentId || '').trim().toUpperCase(); // login uppercases what the student types
     const academicYear = req.body.academicYear || calculateCurrentAcademicYear();
     
     // Scope to the target batch — studentId is only unique per (studentId, batch),
@@ -262,7 +263,10 @@ router.post('/students', validate(createStudentSchema), async (req, res) => {
       return res.status(400).json({ error: 'Student ID already exists in this batch' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12);
+    // Same rule as the website: with no password given, the mobile number is the default.
+    const initialPassword = String(password || require('../../utils/inputClean').cleanMobile(String(mobileNo || '')) || '').trim();
+    if (initialPassword.length < 6) return res.status(400).json({ error: 'Give a password of at least 6 characters, or a mobile number to use as the default.' });
+    const hashedPassword = await bcrypt.hash(initialPassword, 12);
 
     const newStudent = new User({
       batch: batchId,
@@ -271,13 +275,15 @@ router.post('/students', validate(createStudentSchema), async (req, res) => {
       email,
       password: hashedPassword,
       mobileNo,
-      monthlyFee: monthlyFee || 0
+      monthlyFee: Number(monthlyFee) || 0
     });
     
     await newStudent.save();
     
     await logAudit(req, { action: 'CREATE', entityType: 'User', entityId: newStudent._id, details: `Added new student: ${studentName}`, academicYear , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
-    res.json({ success: true, student: newStudent });
+    const created = newStudent.toObject();
+    delete created.password;
+    res.json({ success: true, student: created });
   } catch (err) {
     res.status(500).json({ error: 'Error adding student' });
   }
@@ -391,7 +397,7 @@ router.get('/students/:id', async (req, res) => {
       if (record && record.status === 'P') presentDays++;
       if (record && record.status === 'A') absentDays++;
     });
-    const attendancePercentage = totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+    const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
     res.json({ student, recentFees, recentScores, metrics: { attendancePercentage, presentDays, absentDays, totalDays } });
   } catch (err) {
@@ -948,6 +954,12 @@ router.put('/students/:id', async (req, res) => {
     const student = await User.findById(req.params.id);
     if (!student) return res.status(404).json({ error: 'Student not found' });
     const before = { _id: student._id, studentId: student.studentId, batch: student.batch, studentName: student.studentName };
+    if (studentName !== undefined && String(studentName).trim().length < 2) return res.status(400).json({ error: 'Student name is required.' });
+    if (mobileNo && !/^[0-9 +()-]{10,15}$/.test(String(mobileNo).trim())) return res.status(400).json({ error: 'Enter a valid mobile number.' });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) return res.status(400).json({ error: 'Enter a valid email address.' });
+    if (monthlyFee !== undefined && !(Number.isFinite(Number(monthlyFee)) && Number(monthlyFee) >= 0 && Number(monthlyFee) <= 1000000)) return res.status(400).json({ error: 'Monthly fee must be a number between 0 and 1,000,000.' });
+    if (batchId && !mongoose.Types.ObjectId.isValid(batchId)) return res.status(400).json({ error: 'Invalid batch.' });
+    if (password && String(password).trim().length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     if (password && String(password).trim() !== '') {
       student.password = await bcrypt.hash(String(password).trim(), 12);
     }

@@ -64,6 +64,100 @@
   </script>
   <script>
     // Global fetch interceptor for CSRF protection
+    // Shared confirmation dialog (replaces the browser's plain confirm box). Returns a Promise<boolean>.
+    window.askConfirm = function (message, okLabel) {
+      return new Promise(function (resolve) {
+        var d = document.createElement('dialog');
+        d.setAttribute('aria-label', 'Please confirm');
+        d.style.cssText = 'background:var(--bg2);color:var(--fg);border:1px solid var(--bd,rgba(124,58,237,.35));border-radius:1rem;padding:0;max-width:26rem;width:calc(100vw - 2rem);box-shadow:0 20px 60px rgba(0,0,0,.45)';
+        var box = document.createElement('div'); box.style.padding = '1.5rem';
+        var p = document.createElement('p'); p.style.cssText = 'font-size:.95rem;line-height:1.5;margin:0 0 1.25rem'; p.textContent = message;
+        var row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:flex-end;gap:.75rem';
+        var no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancel';
+        no.style.cssText = 'padding:.6rem 1rem;border-radius:.6rem;border:1px solid var(--bd,rgba(124,58,237,.35));font-weight:700;min-height:44px;background:transparent;color:inherit;cursor:pointer';
+        var yes = document.createElement('button'); yes.type = 'button'; yes.textContent = okLabel || 'Continue';
+        yes.style.cssText = 'padding:.6rem 1rem;border-radius:.6rem;border:0;font-weight:700;min-height:44px;background:#7c3aed;color:#fff;cursor:pointer';
+        row.appendChild(no); row.appendChild(yes); box.appendChild(p); box.appendChild(row); d.appendChild(box);
+        document.body.appendChild(d);
+        var done = function (v) { d.close(); d.remove(); resolve(v); };
+        no.onclick = function () { done(false); }; yes.onclick = function () { done(true); };
+        d.addEventListener('cancel', function (e) { e.preventDefault(); done(false); });
+        d.showModal(); no.focus();
+      });
+    };
+    // <form data-confirm="Question?"> asks before submitting.
+    document.addEventListener('submit', function (e) {
+      var f = e.target; var q = f && f.getAttribute && f.getAttribute('data-confirm');
+      if (!q || f.__confirmed) return;
+      e.preventDefault();
+      window.askConfirm(q, f.getAttribute('data-confirm-ok') || 'Delete').then(function (ok) { if (ok) { f.__confirmed = true; f.submit(); } });
+    }, true);
+    // Give unlabeled form controls an accessible name from their row and column (big grids have thousands).
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('input:not([type=hidden]):not([type=submit]),select,textarea').forEach(function (el) {
+        if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.title) return;
+        if ((el.id && document.querySelector('label[for="' + el.id + '"]')) || el.closest('label')) return;
+        var td = el.closest('td'), parts = [];
+        if (td) {
+          var tr = td.parentElement, idx = Array.prototype.indexOf.call(tr.children, td);
+          var table = td.closest('table'), th = table && table.querySelectorAll('thead th')[idx];
+          var first = tr.firstElementChild === td ? null : (tr.querySelector('th,td:not(:has(input)):not(:has(select))') || {}).textContent;
+          if (first) parts.push(first.trim().replace(/\s+/g, ' ').slice(0, 40));
+          if (th) parts.push(th.textContent.trim().replace(/\s+/g, ' '));
+        }
+        var name = parts.filter(Boolean).join(' - ') || el.getAttribute('placeholder') || (el.name || '').replace(/[-_]/g, ' ');
+        if (name) el.setAttribute('aria-label', name);
+      });
+    });
+
+    // Shared accessibility helpers for every page.
+    document.addEventListener('DOMContentLoaded', function () {
+      // 1. Pin the Actions column (see style.css .col-actions).
+      document.querySelectorAll('table').forEach(function (t) {
+        var heads = t.querySelectorAll('thead th');
+        var last = heads[heads.length - 1];
+        if (last && /^\s*actions?\s*$/i.test(last.textContent)) {
+          t.querySelectorAll('tr').forEach(function (r) { var c = r.lastElementChild; if (c && c.tagName !== 'TH' || c === last) c.classList.add('col-actions'); });
+          var body = t.querySelector('tbody');
+          if (body) new MutationObserver(function () {
+            body.querySelectorAll('tr').forEach(function (r) { if (r.lastElementChild) r.lastElementChild.classList.add('col-actions'); });
+          }).observe(body, { childList: true });
+        }
+      });
+      // 2. Old-style modals: dialog role, label, Esc to close, focus in and back out.
+      var overlays = document.querySelectorAll('.modal-overlay');
+      overlays.forEach(function (o) {
+        o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+        var h = o.querySelector('h1,h2,h3'); if (h) o.setAttribute('aria-label', h.textContent.trim());
+        var lastFocus = null;
+        new MutationObserver(function () {
+          if (o.classList.contains('open')) {
+            lastFocus = document.activeElement;
+            var f = o.querySelector('input:not([type=hidden]),select,textarea,button'); if (f) setTimeout(function () { f.focus(); }, 30);
+          } else if (lastFocus && lastFocus.focus) { lastFocus.focus(); lastFocus = null; }
+        }).observe(o, { attributes: true, attributeFilter: ['class'] });
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        var open = document.querySelectorAll('.modal-overlay.open');
+        if (open.length) { open[open.length - 1].classList.remove('open'); return; }
+        var sb = document.getElementById('sb-mobile-close'); var bd = document.getElementById('sb-backdrop');
+        if (bd && bd.classList.contains('show') && sb) sb.click();
+      });
+      // 3. A page needs one main landmark.
+      if (!document.querySelector('main,[role=main]')) {
+        var best = null, bestLen = 0;
+        Array.prototype.forEach.call(document.body.children, function (el) {
+          if (/^(NAV|ASIDE|HEADER|FOOTER|SCRIPT|STYLE|DIALOG)$/.test(el.tagName) || el.id === 'global-powered-by' || /sb-|sidebar|floating/.test(el.className + el.id)) return;
+          var len = (el.textContent || '').trim().length; if (len > bestLen) { best = el; bestLen = len; }
+        });
+        if (best) best.setAttribute('role', 'main');
+      }
+      // 4. The mobile menu button announces whether the drawer is open.
+      var hb = document.getElementById('sb-hamburger');
+      if (hb) { hb.setAttribute('aria-expanded', 'false'); hb.addEventListener('click', function () { setTimeout(function () { var bd = document.getElementById('sb-backdrop'); hb.setAttribute('aria-expanded', String(!!(bd && bd.classList.contains('show')))); }, 50); }); }
+    });
+
     const originalFetch = window.fetch;
     window.fetch = async function() {
       let [resource, config] = arguments;

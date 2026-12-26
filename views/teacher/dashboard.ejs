@@ -160,6 +160,30 @@
           <!-- LEFT COLUMN: Assessments & Student Distribution -->
           <div class="lg:col-span-<%= ['admin', 'owner'].includes(userRole) ? '7' : '12' %> flex flex-col gap-8">
             
+            <!-- Section: Students who need attention -->
+            <% if (typeof attention !== 'undefined' && attention.length) { %>
+            <div class="stat-card p-6 rounded-2xl" id="attention-card">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-unbounded text-xs font-bold uppercase tracking-wider text-theme-fg">Students needing attention</h3>
+                <span class="text-xs font-mono text-theme-fdd"><%= attention.length %> student<%= attention.length === 1 ? '' : 's' %></span>
+              </div>
+              <p class="text-xs text-theme-fdd mb-4">Marks and attendance both weak or falling. Worth a quiet word before the next test.</p>
+              <ul class="grid gap-3">
+                <% attention.slice(0, 8).forEach(function (a) { %>
+                <li class="flex items-start justify-between gap-3 p-3 rounded-xl border border-theme-bd">
+                  <div class="min-w-0">
+                    <a href="/teacher/view_profile/<%= a.student._id %>" class="text-sm font-bold text-theme-fg hover:text-theme-pt"><%= a.student.studentName %></a>
+                    <span class="text-xs text-theme-fdd"> · <%= a.student.batch && a.student.batch.name ? a.student.batch.name : '' %></span>
+                    <% a.reasons.forEach(function (r) { %><div class="text-xs text-theme-fd mt-1"><%= r %></div><% }) %>
+                  </div>
+                  <span class="shrink-0 px-2.5 py-1 rounded-full text-[0.65rem] font-mono-space uppercase border <%= a.level === 'at-risk' ? 'border-[var(--rt)]/40 text-brand-red' : 'border-amber-500/40 text-amber-600' %>"><%= a.level === 'at-risk' ? 'At risk' : 'Watch' %></span>
+                </li>
+                <% }) %>
+              </ul>
+              <% if (attention.length > 8) { %><p class="text-xs text-theme-fdd mt-3">and <%= attention.length - 8 %> more. Open a student's profile to see their numbers.</p><% } %>
+            </div>
+            <% } %>
+
             <!-- Section: Upcoming Tests -->
             <div class="stat-card p-6 rounded-2xl">
               <div class="flex items-center justify-between mb-4">
@@ -181,7 +205,7 @@
                         </div>
                         <div>
                           <h4 class="text-xs font-semibold text-theme-fg"><%= test.testName %></h4>
-                          <p class="text-[0.65rem] text-theme-fdd mt-0.5"><%= test.subject || 'Syllabus' %> • Max Marks: <%= test.maxMarks %></p>
+                          <p class="text-[0.65rem] text-theme-fdd mt-0.5"><%= test.subject || 'Syllabus' %> • Max Marks: <%= test.totalMarks %></p>
                         </div>
                       </div>
                       <span class="px-2.5 py-1 rounded-full text-[0.6rem] font-mono-space bg-theme-bg2 text-theme-fg border border-theme-bd">

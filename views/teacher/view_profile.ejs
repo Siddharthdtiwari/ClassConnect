@@ -174,6 +174,41 @@
                 </div>
               </div>
 
+              <!-- Report-card remark + attention flag -->
+              <div class="stat-card border-t-4 border-[var(--lt)]" id="remark-card">
+                <h3 class="text-xs font-bold mb-3 border-b border-theme-bd pb-2 text-theme-fg font-mono uppercase tracking-wider">Report-card remark</h3>
+                <% if (typeof insight !== 'undefined' && insight && insight.level !== 'ok') { %>
+                <div class="mb-3 p-3 rounded-lg text-xs font-semibold border <%= insight.level === 'at-risk' ? 'border-[var(--rt)]/40 bg-[var(--rg)] text-brand-red' : 'border-amber-500/40 bg-amber-500/10 text-amber-600' %>">
+                  <div class="uppercase tracking-wider font-mono mb-1"><%= insight.level === 'at-risk' ? 'Needs attention' : 'Keep an eye on' %></div>
+                  <% insight.reasons.forEach(function (r) { %><div><%= r %></div><% }) %>
+                </div>
+                <% } %>
+                <label for="remark-text" class="sr-only">Remark printed on the report card</label>
+                <textarea id="remark-text" rows="3" maxlength="320" class="w-full px-3 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg text-sm" placeholder="Two short lines for the parent. Draft one, edit it, then save."><%= student.reportRemark || '' %></textarea>
+                <div class="flex flex-wrap items-center gap-2 mt-3">
+                  <button type="button" id="remark-draft" class="btn-outline-purple text-[10px] font-bold uppercase tracking-wider px-3 py-2">Draft for me</button>
+                  <button type="button" id="remark-save" class="btn-solid-purple text-[10px] font-bold uppercase tracking-wider px-3 py-2">Save remark</button>
+                  <span id="remark-status" class="text-xs text-theme-fdd" role="status"></span>
+                </div>
+                <p class="text-xs text-theme-fdd mt-3">The draft uses only test percentages and attendance, never the student's name or contact details. It is printed on the report card only after you save it.</p>
+              </div>
+              <script>
+                (function () {
+                  var url = '/teacher/student/<%= student._id %>/remark', t = document.getElementById('remark-text'), s = document.getElementById('remark-status');
+                  function post(path, body) { return fetch(url + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); }); }
+                  document.getElementById('remark-draft').addEventListener('click', function () {
+                    var b = this; b.disabled = true; s.textContent = 'Drafting...';
+                    post('/draft').then(function (d) { if (d.success) { t.value = d.remark; s.textContent = d.source === 'ai' ? 'Draft ready (AI). Edit it, then save.' : 'Draft ready. Edit it, then save.'; } else { s.textContent = d.message || 'Could not draft.'; } })
+                      .catch(function () { s.textContent = 'Could not draft. Try again.'; }).finally(function () { b.disabled = false; });
+                  });
+                  document.getElementById('remark-save').addEventListener('click', function () {
+                    var b = this; b.disabled = true; s.textContent = 'Saving...';
+                    post('', { remark: t.value }).then(function (d) { s.textContent = d.success ? (d.remark ? 'Saved. It will print on the report card.' : 'Cleared.') : (d.message || 'Could not save.'); if (d.success) t.value = d.remark; })
+                      .catch(function () { s.textContent = 'Could not save. Try again.'; }).finally(function () { b.disabled = false; });
+                  });
+                })();
+              </script>
+
               <!-- Syllabus Progress -->
               <div class="stat-card border-t-4 border-[var(--gt)]">
                 <h3 class="text-xs font-bold mb-4 border-b border-theme-bd pb-2 text-theme-fg font-mono uppercase tracking-wider">

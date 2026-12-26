@@ -25,9 +25,9 @@
       
       <img src="/images/logo.png" alt="Tuition Hub Logo" class="h-16 w-auto mb-6 drop-shadow-md" />
       
-      <h3 class="text-2xl font-unbounded font-extrabold text-theme-fg mb-2 leading-tight">
+      <h1 class="text-2xl font-unbounded font-extrabold text-theme-fg mb-2 leading-tight">
         Faculty <span class="text-theme-pt">Portal</span>
-      </h3>
+      </h1>
       <p class="text-sm font-mono text-theme-fd uppercase tracking-wide mb-8">
         Welcome back, Teacher
       </p>
@@ -36,13 +36,13 @@
         <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>">
         
         <div class="flex flex-col gap-1 text-left">
-          <label class="font-mono text-xs text-theme-fdd uppercase tracking-widest">ID Number</label>
-          <input type="text" name="teacherId" placeholder="e.g. THEC001" required 
+          <label for="teacherId" class="font-mono text-xs text-theme-fdd uppercase tracking-widest">ID Number</label>
+          <input type="text" id="teacherId" name="teacherId" placeholder="e.g. THEC001" required 
             class="bg-theme-bgc border border-theme-b rounded-lg px-4 py-3 text-sm text-theme-fg outline-none transition-colors focus:border-theme-p focus:bg-theme-bgch placeholder-theme-fdd" />
         </div>
         
         <div class="flex flex-col gap-1 text-left mb-2">
-          <label class="font-mono text-xs text-theme-fdd uppercase tracking-widest">Password</label>
+          <label for="teacher-password" class="font-mono text-xs text-theme-fdd uppercase tracking-widest">Password</label>
           <div class="relative w-full">
             <input type="password" id="teacher-password" name="password" placeholder="••••••••" required 
               class="w-full bg-theme-bgc border border-theme-b rounded-lg px-4 py-3 text-sm text-theme-fg outline-none transition-colors focus:border-theme-p focus:bg-theme-bgch placeholder-theme-fdd pr-12" />

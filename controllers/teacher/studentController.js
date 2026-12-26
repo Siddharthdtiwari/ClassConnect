@@ -28,18 +28,20 @@ async function backfillMidYearStudent({ studentId, studentName, userRef, batch, 
   const Test = require("../../models/Test");
   const pastTests = await Test.find({ batch: batch._id, testDate: { $lt: admissionDate } }).lean();
   if (pastTests.length > 0) {
+    // updateOne + upsert, not insertOne: the Score schema requires a number, but "absent" is stored as
+    // null (the same way saving a blank mark does), and insertOne would reject it after the student exists.
     const scoreOps = pastTests.map(test => ({
-      insertOne: {
-        document: {
-          studentId,
+      updateOne: {
+        filter: { studentId, testId: test._id },
+        update: { $setOnInsert: {
           studentName,
           userRef,
           batch: batch._id,
-          testId: test._id,
           testName: test.testName,
           score: null, // Platform marks absent as null
           percentage: 0
-        }
+        } },
+        upsert: true
       }
     }));
     await Score.bulkWrite(scoreOps);
@@ -98,7 +100,7 @@ exports.processAddStudent = async (req, res) => {
   try {
     const {
       batchId,
-      studentId,
+      studentId: rawStudentId,
       studentName,
       email,
       password,
@@ -107,7 +109,12 @@ exports.processAddStudent = async (req, res) => {
       admissionDate,
       session,
     } = req.body;
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const studentId = String(rawStudentId || "").trim().toUpperCase(); // login uppercases what the student types
+    // The default password is the mobile number, and the saved mobile number is the cleaned one,
+    // so hash the cleaned form or the student could not log in with the number on file.
+    const { cleanMobile } = require("../../utils/inputClean");
+    const initialPassword = String(password).trim() === String(mobileNo).trim() ? cleanMobile(String(mobileNo)) : password;
+    const hashedPassword = await bcrypt.hash(initialPassword, 12);
 
     let profilePhotoUrl = null;
     if (req.file) {
@@ -313,7 +320,7 @@ exports.renderViewProfile = async (req, res) => {
       if (record && record.status === "A") absentDays++;
     });
 
-    const attendancePercentage = totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+    const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
     const scoreLabels = recentScores.slice(0, 10).map((score) => score.testName).reverse();
     const scoreData = recentScores.slice(0, 10).map((score) => score.percentage).reverse();
@@ -352,7 +359,10 @@ exports.renderViewProfile = async (req, res) => {
       syllabusProgress.sort((a, b) => a.subject.localeCompare(b.subject));
     }
 
+    const insight = student.batch ? await gatherInsight(student) : null;
+
     res.render("teacher/view_profile", {
+      insight,
       student,
       recentFees,
       recentScores,
@@ -439,10 +449,13 @@ exports.processBulkSaveStudents = async (req, res) => {
       }
 
       if (row.password && String(row.password).trim() !== "") {
-        updateDoc.password = await bcrypt.hash(String(row.password).trim(), 12);
+        // Cost 10 (not 12) here: hashing hundreds of rows at 12 would outlast a serverless timeout.
+        const given = String(row.password).trim();
+        const { cleanMobile } = require("../../utils/inputClean");
+        updateDoc.password = await bcrypt.hash(given === String(row.mobileNo).trim() ? cleanMobile(given) : given, 10);
       } else {
         if (!row.id && !existingMap.has(`${row.studentId}|${row.batchId}`)) {
-          updateDoc.password = await bcrypt.hash(String(row.mobileNo).trim(), 12);
+          updateDoc.password = await bcrypt.hash(require("../../utils/inputClean").cleanMobile(String(row.mobileNo).trim()), 10);
         }
       }
 
@@ -464,8 +477,22 @@ exports.processBulkSaveStudents = async (req, res) => {
       processed++;
     }));
 
+    // Rows that edit an existing student by id may rename them or move them to another batch.
+    // Remember how they were, so their fees, marks and attendance can follow them afterwards.
+    const editedRows = studentsData.filter(r => r && r.id && mongoose.Types.ObjectId.isValid(r.id) && r.studentId && r.batchId);
+    const beforeById = new Map((await User.find({ _id: { $in: editedRows.map(r => r.id) } })
+      .select("studentId batch studentName").lean()).map(u => [String(u._id), u]));
+
     if (bulkOps.length > 0) {
       const bulkResult = await User.bulkWrite(bulkOps);
+      for (const row of editedRows) {
+        const before = beforeById.get(String(row.id));
+        if (before) {
+          await require("../../utils/studentRecords").migrateStudentRecords(before, {
+            studentId: row.studentId, batch: row.batchId, studentName: row.studentName,
+          });
+        }
+      }
       await logAudit(req, {
         action: "BULK_UPDATE",
         entityType: "User",
@@ -584,7 +611,7 @@ exports.generateBulkStudentReports = async (req, res) => {
         }
       });
 
-      const attendancePercentage = totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+      const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
       const studentRank = i + 1; // Since it's already sorted by points
 
       const doc = new PDFDocument({
@@ -659,18 +686,9 @@ exports.generateBulkStudentReports = async (req, res) => {
         if (record && record.status === "A") absentDays++;
       });
 
-      const attendancePercentage = totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+      const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
-      const allStudents = await User.find({ batch: student.batch._id })
-        .populate('batch')
-        .sort({ points: -1 })
-        .lean();
-
-      let studentRank = "-";
-      const rankIndex = allStudents.findIndex(s => s._id.toString() === student._id.toString());
-      if (rankIndex !== -1) {
-        studentRank = rankIndex + 1;
-      }
+      const studentRank = await require("../../utils/rank").yearRank(student);
 
       await generateStudentReportPDF(
         student,
@@ -727,18 +745,9 @@ exports.generateBulkStudentReports = async (req, res) => {
         if (record && record.status === "A") absentDays++;
       });
 
-      const attendancePercentage = totalDays > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
+      const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
-      const allStudents = await User.find({ batch: student.batch._id })
-        .populate('batch')
-        .sort({ points: -1 })
-        .lean();
-
-      let studentRank = "-";
-      const rankIndex = allStudents.findIndex(s => s._id.toString() === student._id.toString());
-      if (rankIndex !== -1) {
-        studentRank = rankIndex + 1;
-      }
+      const studentRank = await require("../../utils/rank").yearRank(student);
 
       await generateStudentReportPDF(
         student,
@@ -777,4 +786,55 @@ exports.generateBulkStudentReports = async (req, res) => {
         renderError(req, res, 500, "Error printing directory");
       }
     }
-  };
+  };
+
+// ---------- Report-card remark and "needs attention" ----------
+const insights = require("../../utils/studentInsights");
+
+// Marks and attendance trend for one student (the last 60 days of attendance, all their tests).
+async function gatherInsight(student) {
+  const batchId = student.batch._id || student.batch;
+  const since = new Date(Date.now() - 62 * 24 * 60 * 60 * 1000);
+  const [scores, sheets] = await Promise.all([
+    Score.find({ studentId: student.studentId, batch: batchId }).select("score percentage createdAt").lean(),
+    Attendance.find({ batch: batchId, date: { $gte: since }, "records.studentId": student.studentId }).select("date records").lean(),
+  ]);
+  const marks = insights.marksTrend(scores);
+  const attendance = insights.attendanceTrend(sheets, student.studentId);
+  return { marks, attendance, ...insights.assess(marks, attendance) };
+}
+exports.gatherInsight = gatherInsight;
+
+async function ownStudent(req, res) {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) { res.status(404).json({ success: false, message: "Student not found" }); return null; }
+  const student = await User.findById(req.params.id).select("studentId batch studentName reportRemark").lean();
+  if (!student || !(req.viewingBatches || []).map(String).includes(String(student.batch))) {
+    res.status(404).json({ success: false, message: "Student not found" }); return null;
+  }
+  return student;
+}
+
+// Draft two lines for the report card. Nothing is saved: the teacher reads, edits, then saves.
+exports.draftRemark = async (req, res) => {
+  const student = await ownStudent(req, res);
+  if (!student) return;
+  const info = await gatherInsight(student);
+  let remark = await insights.aiRemark(info.marks, info.attendance);
+  const source = remark ? "ai" : "rules";
+  if (!remark) remark = insights.ruleRemark(info.marks, info.attendance);
+  res.json({ success: true, remark, source });
+};
+
+exports.saveRemark = async (req, res) => {
+  const student = await ownStudent(req, res);
+  if (!student) return;
+  const { cleanText } = require("../../utils/inputClean");
+  const remark = cleanText(320)(String(req.body.remark || ""));
+  await User.updateOne({ _id: student._id }, { $set: { reportRemark: remark } });
+  await logAudit(req, {
+    action: "UPDATE", entityType: "User", entityId: student._id,
+    details: remark ? `Saved report-card remark for ${student.studentName}` : `Cleared report-card remark for ${student.studentName}`,
+    academicYear: req.viewingYear,
+  });
+  res.json({ success: true, remark });
+};

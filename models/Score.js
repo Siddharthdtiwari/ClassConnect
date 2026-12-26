@@ -18,6 +18,8 @@ const scoreSchema = new mongoose.Schema(
     testName: { type: String, required: true },
     score: { type: Number, required: true, min: 0 },
     percentage: { type: Number, required: true, min: 0, max: 100 },
+    // The mark the student was last emailed about; differs from `score` while a Notify is pending.
+    notifiedScore: { type: Number, default: null },
   },
   { timestamps: true }
 );
@@ -39,6 +41,10 @@ scoreSchema.pre("save", async function (next) {
 });
 
 scoreSchema.index({ studentId: 1, batch: 1 });
+scoreSchema.index({ batch: 1 });
+// Not unique yet: existing data may hold duplicates. Run `node tools/dedupe-scores.js` (dry run by default),
+// then make this unique.
+scoreSchema.index({ testId: 1, studentId: 1 });
 scoreSchema.index({ testId: 1, batch: 1 });
 scoreSchema.index({ createdAt: -1 });
 

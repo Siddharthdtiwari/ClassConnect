@@ -6,6 +6,8 @@ const { SITE, BANDS, PAGES } = require('../utils/seoPages');
 // ensureDBConnection so a cold MongoDB connection can never make them 500 for a crawler.
 PAGES.forEach((page) => {
   router.get(`/${page.slug}`, (req, res) => {
+    // /Tuition-In-Marol... or a trailing slash: one address per page (permanent redirect to the canonical one)
+    if (req.path !== `/${page.slug}`) return res.redirect(301, `/${page.slug}`);
     res.set('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
     res.render('seo/landing', {
       page,

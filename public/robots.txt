@@ -12,7 +12,8 @@ Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /api/
 
-# AI search / answer-engine crawlers: public marketing page is welcome to be cited.
+# AI crawlers. OAI-SearchBot, Claude-SearchBot and PerplexityBot are the search/answer crawlers (they decide whether pages can be cited);
+# GPTBot and ClaudeBot are model-training crawlers; ChatGPT-User is a user-triggered fetcher. The public marketing page is welcome to be cited.
 User-agent: GPTBot
 Allow: /
 Allow: /student/login$
@@ -20,6 +21,7 @@ Disallow: /student/
 Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
+Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
@@ -28,6 +30,7 @@ Disallow: /student/
 Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
+Disallow: /api/
 
 User-agent: ChatGPT-User
 Allow: /
@@ -36,6 +39,7 @@ Disallow: /student/
 Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
+Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
@@ -44,6 +48,7 @@ Disallow: /student/
 Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
+Disallow: /api/
 
 User-agent: ClaudeBot
 Allow: /
@@ -52,6 +57,7 @@ Disallow: /student/
 Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
+Disallow: /api/
 
 User-agent: Claude-SearchBot
 Allow: /
@@ -60,6 +66,7 @@ Disallow: /student/
 Allow: /teacher/login$
 Disallow: /teacher/
 Disallow: /public/
+Disallow: /api/
 
 User-agent: Google-Extended
 Allow: /

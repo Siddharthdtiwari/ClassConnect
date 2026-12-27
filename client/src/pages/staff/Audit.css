@@ -1,0 +1,45 @@
+.pg-audit {
+
+    .dash-greeting {
+      font-family: 'Unbounded', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .dash-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 8px;
+    }
+    .stat-card {
+      background: var(--bgc);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--bd);
+      border-radius: 18px;
+      padding: 24px;
+      transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    .type-audit { background: var(--pg2); color: var(--pt); border: 1px solid var(--pg); }
+    .type-email { background: rgba(124,58,237,0.08); color: var(--pt); border: 1px solid var(--pg); }
+    .status-success { background: var(--gg); color: var(--gt); border: 1px solid rgba(52, 211, 153, 0.2); border-radius: 20px; }
+    .status-failed { background: var(--rg); color: var(--rt); border: 1px solid rgba(248, 113, 113, 0.2); border-radius: 20px; }
+    .status-sent { background: var(--gg); color: var(--gt); border: 1px solid rgba(52, 211, 153, 0.2); border-radius: 20px; }
+  
+}

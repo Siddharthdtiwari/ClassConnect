@@ -27,6 +27,9 @@ exports.processLogin = async (req, res) => {
     }
 
     const validPassword = await bcrypt.compare(password, teacher.password);
+    if (validPassword && teacher.isActive === false) {
+      return res.render("teacher/login", { error: "This account has been deactivated. Please contact the administrator.", hideNavbar: true });
+    }
     if (validPassword) {
       req.session.userId = teacher._id;
       req.session.userName = teacher.teacherName;
@@ -120,16 +123,18 @@ exports.renderDashboard = async (req, res) => {
     );
     batchCounts.sort((a, b) => b.count - a.count);
 
+    // The page only showed these to admin/owner, but the app receives the data itself, so the check has to be here.
+    const privileged = ["admin", "owner"].includes(req.session && req.session.role);
     res.render("teacher/dashboard", {
       teacher,
       metrics: {
         totalStudents,
         upcomingTests: upcomingTestsCount,
-        totalRevenue
+        totalRevenue: privileged ? totalRevenue : 0
       },
       upcomingTests,
-      recentPayments,
-      recentAudits,
+      recentPayments: privileged ? recentPayments : [],
+      recentAudits: privileged ? recentAudits : [],
       batchCounts,
       attention,
       viewingYear: academicYear,

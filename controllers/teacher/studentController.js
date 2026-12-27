@@ -408,6 +408,16 @@ exports.processBulkSaveStudents = async (req, res) => {
     const errors = [];
     let processed = 0;
 
+    // Only plain strings reach the queries below (an object such as {"$ne": null} would match any student), and IDs are
+    // upper-case because login upper-cases what is typed.
+    studentsData.forEach((r) => {
+      if (!r || typeof r !== "object") return;
+      for (const k of ["id", "studentId", "batchId", "studentName", "mobileNo"]) if (r[k] !== undefined && typeof r[k] !== "string" && typeof r[k] !== "number") r[k] = "";
+      if (r.id !== undefined) r.id = String(r.id);
+      if (r.id && !mongoose.Types.ObjectId.isValid(r.id)) r.id = "";
+      if (r.studentId) r.studentId = String(r.studentId).trim().toUpperCase();
+      if (r.batchId) r.batchId = String(r.batchId);
+    });
     const allStudentIds = studentsData.map(r => r.studentId).filter(Boolean);
     const existingStudents = await User.find({ studentId: { $in: allStudentIds }, batch: { $in: req.currentBatches } }).lean();
     // studentId alone is ambiguous across batches — key by (studentId, batch) so a

@@ -41,7 +41,9 @@ exports.renderTakeTest = async (req, res) => {
     const studentBatchName = req.user.batch ? req.user.batch.name : 'Unknown';
     const subject = req.query.subject || "overall";
     
-    let query = { batch: studentBatchId };
+    // Papers for tests that have not happened yet stay hidden until the day of the test.
+    const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+    let query = { batch: studentBatchId, $or: [{ testDate: { $lte: endOfToday } }, { testDate: null }, { testDate: { $exists: false } }] };
     if (subject !== "overall") {
       query.subject = subject;
     }

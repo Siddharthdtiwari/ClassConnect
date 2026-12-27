@@ -32,6 +32,37 @@ const loginLimiter = rateLimit({
 router.use(loadBatches);
 
 // Auth & Dashboard
+// Hand-over from the React app: the app holds a token, but print sheets, PDFs and downloads are still produced by the
+// website and need a normal login session. The app asks the API for a link that is valid for one minute, opens it here,
+// and this turns it into a session for the same person. Only same-site /teacher/ paths are accepted as the destination.
+router.get("/teacher/sso", ensureDBConnection, catchAsync(async (req, res) => {
+  const jwt = require("jsonwebtoken");
+  const Teacher = require("../models/Teacher");
+  let payload;
+  try { payload = jwt.verify(String(req.query.t || ""), process.env.SESSION_SECRET); } catch (e) { return res.status(401).send("This link has expired. Go back and try again."); }
+  if (payload.purpose !== "sso") return res.status(401).send("Invalid link.");
+  // A link works once: a second use (a replay from browser history or a log) is refused. Older links without an id still work.
+  if (payload.jti) {
+    try { await require("../models/SsoUse").create({ jti: String(payload.jti) }); } catch (e) { return res.status(401).send("This link has already been used. Go back and try again."); }
+  }
+  const teacher = await Teacher.findById(payload.id);
+  if (!teacher || teacher.isActive === false) return res.status(401).send("Invalid link.");
+  const next = /^\/teacher\/[A-Za-z0-9_\-\/.?=&%]*$/.test(payload.next || "") ? payload.next : "/teacher/dashboard";
+  // A brand-new session (never reuse one that may belong to someone else), kept short: this is only for printing and downloads.
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).send("Could not open this page. Try again.");
+    req.session.userId = teacher._id;
+    req.session.userName = teacher.teacherName;
+    req.session.userIdString = teacher.teacherId;
+    req.session.role = teacher.role || "teacher";
+    if (/^\d{4}-\d{2}$/.test(payload.year || "")) req.session.academicYear = payload.year;
+    req.session.cookie.maxAge = 2 * 60 * 60 * 1000;
+    req.session.save(() => {
+      if (req.query.json) return res.json({ csrf: req.csrfToken() });
+      res.redirect(next);
+    });
+  });
+}));
 router.get("/teacher/login", ensureDBConnection, catchAsync(redirectIfLoggedIn("teacher")), catchAsync(authController.renderLogin));
 router.post("/teacher/login", loginLimiter, ensureDBConnection, catchAsync(authController.processLogin));
 router.get("/teacher/dashboard", ensureDBConnection, requireTeacherLogin, catchAsync(authController.renderDashboard));
@@ -55,8 +86,8 @@ router.get("/teacher/manage_students", ensureDBConnection, requireTeacherLogin, 
 router.get("/teacher/print_student_directory", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.printStudentDirectory));
 router.get("/teacher/add_student", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderAddStudent));
 router.post("/teacher/add_student", ensureDBConnection, requireTeacherLogin, upload.single("profilePhoto"), catchAsync(studentController.processAddStudent));
-router.get("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderEditProfile));
-router.post("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, upload.single("profilePhoto"), catchAsync(studentController.processEditProfile));
+router.get("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, catchAsync(studentController.renderEditProfile));
+router.post("/teacher/edit_profile/:id", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, upload.single("profilePhoto"), catchAsync(studentController.processEditProfile));
 // Report-card remark: AI draft (numbers only, teacher edits and saves) - limited to protect the AI quota.
 const remarkLimiter = require("express-rate-limit")({
   store: new (require("../utils/mongoRateStore"))("remark-draft"),
@@ -71,7 +102,7 @@ router.post("/teacher/student/:id/remark", ensureDBConnection, requireTeacherLog
 router.get("/teacher/view_profile/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderViewProfile));
 router.get("/teacher/bulk_add_students", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.renderBulkAddStudents));
 router.post("/teacher/bulk_student_status", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, express.json({ limit: '1mb' }), catchAsync(studentController.processBulkStudentStatus));
-router.post("/teacher/toggle_active/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.toggleActiveStatus));
+router.post("/teacher/toggle_active/:id", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, catchAsync(studentController.toggleActiveStatus));
 router.post("/teacher/bulk_save_students", ensureDBConnection, requireTeacherLogin, express.json({ limit: '10mb' }), catchAsync(studentController.processBulkSaveStudents));
 router.get("/teacher/bulk_student_reports", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.generateBulkStudentReports));
 router.get("/teacher/student_report/:id", ensureDBConnection, requireTeacherLogin, catchAsync(studentController.generateStudentReport));
@@ -106,6 +137,11 @@ router.get("/teacher/fee_summary/:id", ensureDBConnection, requireTeacherLogin, 
 router.get("/teacher/manage_tests", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderManageTests));
 router.get("/teacher/generate_paper", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderGeneratePaper));
 router.post("/teacher/add_test", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processAddTest));
+router.get("/teacher/bulk_tests", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderBulkTests));
+router.post("/teacher/bulk_create_tests", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(testController.processBulkCreateTests));
+router.post("/teacher/bulk_update_tests", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(testController.processBulkUpdateTests));
+router.get("/api/scores/matrix/:batchId", ensureDBConnection, requireTeacherLogin, catchAsync(testController.apiScoreMatrix));
+router.get("/teacher/bulk_marks", ensureDBConnection, requireTeacherLogin, catchAsync(testController.renderBulkMarks));
 router.post("/teacher/bulk_delete_tests", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, express.json({ limit: '1mb' }), catchAsync(testController.processBulkDeleteTests));
 router.post("/teacher/delete_test/:id", ensureDBConnection, requireTeacherLogin, catchAsync(testController.processDeleteTest));
 router.post("/teacher/edit_test/:id", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processEditTest));

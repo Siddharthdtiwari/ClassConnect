@@ -1,0 +1,52 @@
+.pg-content {
+
+    .premium-banner {
+      background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%);
+      box-shadow: 0 10px 30px var(--pg);
+    }
+
+    .tab-btn {
+      padding: 0.6rem 1.75rem;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      border: 1px solid var(--b);
+      color: var(--fd);
+      background: var(--bgc);
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      cursor: pointer;
+    }
+    .tab-btn:hover {
+      border-color: var(--p);
+      color: var(--pt);
+      background: var(--bgch);
+      transform: translateY(-2px);
+    }
+    .tab-btn.active {
+      background: var(--p);
+      color: white;
+      border-color: var(--p);
+      box-shadow: 0 4px 15px var(--pg);
+    }
+
+    .content-card {
+      transition: all 0.3s ease;
+      border-radius: 12px;
+      border: 1px solid var(--b);
+      background: var(--bgc);
+    }
+    .content-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px var(--pg);
+      border-color: var(--p);
+      background: var(--bgch);
+    }
+    .icon-wrapper {
+      background: linear-gradient(135deg, rgba(124,58,237,0.1), rgba(124,58,237,0.05));
+      border: 1px solid rgba(124,58,237,0.2);
+    }
+  
+}

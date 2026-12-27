@@ -1,0 +1,37 @@
+.pg-solutions {
+
+    .premium-banner {
+      background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%);
+      box-shadow: 0 10px 30px var(--pg);
+    }
+    .content-card {
+      transition: all 0.3s ease;
+      border-radius: 12px;
+      border: 1px solid var(--b);
+      background: var(--bgc);
+    }
+    .content-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px var(--pg);
+      border-color: var(--p);
+      background: var(--bgch);
+    }
+    .icon-wrapper {
+      background: linear-gradient(135deg, rgba(124,58,237,0.1), rgba(124,58,237,0.05));
+      border: 1px solid rgba(124,58,237,0.2);
+    }
+    .search-input {
+      width: 100%;
+      padding: 12px 20px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--b);
+      color: var(--fg);
+      outline: none;
+      font-family: 'Inter', sans-serif;
+    }
+    .search-input:focus {
+      border-color: var(--p);
+    }
+  
+}

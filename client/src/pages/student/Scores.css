@@ -1,0 +1,100 @@
+.pg-scores {
+
+    .premium-banner {
+      background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%);
+      box-shadow: 0 10px 30px var(--pg);
+    }
+
+    .tab-pill {
+      padding: 0.5rem 1.25rem;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      border: 1px solid var(--b);
+      color: var(--fd);
+      background: var(--bgc);
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tab-pill:hover {
+      border-color: var(--p);
+      color: var(--pt);
+      background: var(--bgch);
+      transform: translateY(-2px);
+    }
+    .tab-pill.active {
+      background: var(--p);
+      color: white;
+      border-color: var(--p);
+      box-shadow: 0 4px 15px var(--pg);
+    }
+
+    .stat-card {
+      border-radius: 16px;
+      padding: 1.5rem;
+      text-align: center;
+      transition: all 0.3s ease;
+      background: var(--bgc);
+      border: 1px solid var(--b);
+    }
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 30px var(--pg);
+      border-color: var(--p);
+      background: var(--bgch);
+    }
+
+    .score-card {
+      background: var(--bgc);
+      border: 1px solid var(--b);
+      border-radius: 16px;
+      transition: all 0.3s ease;
+    }
+    .score-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px var(--pg);
+      border-color: var(--p);
+      background: var(--bgch);
+    }
+
+    .progress-track {
+      background: var(--bg);
+      border-radius: 9999px;
+      height: 6px;
+      overflow: hidden;
+      border: 1px solid var(--b);
+    }
+    .progress-bar {
+      height: 6px;
+      border-radius: 9999px;
+      width: 0%;
+      transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .progress-bar-good    { background: linear-gradient(90deg, #10b981, #059669); }
+    .progress-bar-average { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .progress-bar-poor    { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+    .qp-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.65rem;
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      padding: 0.3rem 0.75rem;
+      border-radius: 9999px;
+      background: var(--bg);
+      color: var(--pt);
+      border: 1px solid var(--b);
+      transition: all 0.2s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+    .qp-btn:hover { background: var(--p); color: white; border-color: var(--p); transform: translateY(-1px); box-shadow: 0 2px 8px var(--pg); }
+  
+}

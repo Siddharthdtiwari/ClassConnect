@@ -55,7 +55,7 @@ exports.renderSolutions = async (req, res) => {
     });
   } catch (err) {
     console.error(`renderSolutions API fetch error (${CLASSCONNECT_API}/solutions):`, err);
-    renderError(req, res, 500, "Could not reach the solutions service. Please try again in a moment.");
+    renderError(req, res, 503, "The solutions library is not available right now. Please try again in a moment.");
   }
 };
 
@@ -79,7 +79,7 @@ exports.renderViewSolution = async (req, res) => {
     res.render("shared/view_solution", { solution });
   } catch (err) {
     console.error("View solution API fetch error:", err);
-    res.status(err.name === 'TimeoutError' ? 504 : 500).send("Error rendering solution from ClassConnect API");
+    renderError(req, res, err.name === 'TimeoutError' ? 504 : 503, "This solution is not available right now. Please try again in a moment.");
   }
 };
 

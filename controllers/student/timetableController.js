@@ -219,6 +219,7 @@ IMPORTANT RULES:
         }
       },
       {
+        timeout: 45000,
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey

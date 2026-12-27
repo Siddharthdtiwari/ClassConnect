@@ -26,17 +26,14 @@ const scoreSchema = new mongoose.Schema(
 
 const { calculatePercentage } = require("../utils/constants");
 
-scoreSchema.pre("save", async function (next) {
-  try {
+scoreSchema.pre("save", async function () {
+  {
     const Test = mongoose.model("Test");
     const test = await Test.findById(this.testId);
 
     if (test) {
       this.percentage = calculatePercentage(this.score, test.totalMarks);
     }
-    next();
-  } catch (err) {
-    next(err);
   }
 });
 

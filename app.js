@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const path = require("path");
 const fs = require("fs");
 const session = require("express-session");
-const MongoStore = require("connect-mongo");
+const MongoStore = require("connect-mongo").default || require("connect-mongo"); // v6 exports it as .default
 const nodemailer = require("nodemailer");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -162,8 +162,19 @@ app.use(express.json({
 app.use("/images", express.static(path.join(__dirname, "public", "images"), { maxAge: "7d" }));
 app.use(express.static(path.join(__dirname, "public")));
 
+// React app (built by `npm run build:client`). It owns the logged-in screens at the site root.
+// Served before sessions/CSRF so opening it never creates a session. Hashed files under /assets never change,
+// so browsers keep them for a year; index.html is always re-checked.
+const clientDist = path.join(__dirname, "client", "dist");
+app.use("/assets", (req, res, next) => { res.set("CDN-Cache-Control", "public, s-maxage=31536000, immutable"); next(); }); // lets the Vercel CDN keep the files too
+app.use("/assets", express.static(path.join(clientDist, "assets"), { maxAge: "365d", immutable: true, fallthrough: true }));
+app.use("/assets", (req, res) => res.status(404).type("text/plain").send("Not found"));
+// the earlier preview address: send it to the real one
+app.use("/app", (req, res) => res.redirect(301, req.originalUrl.replace(/^\/app/, "") || "/"));
+app.use(require("./utils/spaRoutes")(clientDist));
+
 // Portal pages are private: tell search engines not to list them.
-app.use(["/student", "/teacher"], (req, res, next) => {
+app.use(["/student", "/teacher", "/public"], (req, res, next) => {
   res.set("X-Robots-Tag", "noindex, nofollow");
   next();
 });
@@ -172,9 +183,11 @@ app.use(["/student", "/teacher"], (req, res, next) => {
 app.use(require('./routes/seoRoutes'));
 
 // HTTP Request Logging
+morgan.token('url', (req) => String(req.originalUrl || req.url).replace(/([?&]t=)[^&]+/, '$1[hidden]'));
 app.use(morgan('dev', { stream: { write: message => logger.info(message.trim()) } }));
 
-app.use(
+// The token API (/api/v1) never uses cookies, so it skips the session store (one database lookup less per request).
+const sessionMiddleware = (
   session({
     secret: process.env.SESSION_SECRET,
     resave: false,
@@ -188,6 +201,7 @@ app.use(
     },
   })
 );
+app.use((req, res, next) => (req.path.startsWith('/api/v1/') ? next() : sessionMiddleware(req, res, next)));
 
 // 3. CSRF Protection
 const { csrfSynchronisedProtection } = csrfSync({
@@ -315,7 +329,10 @@ app.get("/health", (req, res) => {
 const landingCache = new Map();
 const LANDING_TTL_MS = 5 * 60 * 1000;
 
-app.get("/", ensureDBConnection, async (req, res) => {
+app.get("/", async (req, res) => {
+  // the home page is the same for everyone and holds no session data, so the CDN may keep it for a few minutes
+  // (only for visitors without a session cookie; a signed-in visitor's page may carry their own tokens)
+  res.set("Cache-Control", req.headers.cookie ? "private, no-cache" : "public, max-age=0, s-maxage=300, stale-while-revalidate=86400");
   try {
     const User = require("./models/User");
     const Batch = require("./models/Batch");
@@ -338,6 +355,15 @@ app.get("/", ensureDBConnection, async (req, res) => {
     if (cached && Date.now() - cached.at < LANDING_TTL_MS && cached.year === req.currentAcademicYear) {
       ({ topStudents } = cached);
     } else {
+      // The page must come up even when the database is slow or down (a crawler or a cold start should never wait on it):
+      // give the connection two seconds, then show the last known leaderboard, or none.
+      if (![1, 2].includes(mongoose.connection.readyState)) {
+        try {
+          await Promise.race([connectDB(), new Promise((_, rej) => setTimeout(() => rej(new Error("database not ready")), 2000))]);
+        } catch (e) {
+          return res.render("index", { topStudents: cached ? cached.topStudents : [] });
+        }
+      }
       targetYear = req.currentAcademicYear;
       let top = await loadTop(targetYear);
       // If nobody has any points yet this year, fall back to last year's leaderboard
@@ -348,9 +374,9 @@ app.get("/", ensureDBConnection, async (req, res) => {
       }
       topStudents = top.map((st, index) => ({
         rank: index + 1,
-        name: st.studentName,
+        // Public page: first name and the initial of the last name only ("Aarav S."), and no photo.
+        name: (() => { const w = String(st.studentName || "").trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w[w.length - 1][0].toUpperCase()}.` : w[0]; })(),
         score: typeof st.points === "number" ? st.points : 0,
-        avatar: st.profilePhoto || st.studentName.split(" ").map(n => n[0]).join("").toUpperCase(),
         year: targetYear
       }));
       landingCache.set('top', { at: Date.now(), year: req.currentAcademicYear, topStudents });
@@ -469,7 +495,7 @@ const apiTeacherRoutes = require('./routes/api/teacherRoutes');
 app.use('/api', cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-academic-year']
 }));
 
 // IMPORTANT: Vercel serverless cold starts need to ensure DB connection before handling API requests
@@ -494,6 +520,8 @@ app.post('/api/webhooks/razorpay', require('./utils/catchAsync')(require('./cont
 app.use('/api/v1/auth', apiAuthRoutes);
 app.use('/api/v1/student', apiStudentRoutes);
 app.use('/api/v1/teacher', apiTeacherRoutes);
+app.use('/api/v1/staff', require('./routes/api/staffRoutes'));
+app.use('/api/v1/student-web', require('./routes/api/studentWebRoutes'));
 
 app.use(publicRoutes);
 app.use(studentRoutes);

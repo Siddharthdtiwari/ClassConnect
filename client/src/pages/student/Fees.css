@@ -1,0 +1,84 @@
+.pg-fees {
+
+    .premium-banner {
+      background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%);
+      box-shadow: 0 10px 30px var(--pg);
+    }
+
+    .due-card {
+      background: linear-gradient(135deg, rgba(252, 211, 77, 0.1) 0%, rgba(253, 230, 138, 0.05) 100%);
+      border: 1.5px solid rgba(252, 211, 77, 0.3);
+    }
+
+    .cleared-card {
+      background: linear-gradient(135deg, rgba(110, 231, 183, 0.1) 0%, rgba(167, 243, 208, 0.05) 100%);
+      border: 1.5px solid rgba(110, 231, 183, 0.3);
+    }
+
+    .status-paid {
+      background: rgba(34, 197, 94, 0.1);
+      color: #166534;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .status-due {
+      background: rgba(239, 68, 68, 0.1);
+      color: #991b1b;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .status-upcoming {
+      background: rgba(59, 130, 246, 0.1);
+      color: #1e3a8a;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .fee-row {
+      transition: all 0.25s ease;
+      border-radius: 16px;
+      border: 1px solid var(--b);
+      background: var(--bgc);
+    }
+
+    .fee-row:hover {
+      transform: translateX(4px);
+      box-shadow: 0 6px 20px var(--pg);
+      border-color: var(--p);
+      background: var(--bgch);
+    }
+
+    .receipt-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 0.4rem 0.85rem;
+      border-radius: 9999px;
+      background: var(--p);
+      color: white;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border: 1px solid transparent;
+    }
+
+    .receipt-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px var(--pg);
+      background: var(--pm);
+    }
+
+    .receipt-btn-outline {
+      background: transparent;
+      color: var(--pt);
+      border: 1px solid var(--p);
+    }
+
+    .receipt-btn-outline:hover {
+      background: var(--p);
+      color: white;
+    }
+  
+}

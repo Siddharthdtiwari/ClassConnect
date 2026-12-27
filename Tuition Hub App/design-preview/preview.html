@@ -1,0 +1,124 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tuition Hub app: design previews</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#7c3aed;--pm:#5d3a9b;--bg:#F5F1FC;--bg2:#EDE8F5;--fg:#0C0C0C;--fdd:rgba(12,12,12,.6);--b:rgba(12,12,12,.1);--gt:#059669;--rt:#dc2626;--lime:#bde045}
+*{box-sizing:border-box;margin:0}body{font-family:Inter,sans-serif;background:#d9d3e8;padding:32px;color:var(--fg)}
+h2{font-family:Unbounded;font-size:18px;margin:36px 0 4px}p.s{font-size:13px;color:#444;margin-bottom:18px;max-width:900px}
+.row{display:flex;gap:28px;flex-wrap:wrap}
+.ph{width:300px;height:620px;border-radius:34px;background:var(--bg);border:7px solid #15121c;overflow:hidden;position:relative;box-shadow:0 12px 36px rgba(40,20,80,.25);display:flex;flex-direction:column}
+.ph .lbl{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:11px;color:#333}
+.wrap{display:flex;flex-direction:column;align-items:center;padding-bottom:30px;position:relative}
+.cap{font-size:12px;font-weight:700;margin-top:10px;font-family:'Space Mono'}
+.sb{height:26px;font-size:10px;display:flex;justify-content:space-between;padding:8px 18px 0;font-weight:600}
+.body{flex:1;overflow:hidden;padding:12px 16px 0}
+.tabs{height:62px;border-top:1px solid var(--b);display:flex;justify-content:space-around;align-items:center;background:rgba(255,255,255,.85);font-size:9px;color:var(--fdd);font-weight:600}
+.tabs div{display:flex;flex-direction:column;align-items:center;gap:3px}.tabs .on{color:var(--p)}
+.ic{width:20px;height:20px;border-radius:7px;background:currentColor;opacity:.85}
+.u{font-family:Unbounded;font-weight:900}.m{font-family:'Space Mono';text-transform:uppercase;letter-spacing:.12em;font-size:9px;color:var(--fdd)}
+.card{background:#fff;border:1px solid var(--b);border-radius:18px;padding:14px;box-shadow:0 2px 10px rgba(93,58,155,.07)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pill{display:inline-block;font-size:9px;font-weight:700;padding:3px 9px;border-radius:99px;font-family:'Space Mono';text-transform:uppercase;letter-spacing:.06em}
+.ok{background:#d1fae5;color:#047857}.due{background:#fee2e2;color:#b91c1c}.warn{background:#fef3c7;color:#b45309}
+.btn{background:linear-gradient(135deg,#7c3aed,#5d3a9b);color:#fff;border-radius:14px;padding:12px;text-align:center;font-family:Unbounded;font-weight:700;font-size:11px;letter-spacing:.04em}
+.bar{height:7px;border-radius:9px;background:var(--bg2);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#bde045)}
+/* Direction A */
+.A .hero{background:linear-gradient(135deg,#7c3aed,#5d3a9b);color:#fff;border-radius:22px;padding:16px;position:relative;overflow:hidden}
+.A .hero:after{content:"";position:absolute;right:-40px;top:-40px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12)}
+/* Direction B */
+.B{--bg:#fff}.B .ph{background:#fff}.B .top{background:#fff;padding:6px 16px 12px;border-bottom:1px solid var(--b)}
+.B .card{box-shadow:none;border-radius:14px}.B .tabs{background:#fff}
+.B .chip{border:1px solid var(--b);border-radius:99px;padding:5px 11px;font-size:10px;font-weight:600}.B .chip.on{background:var(--p);color:#fff;border-color:var(--p)}
+.B .stat{border-left:4px solid var(--p);padding-left:10px}
+.av{width:34px;height:34px;border-radius:50%;background:var(--bg2);color:var(--pm);font-family:Unbounded;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--b);font-size:12px}.li b{font-weight:600}.li small{display:block;color:var(--fdd);font-size:10px}.li .r{margin-left:auto;text-align:right}
+</style></head><body>
+<h1 class="u" style="font-size:22px">Tuition Hub app: redesign previews</h1>
+<p class="s">Two directions, each shown on 5 representative screens (login, student home, student fees, staff home, staff students). Pick one (or mix) and I will apply it to all 17 screens. Colours, fonts and logo are Tuition Hub's own, matching the website. Names and numbers are sample data.</p>
+
+<h2>Direction A: "Portal" (evolution of today's look)</h2>
+<p class="s">Purple hero cards, glass-style white cards, big Unbounded numbers, floating pill tab bar. Closest to the website's dashboard.</p>
+<div class="row A">
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="body" style="padding-top:34px">
+<div style="text-align:center"><img src="logo.png" width="120" style="background:#fff;border-radius:22px;padding:8px"><div class="m" style="margin-top:10px">Student &amp; Faculty Portal</div></div>
+<div class="card" style="margin-top:22px"><div class="u" style="font-size:17px;margin-bottom:10px">Sign in</div>
+<div style="display:flex;background:var(--bg2);border-radius:12px;padding:3px;margin-bottom:12px;font-size:11px;font-weight:700"><div style="flex:1;text-align:center;background:#fff;color:var(--pm);border-radius:10px;padding:7px">Student</div><div style="flex:1;text-align:center;padding:7px;color:var(--fdd)">Faculty</div></div>
+<div class="m" style="margin-bottom:4px">Student ID</div><div style="border:1px solid var(--b);border-radius:12px;padding:10px;font-size:12px;color:#999;margin-bottom:10px">TH100</div>
+<div class="m" style="margin-bottom:4px">Password</div><div style="border:1px solid var(--b);border-radius:12px;padding:10px;font-size:12px;color:#999;margin-bottom:14px">••••••••</div><div class="btn">LOGIN</div></div>
+</div></div><div class="cap">A · Login</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="body">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div class="m">Good evening</div><div class="u" style="font-size:19px">Aarav</div></div><div class="av">A</div></div>
+<div class="hero"><div class="m" style="color:rgba(255,255,255,.75)">Fees due this month</div><div class="u" style="font-size:30px;margin:4px 0">₹1,500</div><div style="font-size:11px;opacity:.85">Due on the 10th · Class 9</div><div style="margin-top:12px;background:#fff;color:var(--pm);display:inline-block;border-radius:12px;padding:8px 14px;font-weight:700;font-size:11px">Pay now</div></div>
+<div class="grid2" style="margin-top:10px"><div class="card"><div class="m">Attendance</div><div class="u" style="font-size:22px;margin:4px 0">92%</div><div class="bar"><i style="width:92%"></i></div></div><div class="card"><div class="m">Rank</div><div class="u" style="font-size:22px;margin:4px 0">#3</div><div style="font-size:10px;color:var(--fdd)">of 24 in Class 9</div></div></div>
+<div class="card" style="margin-top:10px"><div class="m" style="margin-bottom:6px">Next test</div><div style="display:flex;justify-content:space-between;font-size:12px"><b>Maths · Algebra</b><span class="pill warn">Sat 3 Jan</span></div></div>
+</div><div class="tabs"><div class="on"><span class="ic"></span>Home</div><div><span class="ic"></span>Fees</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Scores</div><div><span class="ic"></span>More</div></div></div><div class="cap">A · Student home</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="body">
+<div class="u" style="font-size:19px;margin-bottom:2px">Fees</div><div class="m" style="margin-bottom:10px">Academic year 2026-27</div>
+<div class="hero" style="padding:14px"><div class="grid2"><div><div class="m" style="color:rgba(255,255,255,.7)">Paid</div><div class="u" style="font-size:20px">₹4,500</div></div><div><div class="m" style="color:rgba(255,255,255,.7)">Pending</div><div class="u" style="font-size:20px">₹1,500</div></div></div></div>
+<div class="card" style="margin-top:10px;padding:4px 14px">
+<div class="li"><div><b>June 2026</b><small>Paid 4 Jun · UPI</small></div><div class="r"><b>₹1,500</b><br><span class="pill ok">Paid</span></div></div>
+<div class="li"><div><b>July 2026</b><small>Paid 8 Jul · Cash</small></div><div class="r"><b>₹1,500</b><br><span class="pill ok">Paid</span></div></div>
+<div class="li"><div><b>August 2026</b><small>Due 10 Aug</small></div><div class="r"><b>₹1,500</b><br><span class="pill due">Due</span></div></div></div>
+</div><div class="tabs"><div><span class="ic"></span>Home</div><div class="on"><span class="ic"></span>Fees</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Scores</div><div><span class="ic"></span>More</div></div></div><div class="cap">A · Student fees</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="body">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div class="m">Faculty · Owner</div><div class="u" style="font-size:19px">Welcome back</div></div><div class="av">D</div></div>
+<div class="hero"><div class="m" style="color:rgba(255,255,255,.75)">Collected this month</div><div class="u" style="font-size:28px;margin:4px 0">₹54,000</div><div style="font-size:11px;opacity:.85">₹13,500 pending from 9 students</div></div>
+<div class="grid2" style="margin-top:10px"><div class="card"><div class="m">Students</div><div class="u" style="font-size:22px">128</div></div><div class="card"><div class="m">Present today</div><div class="u" style="font-size:22px">93%</div></div></div>
+<div class="card" style="margin-top:10px"><div class="m" style="margin-bottom:6px">Quick actions</div><div style="display:flex;gap:8px;font-size:10px;font-weight:700;text-align:center"><div style="flex:1;background:var(--bg2);border-radius:12px;padding:10px 4px">Mark attendance</div><div style="flex:1;background:var(--bg2);border-radius:12px;padding:10px 4px">Add fee</div><div style="flex:1;background:var(--bg2);border-radius:12px;padding:10px 4px">Enter marks</div></div></div>
+</div><div class="tabs"><div class="on"><span class="ic"></span>Home</div><div><span class="ic"></span>Students</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Fees</div><div><span class="ic"></span>More</div></div></div><div class="cap">A · Staff home</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="body">
+<div style="display:flex;justify-content:space-between;align-items:center"><div class="u" style="font-size:19px">Students</div><div class="btn" style="padding:7px 12px;font-size:10px">+ Add</div></div>
+<div style="background:#fff;border:1px solid var(--b);border-radius:14px;padding:10px 12px;font-size:12px;color:#999;margin:10px 0">Search by name or ID...</div>
+<div style="display:flex;gap:6px;margin-bottom:6px;font-size:10px;font-weight:700"><span class="pill" style="background:var(--p);color:#fff">All</span><span class="pill" style="background:var(--bg2);color:var(--pm)">Class 9</span><span class="pill" style="background:var(--bg2);color:var(--pm)">Class 10</span></div>
+<div class="card" style="padding:4px 14px">
+<div class="li"><div class="av">A</div><div><b>Aarav Sharma</b><small>TH100 · Class 9</small></div><div class="r"><b>₹1,500</b><br><span class="pill ok">Active</span></div></div>
+<div class="li"><div class="av">D</div><div><b>Diya Patil</b><small>TH101 · Class 9</small></div><div class="r"><b>₹1,500</b><br><span class="pill ok">Active</span></div></div>
+<div class="li"><div class="av">R</div><div><b>Rohan Mehta</b><small>TH102 · Class 10</small></div><div class="r"><b>₹1,800</b><br><span class="pill warn">Inactive</span></div></div></div>
+</div><div class="tabs"><div><span class="ic"></span>Home</div><div class="on"><span class="ic"></span>Students</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Fees</div><div><span class="ic"></span>More</div></div></div><div class="cap">A · Staff students</div></div>
+</div>
+
+<h2>Direction B: "Clean" (lighter, list-first)</h2>
+<p class="s">White background, thin borders, a plain header, filter chips and a purple left-edge on key numbers. Calmer and denser; less decoration.</p>
+<div class="row B">
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="body" style="padding-top:60px">
+<div style="text-align:center"><img src="logo.png" width="110"></div>
+<div class="u" style="font-size:18px;margin:22px 0 4px">Welcome back</div><div style="font-size:12px;color:var(--fdd);margin-bottom:16px">Sign in to Tuition Hub</div>
+<div style="display:flex;gap:6px;margin-bottom:12px"><span class="chip on">Student</span><span class="chip">Faculty</span></div>
+<div style="border:1px solid var(--b);border-radius:12px;padding:12px;font-size:12px;color:#999;margin-bottom:10px">Student ID</div>
+<div style="border:1px solid var(--b);border-radius:12px;padding:12px;font-size:12px;color:#999;margin-bottom:16px">Password</div><div class="btn">Log in</div>
+</div></div><div class="cap">B · Login</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="top"><div class="m">Good evening</div><div class="u" style="font-size:19px">Aarav</div></div><div class="body">
+<div class="card stat"><div class="m">Fees due</div><div class="u" style="font-size:24px;margin:3px 0">₹1,500</div><div style="font-size:10px;color:var(--fdd)">Due on the 10th</div></div>
+<div class="grid2" style="margin-top:10px"><div class="card stat"><div class="m">Attendance</div><div class="u" style="font-size:20px;margin-top:3px">92%</div></div><div class="card stat"><div class="m">Rank</div><div class="u" style="font-size:20px;margin-top:3px">#3</div></div></div>
+<div class="m" style="margin:14px 0 4px">Coming up</div>
+<div class="li"><div><b>Maths · Algebra</b><small>Test · Sat 3 Jan</small></div><div class="r"><span class="pill warn">5 days</span></div></div>
+<div class="li"><div><b>Science · Light</b><small>Test · Tue 6 Jan</small></div><div class="r"><span class="pill warn">8 days</span></div></div>
+</div><div class="tabs"><div class="on"><span class="ic"></span>Home</div><div><span class="ic"></span>Fees</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Scores</div><div><span class="ic"></span>More</div></div></div><div class="cap">B · Student home</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="top"><div class="u" style="font-size:19px">Fees</div><div style="display:flex;gap:6px;margin-top:8px"><span class="chip on">All</span><span class="chip">Paid</span><span class="chip">Due</span></div></div><div class="body">
+<div class="li"><div><b>June 2026</b><small>Paid 4 Jun · UPI</small></div><div class="r"><b>₹1,500</b><br><span class="pill ok">Paid</span></div></div>
+<div class="li"><div><b>July 2026</b><small>Paid 8 Jul · Cash</small></div><div class="r"><b>₹1,500</b><br><span class="pill ok">Paid</span></div></div>
+<div class="li"><div><b>August 2026</b><small>Due 10 Aug</small></div><div class="r"><b>₹1,500</b><br><span class="pill due">Due</span></div></div>
+<div style="position:absolute;left:16px;right:16px;bottom:74px" class="btn">Pay ₹1,500 now</div>
+</div><div class="tabs"><div><span class="ic"></span>Home</div><div class="on"><span class="ic"></span>Fees</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Scores</div><div><span class="ic"></span>More</div></div></div><div class="cap">B · Student fees</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="top"><div class="m">Faculty · Owner</div><div class="u" style="font-size:19px">Today</div></div><div class="body">
+<div class="grid2"><div class="card stat"><div class="m">Students</div><div class="u" style="font-size:20px;margin-top:3px">128</div></div><div class="card stat"><div class="m">Present</div><div class="u" style="font-size:20px;margin-top:3px">93%</div></div></div>
+<div class="card stat" style="margin-top:10px"><div class="m">Collected this month</div><div class="u" style="font-size:22px;margin:3px 0">₹54,000</div><div style="font-size:10px;color:var(--fdd)">₹13,500 pending</div></div>
+<div class="m" style="margin:14px 0 4px">Needs attention</div>
+<div class="li"><div class="av">R</div><div><b>Rohan Mehta</b><small>Absent 4 days in a row</small></div></div>
+<div class="li"><div class="av">S</div><div><b>Sara Khan</b><small>Fee overdue · 2 months</small></div></div>
+</div><div class="tabs"><div class="on"><span class="ic"></span>Home</div><div><span class="ic"></span>Students</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Fees</div><div><span class="ic"></span>More</div></div></div><div class="cap">B · Staff home</div></div>
+
+<div class="wrap"><div class="ph"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="top"><div style="display:flex;justify-content:space-between;align-items:center"><div class="u" style="font-size:19px">Students</div><div class="chip on">+ Add</div></div><div style="border:1px solid var(--b);border-radius:12px;padding:9px 12px;font-size:12px;color:#999;margin:10px 0 8px">Search...</div><div style="display:flex;gap:6px"><span class="chip on">All</span><span class="chip">Class 9</span><span class="chip">Class 10</span></div></div><div class="body">
+<div class="li"><div class="av">A</div><div><b>Aarav Sharma</b><small>TH100 · Class 9</small></div><div class="r"><b>₹1,500</b></div></div>
+<div class="li"><div class="av">D</div><div><b>Diya Patil</b><small>TH101 · Class 9</small></div><div class="r"><b>₹1,500</b></div></div>
+<div class="li"><div class="av">R</div><div><b>Rohan Mehta</b><small>TH102 · Class 10 · Inactive</small></div><div class="r"><b>₹1,800</b></div></div>
+</div><div class="tabs"><div><span class="ic"></span>Home</div><div class="on"><span class="ic"></span>Students</div><div><span class="ic"></span>Attendance</div><div><span class="ic"></span>Fees</div><div><span class="ic"></span>More</div></div></div><div class="cap">B · Staff students</div></div>
+</div></body></html>

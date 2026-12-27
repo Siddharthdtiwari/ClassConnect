@@ -1,0 +1,113 @@
+.pg-finance {
+
+    
+    .dash-greeting {
+      font-family: 'Unbounded', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+    .dash-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 8px;
+    }
+    .text-gradient-purple {
+      background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    
+    
+    .fin-card {
+      background: var(--bgc);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--bd);
+      border-radius: 20px;
+      padding: 24px;
+      transition: all 0.3s cubic-bezier(.34,1.56,.64,1);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+    }
+    .fin-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(124, 58, 237, 0.3);
+      box-shadow: 0 16px 36px -4px rgba(124, 58, 237, 0.12);
+    }
+    .fin-card-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      font-weight: 700;
+    }
+    .fin-card-value {
+      font-family: 'Unbounded', system-ui, -apple-system, sans-serif;
+      font-size: 2.1rem;
+      font-weight: 900;
+      line-height: 1.1;
+      margin-top: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    
+    .fin-table-container {
+      background: var(--bgc);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--bd);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+    }
+    .fin-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .fin-table th {
+      background: rgba(124, 58, 237, 0.06);
+      padding: 16px 20px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fg);
+      border-bottom: 1px solid var(--bd);
+    }
+    .fin-table td {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--bd);
+      font-size: 0.88rem;
+      color: var(--fg);
+      transition: background 0.2s;
+    }
+    .fin-table tr:last-child td {
+      border-bottom: none;
+    }
+    .fin-table tbody tr:hover td {
+      background: rgba(124, 58, 237, 0.03);
+    }
+
+    
+    .cat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+      text-transform: uppercase;
+    }
+  
+}

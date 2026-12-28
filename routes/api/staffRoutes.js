@@ -60,7 +60,7 @@ router.use((req, res, next) => {
       // Fee defaulter rows carry the student id as `id` (fee reminder links to the signed public fee summary).
       signById(data.defaulters);
       // The website sanitised the saved paper HTML in the template; do it here so the app never receives raw HTML.
-      if (data.editTest && typeof data.editTest.htmlContent === 'string') data.editTest = Object.assign({}, data.editTest.toObject ? data.editTest.toObject() : data.editTest, { htmlContent: require('sanitize-html')(data.editTest.htmlContent) });
+      if (data.editTest && typeof data.editTest.htmlContent === 'string') data.editTest = Object.assign({}, data.editTest.toObject ? data.editTest.toObject() : data.editTest, { htmlContent: require('../../utils/sanitizeHtml').sanitizeTest(data.editTest.htmlContent) });
       if (data.monthData && typeof data.monthData === 'object') Object.values(data.monthData).forEach(signById);
     }
     const body = Object.assign({ userRole, viewingYear, currentAcademicYear, availableYears }, data || {}, { _view: view });

@@ -135,7 +135,7 @@ app.set("views", path.join(__dirname, "views"));
 // Unlike a plain JSON.stringify, this escapes '<' so a value containing
 // "</script>" can't break out of the script tag and inject markup.
 app.locals.safeJson = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');
-app.locals.sanitizeHtml = require('sanitize-html');
+app.locals.sanitizeHtml = require('./utils/sanitizeHtml').sanitizeTest;
 const { signId } = require('./utils/hashUtils');
 app.locals.signId = signId;
 app.locals.baseUrl = process.env.BASE_URL || 'https://tuitionhub.vercel.app';

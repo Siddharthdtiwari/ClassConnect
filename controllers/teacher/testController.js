@@ -10,24 +10,8 @@ const { uploadToCloudinary } = require("../../utils/upload");
 const { logAudit } = require("../../utils/auditService");
 const crypto = require("crypto");
 const { sendTestMarks } = require("../../utils/emailService");
-const sanitizeHtml = require("sanitize-html");
+const { sanitizeTest } = require("../../utils/sanitizeHtml");
 const { renderError } = require("../../utils/renderError");
-
-// Broader than the ClassConnect solution sanitizer since the AI test-paper prompt
-// template instructs Gemini to emit a branding <img> plus inline layout styles.
-const TEST_HTML_SANITIZE_OPTIONS = {
-  allowedTags: ['h1', 'h2', 'h3', 'h4', 'p', 'ul', 'ol', 'li', 'strong', 'em', 'b', 'i', 'br', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'blockquote', 'code', 'pre', 'sup', 'sub', 'span', 'div', 'img'],
-  allowedAttributes: {
-    '*': ['style', 'class'],
-    img: ['src', 'alt', 'class']
-  },
-  allowedSchemes: ['https'],
-  allowedStyles: {
-    '*': {
-      '.*': [/.*/]
-    }
-  }
-};
 
 exports.renderManageTests = async (req, res) => {
   try {
@@ -641,7 +625,7 @@ exports.processAddTest = async (req, res) => {
       return res.status(403).json({ success: false, message: "You can only add tests to your own batches." });
     }
 
-    const cleanHtml = htmlContent ? sanitizeHtml(htmlContent, TEST_HTML_SANITIZE_OPTIONS) : "";
+    const cleanHtml = htmlContent ? sanitizeTest(htmlContent) : "";
     const created = [];
     for (const id of batchIds) {
       const newTest = new Test({
@@ -976,7 +960,7 @@ OUTPUT FORMAT REQUIREMENTS:
     if (htmlContent.endsWith("```")) {
       htmlContent = htmlContent.substring(0, htmlContent.length - 3);
     }
-    htmlContent = sanitizeHtml(htmlContent.trim(), TEST_HTML_SANITIZE_OPTIONS);
+    htmlContent = sanitizeTest(htmlContent.trim());
 
     res.json({ success: true, html: htmlContent });
   } catch (err) {
@@ -1017,7 +1001,7 @@ exports.processEditTest = async (req, res) => {
     test.testDate = testDate ? new Date(testDate) : test.testDate;
     test.questionPaper = questionPaperUrl;
     if (htmlContent !== undefined) {
-      test.htmlContent = htmlContent ? sanitizeHtml(htmlContent, TEST_HTML_SANITIZE_OPTIONS) : htmlContent;
+      test.htmlContent = htmlContent ? sanitizeTest(htmlContent) : htmlContent;
     }
 
     await test.save(); // Triggers save hooks for score percentage recalculation

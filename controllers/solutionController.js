@@ -1,22 +1,8 @@
-const sanitizeHtml = require('sanitize-html');
+const { sanitizeSolution } = require('../utils/sanitizeHtml');
 const { renderError } = require("../utils/renderError");
 
 const CLASSCONNECT_API = process.env.CLASSCONNECT_API_URL || 'http://localhost:3000/api';
 const API_TIMEOUT_MS = 15000;
-
-const SOLUTION_HTML_SANITIZE_OPTIONS = {
-  allowedTags: ['h1', 'h2', 'h3', 'h4', 'p', 'ul', 'ol', 'li', 'strong', 'em', 'b', 'i', 'br', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'blockquote', 'code', 'pre', 'sup', 'sub', 'span', 'div'],
-  allowedAttributes: {
-    '*': ['style', 'class']
-  },
-  allowedStyles: {
-    '*': {
-      'color': [/.*/],
-      'text-align': [/.*/],
-      'font-weight': [/.*/]
-    }
-  }
-};
 
 exports.renderSolutions = async (req, res) => {
   try {
@@ -73,7 +59,7 @@ exports.renderViewSolution = async (req, res) => {
     // Defense-in-depth: sanitize even though the source API also sanitizes on save,
     // since this content originates from a separate service we don't control.
     if (solution.formatType === 'HTML' && solution.htmlContent) {
-      solution.htmlContent = sanitizeHtml(solution.htmlContent, SOLUTION_HTML_SANITIZE_OPTIONS);
+      solution.htmlContent = sanitizeSolution(solution.htmlContent);
     }
 
     res.render("shared/view_solution", { solution });

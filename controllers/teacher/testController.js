@@ -10,24 +10,8 @@ const { uploadToCloudinary } = require("../../utils/upload");
 const { logAudit } = require("../../utils/auditService");
 const crypto = require("crypto");
 const { sendTestMarks } = require("../../utils/emailService");
-const sanitizeHtml = require("sanitize-html");
+const { sanitizeTest } = require("../../utils/sanitizeHtml");
 const { renderError } = require("../../utils/renderError");
-
-// Broader than the ClassConnect solution sanitizer since the AI test-paper prompt
-// template instructs Gemini to emit a branding <img> plus inline layout styles.
-const TEST_HTML_SANITIZE_OPTIONS = {
-  allowedTags: ['h1', 'h2', 'h3', 'h4', 'p', 'ul', 'ol', 'li', 'strong', 'em', 'b', 'i', 'br', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'blockquote', 'code', 'pre', 'sup', 'sub', 'span', 'div', 'img'],
-  allowedAttributes: {
-    '*': ['style', 'class'],
-    img: ['src', 'alt', 'class']
-  },
-  allowedSchemes: ['https'],
-  allowedStyles: {
-    '*': {
-      '.*': [/.*/]
-    }
-  }
-};
 
 exports.renderManageTests = async (req, res) => {
   try {
@@ -641,7 +625,7 @@ exports.processAddTest = async (req, res) => {
       return res.status(403).json({ success: false, message: "You can only add tests to your own batches." });
     }
 
-    const cleanHtml = htmlContent ? sanitizeHtml(htmlContent, TEST_HTML_SANITIZE_OPTIONS) : "";
+    const cleanHtml = htmlContent ? sanitizeTest(htmlContent) : "";
     const created = [];
     for (const id of batchIds) {
       const newTest = new Test({
@@ -825,10 +809,14 @@ exports.apiScoreMatrix = async (req, res) => {
 
 exports.generatePaperAI = async (req, res) => {
   try {
-    const { 
+    const cap = (v, n) => (typeof v === "string" ? v.slice(0, n) : v);
+    let { 
       contextText, subject, topic, totalMarks, instructions, currentHtml, refinePrompt,
       batchName, testName, time, testDate, includeLogo, includeSlanting
     } = req.body;
+    // Limits so a huge paste cannot run up the AI bill or the request time.
+    contextText = cap(contextText, 20000); currentHtml = cap(currentHtml, 60000); refinePrompt = cap(refinePrompt, 2000);
+    instructions = cap(instructions, 2000); subject = cap(subject, 100); topic = cap(topic, 200); batchName = cap(batchName, 100); testName = cap(testName, 200);
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -940,6 +928,7 @@ OUTPUT FORMAT REQUIREMENTS:
         ]
       },
       {
+        timeout: 45000,
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey
@@ -971,7 +960,7 @@ OUTPUT FORMAT REQUIREMENTS:
     if (htmlContent.endsWith("```")) {
       htmlContent = htmlContent.substring(0, htmlContent.length - 3);
     }
-    htmlContent = sanitizeHtml(htmlContent.trim(), TEST_HTML_SANITIZE_OPTIONS);
+    htmlContent = sanitizeTest(htmlContent.trim());
 
     res.json({ success: true, html: htmlContent });
   } catch (err) {
@@ -1003,6 +992,7 @@ exports.processEditTest = async (req, res) => {
       return res.status(400).json({ success: false, message: "Please upload a question paper file or provide a link." });
     }
 
+    const renamedFrom = test.testName;
     test.testName = testName;
     test.batch = batchId;
     test.subject = subject;
@@ -1011,10 +1001,12 @@ exports.processEditTest = async (req, res) => {
     test.testDate = testDate ? new Date(testDate) : test.testDate;
     test.questionPaper = questionPaperUrl;
     if (htmlContent !== undefined) {
-      test.htmlContent = htmlContent ? sanitizeHtml(htmlContent, TEST_HTML_SANITIZE_OPTIONS) : htmlContent;
+      test.htmlContent = htmlContent ? sanitizeTest(htmlContent) : htmlContent;
     }
 
     await test.save(); // Triggers save hooks for score percentage recalculation
+    // Marks keep a copy of the test name; keep it in step when the test is renamed.
+    if (renamedFrom !== test.testName) await Score.updateMany({ testId: test._id }, { $set: { testName: test.testName } });
 
     await logAudit(req, {
       action: "UPDATE",

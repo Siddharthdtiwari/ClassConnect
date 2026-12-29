@@ -26,7 +26,7 @@ const loginLimiter = rateLimit({
 // Helper to generate token
 const generateToken = (user, role) => {
   return jwt.sign(
-    { id: user._id, role: role },
+    { id: user._id, role: role, pv: require('../../utils/tokenVersion').pwVersion(user) },
     JWT_SECRET,
     { expiresIn: '30d' }
   );

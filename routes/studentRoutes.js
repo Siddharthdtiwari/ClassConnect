@@ -27,6 +27,34 @@ const loginLimiter = rateLimit({
 });
 
 // Authentication
+// Hand-over from the React app (see GET /teacher/sso): turns a one-minute link into a normal web session so that
+// receipts, fee summaries and report cards produced by the website can be opened from the app.
+router.get("/student/sso", ensureDBConnection, catchAsync(async (req, res) => {
+  const jwt = require("jsonwebtoken");
+  const User = require("../models/User");
+  let payload;
+  try { payload = jwt.verify(String(req.query.t || ""), process.env.SESSION_SECRET); } catch (e) { return res.status(401).send("This link has expired. Go back and try again."); }
+  if (payload.purpose !== "sso-student") return res.status(401).send("Invalid link.");
+  // A link works once: a second use (a replay from browser history or a log) is refused. Older links without an id still work.
+  if (payload.jti) {
+    try { await require("../models/SsoUse").create({ jti: String(payload.jti) }); } catch (e) { return res.status(401).send("This link has already been used. Go back and try again."); }
+  }
+  const student = await User.findById(payload.id);
+  if (!student) return res.status(401).send("Invalid link.");
+  const next = /^\/student\/[A-Za-z0-9_\-\/.?=&%]*$/.test(payload.next || "") ? payload.next : "/student/dashboard";
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).send("Could not open this page. Try again.");
+    req.session.userId = student._id;
+    req.session.userName = student.studentName;
+    req.session.userIdString = student.studentId;
+    req.session.role = "student";
+    req.session.cookie.maxAge = 2 * 60 * 60 * 1000;
+    req.session.save(() => {
+      if (req.query.json) return res.json({ csrf: req.csrfToken() });
+      res.redirect(next);
+    });
+  });
+}));
 router.get("/student/login", ensureDBConnection, catchAsync(redirectIfLoggedIn("student")), catchAsync(authController.renderLogin));
 router.post("/student/login", loginLimiter, ensureDBConnection, catchAsync(authController.processLogin));
 router.get("/student/logout", catchAsync(authController.processLogout));

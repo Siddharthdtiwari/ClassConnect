@@ -1,0 +1,261 @@
+.pg-reports {
+
+    .dash-greeting {
+      font-family: 'Unbounded', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .dash-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 8px;
+    }
+    .stat-card {
+      background: var(--bgc);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--bd);
+      border-radius: 18px;
+      padding: 24px;
+      transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.4s;
+      background: radial-gradient(circle at 20% 30%, var(--pg2) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .stat-card:hover::before { opacity: 1; }
+    .stat-card:hover {
+      border-color: rgba(124,58,237,0.25);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px var(--pg2);
+    }
+    .stat-value {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 2rem;
+      font-weight: 900;
+      line-height: 1;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.58rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 6px;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-icon {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      opacity: 0.15;
+      z-index: 0;
+    }
+
+    
+    .report-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 24px;
+    }
+    .report-section {
+      background: var(--bgc);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--bd);
+      border-radius: 20px;
+      padding: 28px;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .report-section:hover {
+      border-color: rgba(124,58,237,0.2);
+      box-shadow: 0 8px 30px var(--pg2);
+    }
+    .report-section-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .report-section-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .report-section-title {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    .report-section-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.55rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 2px;
+    }
+
+    
+    .report-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      text-decoration: none;
+      color: var(--fg);
+      background: var(--bgch);
+      border: 1px solid transparent;
+      transition: all 0.3s cubic-bezier(.34,1.56,.64,1);
+      margin-bottom: 10px;
+    }
+    .report-link:last-child { margin-bottom: 0; }
+    .report-link:hover {
+      border-color: rgba(124,58,237,0.2);
+      transform: translateX(4px);
+      box-shadow: 0 4px 16px var(--pg2);
+    }
+    .report-link-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .report-link-text {
+      flex: 1;
+    }
+    .report-link-name {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--fg);
+    }
+    .report-link-desc {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.55rem;
+      color: var(--fdd);
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+    .report-link-arrow {
+      color: var(--fdd);
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: all 0.25s;
+      flex-shrink: 0;
+    }
+    .report-link:hover .report-link-arrow {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    
+    .mini-stats {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .mini-stat {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--bgch);
+      border: 1px solid var(--bd);
+    }
+    .mini-stat-val {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--fg);
+    }
+    .mini-stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.5rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--fdd);
+    }
+
+    
+    .activity-list { list-style: none; padding: 0; margin: 0; }
+    .activity-item {
+      display: flex;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--bd);
+      align-items: flex-start;
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 5px;
+    }
+    .activity-content { flex: 1; }
+    .activity-title {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--fg);
+    }
+    .activity-meta {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.55rem;
+      color: var(--fdd);
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    
+    .coming-soon {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: rgba(251,191,36,0.1);
+      border: 1px solid rgba(251,191,36,0.2);
+      color: #f59e0b;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.5rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    
+    @media (max-width: 480px) {
+      .report-grid { grid-template-columns: 1fr; }
+      .stat-value { font-size: 1.6rem; }
+    }
+  
+}

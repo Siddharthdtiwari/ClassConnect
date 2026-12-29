@@ -1,0 +1,130 @@
+.pg-materials {
+
+    
+    .dash-greeting {
+      font-family: 'Unbounded', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .dash-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 8px;
+    }
+    .stat-card {
+      background: var(--bgc);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--bd);
+      border-radius: 18px;
+      padding: 24px;
+      transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.4s;
+      background: radial-gradient(circle at 20% 30%, var(--pg2) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .stat-card:hover::before { opacity: 1; }
+    .stat-card:hover {
+      border-color: rgba(124,58,237,0.25);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px var(--pg2);
+    }
+    .stat-value {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 10px;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-icon {
+      position: absolute;
+      right: -10px;
+      bottom: -10px;
+      color: var(--b);
+      opacity: 0.15;
+      z-index: 0;
+    }
+
+    
+    .badge-textbook {
+      background: rgba(16, 185, 129, 0.08) !important;
+      color: rgb(52, 211, 153) !important;
+      border: 1px solid rgba(16, 185, 129, 0.15);
+    }
+    .badge-questionpaper {
+      background: rgba(245, 158, 11, 0.08) !important;
+      color: rgb(251, 191, 36) !important;
+      border: 1px solid rgba(245, 158, 11, 0.15);
+    }
+    .badge-notes {
+      background: rgba(59, 130, 246, 0.08) !important;
+      color: rgb(96, 165, 250) !important;
+      border: 1px solid rgba(59, 130, 246, 0.15);
+    }
+    .badge-default {
+      background: rgba(124, 58, 237, 0.08) !important;
+      color: rgb(167, 139, 250) !important;
+      border: 1px solid rgba(124, 58, 237, 0.15);
+    }
+
+    .class-badge {
+      background: rgba(124, 58, 237, 0.08);
+      color: var(--pt);
+      border: 1px solid rgba(124, 58, 237, 0.15);
+    }
+
+    
+    .photo-upload-area {
+      border: 2px dashed var(--b);
+      background: var(--bgc);
+      transition: all 0.3s;
+    }
+    .photo-upload-area:hover {
+      border-color: var(--p);
+      background: var(--bgch);
+    }
+
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.1) !important;
+      color: rgb(52, 211, 153) !important;
+      border: 1px solid rgba(16, 185, 129, 0.2) !important;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .download-btn:hover {
+      background: rgba(16, 185, 129, 0.2) !important;
+      transform: translateY(-1px);
+    }
+  
+}

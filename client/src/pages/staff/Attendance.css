@@ -1,0 +1,153 @@
+.pg-attendance {
+
+    
+    .dash-greeting {
+      font-family: 'Unbounded', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .dash-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 8px;
+    }
+    .stat-card {
+      background: var(--bgc);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--bd);
+      border-radius: 18px;
+      padding: 24px;
+      transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.4s;
+      background: radial-gradient(circle at 20% 30%, var(--pg2) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .stat-card:hover::before { opacity: 1; }
+    .stat-card:hover {
+      border-color: rgba(124,58,237,0.25);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px var(--pg2);
+    }
+    .stat-value {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fdd);
+      margin-top: 10px;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-icon {
+      position: absolute;
+      right: -10px;
+      bottom: -10px;
+      color: var(--b);
+      opacity: 0.15;
+      z-index: 0;
+    }
+
+    
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .calendar-day {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: var(--bgc);
+      border: 1px solid var(--bd);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .calendar-day:hover {
+      background: var(--bgch);
+      border-color: var(--p);
+      color: var(--pt);
+      transform: scale(1.05);
+    }
+    .day-selected {
+      background: var(--p) !important;
+      color: white !important;
+      border-color: var(--p) !important;
+      box-shadow: 0 4px 12px var(--pg) !important;
+    }
+    .day-saved {
+      border-bottom: 3.5px solid var(--lt) !important;
+    }
+
+    
+    .attendance-status-btn {
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--bd);
+      background: var(--bgc);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--fg);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      font-family: 'Space Mono', monospace;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+    }
+    .attendance-status-btn:hover {
+      background: var(--bgch);
+      transform: translateY(-1px);
+    }
+    .attendance-status-btn.active[data-status="P"] {
+      background: var(--gg) !important;
+      color: var(--gt) !important;
+      border-color: rgba(52, 211, 153, 0.25) !important;
+      box-shadow: 0 0 10px var(--gg);
+    }
+    .attendance-status-btn.active[data-status="A"] {
+      background: var(--rg) !important;
+      color: var(--rt) !important;
+      border-color: rgba(248, 113, 113, 0.25) !important;
+      box-shadow: 0 0 10px var(--rg);
+    }
+    .attendance-status-btn.active[data-status="H"] {
+      background: var(--pg2) !important;
+      color: var(--pt) !important;
+      border-color: rgba(124, 58, 237, 0.25) !important;
+      box-shadow: 0 0 10px var(--pg2);
+    }
+
+    .day-present { background: var(--gg) !important; color: var(--gt) !important; border: 1px solid rgba(52, 211, 153, 0.15) !important; }
+    .day-absent { background: var(--rg) !important; color: var(--rt) !important; border: 1px solid rgba(248, 113, 113, 0.15) !important; }
+    .day-holiday { background: var(--pg2) !important; color: var(--pt) !important; border: 1px solid rgba(124, 58, 237, 0.15) !important; }
+  
+}

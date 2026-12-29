@@ -43,8 +43,8 @@ const feeSchema = new mongoose.Schema(
 );
 
 // Pre-save hook: generate receiptNo if status is "Paid" and receiptNo is missing
-feeSchema.pre("save", async function (next) {
-  try {
+feeSchema.pre("save", async function () {
+  {
     if (this.status === "Paid" && !this.receiptNo) {
       // Find the Batch first to get its academicYear
       const batchDetails = await mongoose.model("Batch").findById(this.batch);
@@ -54,9 +54,6 @@ feeSchema.pre("save", async function (next) {
       const uniqueSuffix = this._id.toString().slice(-8).toUpperCase();
       this.receiptNo = `RCP-${accYear}-${uniqueSuffix}`;
     }
-    next();
-  } catch (err) {
-    next(err);
   }
 });
 

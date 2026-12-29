@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Tuition Hub</title>
+    <link rel="icon" href="/favicon.ico" />
+    <script>
+      // Apply the saved theme before the first paint so there is no light/dark flash (same key as the old site).
+      (function () { var t = localStorage.getItem("classconnect_theme") || "light"; document.documentElement.setAttribute("data-theme", t); document.documentElement.classList.toggle("dark", t === "dark"); })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- The site's own stylesheets and background script, served by Express from /public, so the look is identical. -->
+    <link rel="stylesheet" href="/css/background.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script src="/js/background.js" defer></script>
+    <script src="/js/subjects.js" defer></script>
+  </head>
+  <body>
+    <div id="root"><div id="th-splash" style="min-height:100vh;display:flex;align-items:center;justify-content:center" role="status" aria-label="Loading"></div>
+      <script>setTimeout(function(){var s=document.getElementById("th-splash");if(s)s.innerHTML='<img src="/images/logo-loader-once.png" alt="" width="288" height="234" style="max-width:70vw;height:auto">';},1000);</script></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

@@ -296,7 +296,10 @@ const sendMonthEndAttendance = async (studentEmail, studentName, monthName, year
   await sendEmail(studentEmail, subject, htmlContent, [], logOptions);
 };
 
-const sendContactConfirmation = async (toEmail, senderName, senderSubject) => {
+const sendContactConfirmation = async (toEmail, rawName, rawSubject) => {
+  // The visitor typed both of these, so they are escaped before going into the HTML.
+  const escHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const senderName = escHtml(rawName), senderSubject = escHtml(rawSubject);
   const subject = `Message Received - Tuition Hub Education Centre`;
   const htmlContent = `
     <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">

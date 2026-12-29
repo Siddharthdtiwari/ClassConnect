@@ -44,7 +44,8 @@ exports.renderLeaderboard = async (req, res) => {
       return studentsList.map((s, index) => ({
         rank: index + 1,
         name: s.studentName || s.name,
-        studentId: s.studentId,
+        // Other students' login IDs are not shown (with the default password they would be a guessing list); your own is.
+        studentId: s.studentId === currentStudent.studentId ? s.studentId : "",
         score: s.points !== undefined ? s.points : s.score,
         rawScore: s.rawScore,
         totalMarks: s.totalMarks,

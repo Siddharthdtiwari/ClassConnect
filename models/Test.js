@@ -23,9 +23,8 @@ testSchema.index({ batch: 1 });
 testSchema.index({ testDate: -1 });
 testSchema.index({ createdAt: -1 });
 
-testSchema.pre("save", function (next) {
+testSchema.pre("save", function () {
   this._totalMarksChanged = this.isModified("totalMarks");
-  next();
 });
 
 const { calculatePercentage } = require("../utils/constants");

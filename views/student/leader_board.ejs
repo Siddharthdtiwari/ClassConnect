@@ -183,7 +183,7 @@
                 <h3 class="text-xl font-unbounded font-bold text-theme-fg mb-1 flex items-center gap-2 justify-center leading-tight">
                   <%= student.name %> <span class="text-2xl drop-shadow-sm"><%- crownIcon %></span>
                 </h3>
-                <span class="text-[10px] font-mono font-bold bg-theme-bd text-theme-fd px-3 py-1 rounded-full mb-4 inline-block uppercase tracking-widest">ID: <%= student.studentId %></span>
+                <% if (student.studentId) { %><span class="text-[10px] font-mono font-bold bg-theme-bd text-theme-fd px-3 py-1 rounded-full mb-4 inline-block uppercase tracking-widest">ID: <%= student.studentId %></span><% } else { %><span class="mb-4 inline-block" style="height:26px"></span><% } %>
 
                 <p class="text-theme-pt font-mono font-bold text-xs uppercase tracking-widest bg-theme-p/10 px-3 py-1 rounded border border-theme-p/20">
                   Rank <%= student.rank %>
@@ -220,7 +220,7 @@
                       <span class="truncate"><%= student.name %></span>
                       <%- isCurrentUser ? '<span class="bg-theme-lt text-theme-bgc text-[10px] font-mono px-2 py-0.5 rounded-full flex-shrink-0 uppercase tracking-widest font-bold">You</span>' : '' %>
                     </p>
-                    <p class="text-xs font-mono tracking-widest uppercase mt-1 truncate <%= isCurrentUser ? 'text-white/70' : 'text-theme-fdd' %>">ID: <%= student.studentId %></p>
+                    <p class="text-xs font-mono tracking-widest uppercase mt-1 truncate <%= isCurrentUser ? 'text-white/70' : 'text-theme-fdd' %>"><%= student.studentId ? "ID: " + student.studentId : "\u00a0" %></p>
                   </div>
                   <div class="flex-shrink-0 text-right font-unbounded font-extrabold text-lg sm:text-xl pl-2 <%= isCurrentUser ? 'text-white' : 'text-theme-pt' %>">
                     <%= Math.trunc(student.score) %><span class="text-[10px] font-mono font-bold ml-1 uppercase tracking-widest <%= isCurrentUser ? 'text-white/70' : 'text-theme-fd' %>"><%= (type === 'global' || type === 'batch') ? 'pts' : '%' %></span>

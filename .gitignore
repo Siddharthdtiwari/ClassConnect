@@ -37,7 +37,10 @@ scratch/
 scripts/backups/
 
 # Project documentation
-docs/
+docs/*
+!docs/MERN-MIGRATION.md
 
 
 marketing/
+client/node_modules/
+client/dist/

@@ -1,0 +1,93 @@
+.pg-attendance {
+
+    .premium-banner {
+      background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%);
+      box-shadow: 0 10px 30px var(--pg);
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      transition: background 0.2s ease;
+    }
+    .stat-row:hover {
+      background: var(--bgch);
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.5rem;
+    }
+    .calendar-day {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      cursor: default;
+      color: var(--fg);
+      background: var(--bgc);
+      border: 1px solid var(--b);
+    }
+    .calendar-day:hover {
+      transform: scale(1.15);
+      z-index: 10;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+    
+    .day-present {
+      background: linear-gradient(135deg, rgba(189,224,69,0.2), rgba(189,224,69,0.4));
+      color: var(--lt);
+      border-color: rgba(189,224,69,0.5);
+    }
+    .day-absent {
+      background: linear-gradient(135deg, rgba(255,107,107,0.1), rgba(255,107,107,0.2));
+      color: #ff4d4d;
+      border-color: rgba(255,107,107,0.3);
+    }
+    .day-holiday {
+      background: linear-gradient(135deg, rgba(124,58,237,0.1), rgba(124,58,237,0.2));
+      color: var(--p);
+      border-color: rgba(124,58,237,0.3);
+    }
+    .day-today {
+      outline: 3px solid var(--pt);
+      outline-offset: 2px;
+      font-weight: 900;
+    }
+
+    .month-nav-btn {
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bgc);
+      border: 1px solid var(--b);
+      color: var(--pt);
+      transition: all 0.25s ease;
+      flex-shrink: 0;
+    }
+    .month-nav-btn:hover {
+      background: var(--p);
+      border-color: var(--p);
+      color: white;
+      transform: scale(1.05);
+      box-shadow: 0 8px 20px var(--pg);
+    }
+  
+}

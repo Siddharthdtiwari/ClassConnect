@@ -58,9 +58,7 @@
           <div id="report" class="mb-4 p-3 rounded-lg text-xs font-semibold border border-theme-b" role="status"></div>
 
           <div id="work" class="hidden">
-            <div class="grid-wrap mb-6" style="max-height:65vh;overflow:auto;">
-              <table class="bt" id="matrix"><thead></thead><tbody></tbody></table>
-            </div>
+            <div id="matrices"></div>
             <div class="flex items-center gap-3 flex-wrap">
               <button type="button" class="tbtn solid" id="save">Save marks</button>
               <button type="button" class="tbtn" id="notify" title="Pick the test whose marks to email">Email marks to students</button>
@@ -83,8 +81,8 @@
       const m = $('msg'); m.textContent = text; m.style.display = 'block';
       m.style.borderColor = ok ? 'var(--gt)' : 'var(--rt)'; m.style.color = ok ? 'var(--gt)' : 'var(--rt)';
     }
-    const inputs = () => [...document.querySelectorAll('#matrix input.mark')];
-    const cell = (r, c) => document.querySelector(`#matrix tbody tr:nth-child(${r + 1}) td:nth-child(${c + 2}) input`);
+    const inputs = () => [...document.querySelectorAll('#matrices input.mark')];
+    const allRows = () => [...document.querySelectorAll('#matrices tbody tr')];
 
     $('batch').onchange = async () => {
       batchId = $('batch').value; $('work').classList.add('hidden'); $('msg').style.display = 'none'; $('report').style.display = 'none';
@@ -106,31 +104,46 @@
       });
       return cols;
     }
-    function render() {
-      COLS = buildCols();
-      const head = $('matrix').tHead, body = $('matrix').tBodies[0];
-      head.innerHTML = ''; body.innerHTML = '';
+    // "All batches" shows one section per batch (its own students and its own tests); a single batch shows one table.
+    function groups() {
+      if (batchId !== 'all') return [{ batch: batchId, name: '', students: M.students, tests: M.tests }];
+      const seen = [], out = [];
+      M.students.forEach(st => { if (!seen.includes(st.batch)) { seen.push(st.batch); out.push({ batch: st.batch, name: st.batchName, students: [], tests: M.tests.filter(t => t.batch === st.batch) }); } });
+      M.students.forEach(st => out.find(g => g.batch === st.batch).students.push(st));
+      return out;
+    }
+    function buildTable(g) {
+      const wrap = document.createElement('div'); wrap.className = 'mb-8'; wrap.dataset.group = g.batch;
+      if (g.name) {
+        const h = document.createElement('div'); h.className = 'flex items-center gap-3 mb-3';
+        h.innerHTML = '<div style="width:10px;height:24px;border-radius:99px;background:var(--p)"></div>';
+        const t = document.createElement('h3'); t.className = 'text-lg font-bold'; t.style.fontFamily = "'Unbounded',sans-serif"; t.textContent = 'Batch: ' + g.name;
+        const n = document.createElement('span'); n.className = 'text-xs font-semibold px-2.5 py-1 rounded-full border border-theme-b text-theme-pt';
+        n.textContent = g.students.length + (g.students.length === 1 ? ' student' : ' students') + ' · ' + g.tests.length + (g.tests.length === 1 ? ' test' : ' tests');
+        h.append(t, n); wrap.appendChild(h);
+      }
+      const box = document.createElement('div'); box.className = 'grid-wrap'; box.style.cssText = 'max-height:65vh;overflow:auto;';
+      const table = document.createElement('table'); table.className = 'bt'; box.appendChild(table); wrap.appendChild(box);
+      const head = table.createTHead(), body = table.createTBody();
       const hr = head.insertRow();
       const th0 = document.createElement('th'); th0.className = 'sticky'; th0.textContent = 'Student'; hr.appendChild(th0);
-      COLS.forEach(c => {
+      g.tests.forEach(t => {
         const th = document.createElement('th');
-        const totals = [...new Set(Object.values(c.byBatch).map(t => t.total))].join('/');
-        th.textContent = c.name; th.title = `${c.subject} · out of ${totals}`;
-        const sm = document.createElement('div'); sm.style.cssText = 'font-weight:400;opacity:.85'; sm.textContent = `${c.subject} /${totals}`; th.appendChild(sm);
+        th.textContent = t.name; th.title = `${t.subject} · out of ${t.total}`;
+        const sm = document.createElement('div'); sm.style.cssText = 'font-weight:400;opacity:.85'; sm.textContent = `${t.subject} /${t.total}`; th.appendChild(sm);
         hr.appendChild(th);
       });
-      M.students.forEach(st => {
+      if (!g.tests.length) { const th = document.createElement('th'); th.textContent = 'No tests in this batch yet'; hr.appendChild(th); }
+      g.students.forEach(st => {
         const tr = body.insertRow(); tr.dataset.id = st.id; tr.dataset.name = (st.name + ' ' + st.id).toLowerCase();
-        const c0 = tr.insertCell(); c0.className = 'sticky'; c0.innerHTML = '';
+        const c0 = tr.insertCell(); c0.className = 'sticky';
         const nm = document.createElement('div'); nm.style.fontWeight = '600'; nm.textContent = st.name;
-        const id = document.createElement('div'); id.className = 'text-xs text-theme-fdd'; id.textContent = st.id + (batchId === 'all' ? ' · ' + st.batchName : '');
+        const id = document.createElement('div'); id.className = 'text-xs text-theme-fdd'; id.textContent = st.id;
         tr.dataset.batch = st.batch;
         c0.append(nm, id);
-        COLS.forEach(c => {
+        g.tests.forEach(t => {
           const td = tr.insertCell(); const i = document.createElement('input');
-          const t = c.byBatch[st.batch];
           i.className = 'mark'; i.type = 'text'; i.inputMode = 'decimal';
-          if (!t) { i.disabled = true; i.placeholder = 'n/a'; i.title = 'This batch has no such test'; i.style.opacity = '.4'; td.appendChild(i); return; }
           i.dataset.test = t.id;
           const v = (M.marks[st.id] || {})[t.id];
           i.value = v == null ? '' : v; i.dataset.orig = i.value;
@@ -140,6 +153,13 @@
           td.appendChild(i);
         });
       });
+      return wrap;
+    }
+    function render() {
+      COLS = buildCols();
+      const host = $('matrices'); host.innerHTML = '';
+      groups().forEach(g => host.appendChild(buildTable(g)));
+      $('q').oninput();
       const sel = $('notifyTest'); sel.innerHTML = '';
       M.tests.forEach(t => { const o = document.createElement('option'); o.value = t.id; const b = batchId === 'all' ? (M.students.find(x => x.batch === t.batch) || {}).batchName : ''; o.textContent = t.name + ' (' + t.subject + (b ? ', ' + b : '') + ')'; sel.appendChild(o); });
       $('work').classList.remove('hidden'); $('template').disabled = false; count();
@@ -149,7 +169,11 @@
     function mark(i) { i.parentElement.parentElement.classList.remove('x'); i.classList.toggle('chg', i.value.trim() !== i.dataset.orig); i.style.borderColor = i.classList.contains('chg') ? 'var(--p)' : ''; count(); }
     function count() { $('summary').textContent = inputs().filter(i => i.classList.contains('chg')).length + ' cell(s) changed'; }
 
-    $('q').oninput = () => { const q = $('q').value.trim().toLowerCase(); document.querySelectorAll('#matrix tbody tr').forEach(tr => { tr.style.display = !q || tr.dataset.name.includes(q) ? '' : 'none'; }); };
+    $('q').oninput = () => {
+      const q = $('q').value.trim().toLowerCase();
+      allRows().forEach(tr => { tr.style.display = !q || tr.dataset.name.includes(q) ? '' : 'none'; });
+      document.querySelectorAll('#matrices [data-group]').forEach(w => { w.style.display = [...w.querySelectorAll('tbody tr')].some(tr => tr.style.display !== 'none') || !w.querySelector('tbody tr') ? '' : 'none'; });
+    };
 
     // Parse one pasted value; returns {ok, text}.
     function parseVal(raw, total) {
@@ -165,12 +189,12 @@
       const text = (e.clipboardData || window.clipboardData).getData('text');
       if (!/[\t\n]/.test(text.trim())) return; // plain single value: let the browser paste normally
       e.preventDefault();
-      const rows = document.querySelectorAll('#matrix tbody tr');
-      const tr0 = start.closest('tr'); const r0 = [...rows].indexOf(tr0), c0 = [...tr0.querySelectorAll('input')].indexOf(start);
+      const rows = [...start.closest('table').querySelectorAll('tbody tr')].filter(r => r.style.display !== 'none');
+      const tr0 = start.closest('tr'); const r0 = rows.indexOf(tr0), c0 = [...tr0.querySelectorAll('input')].indexOf(start);
       const grid = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
       let filled = 0; const errs = [];
       grid.forEach((line, dr) => line.forEach((raw, dc) => {
-        const i = cell(r0 + dr, c0 + dc); if (!i || i.disabled) return;
+        const row = rows[r0 + dr]; const i = row && row.querySelectorAll('input')[c0 + dc]; if (!i || i.disabled) return;
         const t = M.tests.find(x => x.id === i.dataset.test);
         const p = parseVal(raw, t.total);
         if (p.skip) return;
@@ -206,7 +230,7 @@
       lines.forEach(line => {
         const c = splitLine(line);
         const bn = norm(c[2]);
-        const tr = [...document.querySelectorAll('#matrix tbody tr')].find(r => norm(r.dataset.id) === norm(c[0]) && (!bn || bn === norm((M.students.find(x => x.id === r.dataset.id && x.batch === r.dataset.batch) || {}).batchName)));
+        const tr = allRows().find(r => norm(r.dataset.id) === norm(c[0]) && (!bn || bn === norm((M.students.find(x => x.id === r.dataset.id && x.batch === r.dataset.batch) || {}).batchName)));
         if (!tr) { errs.push(`${c[0]}: student not in this batch`); return; }
         cols.forEach((col, k) => {
           if (!col) return;
@@ -221,7 +245,7 @@
     $('template').onclick = () => {
       const q = v => `"${String(v).replace(/"/g, '""')}"`;
       const lines = [['Student ID', 'Student name', 'Batch', ...COLS.map(c => `${c.name} (${c.subject})`)].map(q).join(',')];
-      document.querySelectorAll('#matrix tbody tr').forEach(r => lines.push([q(r.dataset.id), q(r.children[0].firstChild.textContent), q((M.students.find(x => x.id === r.dataset.id && x.batch === r.dataset.batch) || {}).batchName || ''), ...[...r.querySelectorAll('input')].map(i => q(i.value))].join(',')));
+      allRows().forEach(r => lines.push([q(r.dataset.id), q(r.children[0].firstChild.textContent), q((M.students.find(x => x.id === r.dataset.id && x.batch === r.dataset.batch) || {}).batchName || ''), ...COLS.map(c => { const t = c.byBatch[r.dataset.batch]; const i = t && r.querySelector(`input[data-test="${t.id}"]`); return q(i ? i.value : ''); })].join(',')));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
       a.download = 'marks-' + $('batch').options[$('batch').selectedIndex].text.replace(/[^a-z0-9]+/gi, '-') + '.csv';

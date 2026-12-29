@@ -1,0 +1,15 @@
+.pg-my-salary {
+
+    .sal-title { font-family:'Unbounded',sans-serif; font-size:clamp(1.6rem,4vw,2.4rem); font-weight:900; line-height:1.1; letter-spacing:-0.03em; }
+    .sal-sub { font-family:'Space Mono',monospace; font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--fdd); margin-top:8px; }
+    .text-gradient-purple { background:linear-gradient(135deg,#7c3aed,#a855f7); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+    .sal-card { background:var(--bgc); border:1px solid var(--bd); border-radius:16px; padding:22px; }
+    .month-row { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--bd); transition:background 0.2s; }
+    .month-row:hover { background:rgba(124,58,237,0.03); }
+    .month-row:last-child { border-bottom:none; }
+    .badge-paid { background:#d1fae5; color:#065f46; padding:4px 12px; border-radius:20px; font-size:0.72rem; font-weight:700; font-family:'Space Mono',monospace; }
+    .badge-pending { background:#fee2e2; color:#991b1b; padding:4px 12px; border-radius:20px; font-size:0.72rem; font-weight:700; font-family:'Space Mono',monospace; }
+    .download-btn { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; background:rgba(124,58,237,0.08); color:#4b2d84; border-radius:10px; font-size:0.75rem; font-weight:700; text-decoration:none; transition:all 0.2s; border:1px solid rgba(124,58,237,0.2); }
+    .download-btn:hover { background:rgba(124,58,237,0.18); }
+  
+}

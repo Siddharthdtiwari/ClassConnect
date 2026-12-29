@@ -42,7 +42,7 @@ router.use(requireTeacherApiLogin);
 router.get('/dashboard', async (req, res) => {
   try {
     const teacher = req.teacher;
-    const academicYear = req.query.year || calculateCurrentAcademicYear();
+    const academicYear = /^\d{4}-\d{2}$/.test(String(req.query.year || '')) ? String(req.query.year) : calculateCurrentAcademicYear();
     const yearBatches = await Batch.find({ academicYear }).distinct('_id');
 
     const [totalStudents, upcomingTestsCount, revenueAgg, upcomingTests, recentPayments, activeBatches] = await Promise.all([
@@ -63,9 +63,10 @@ router.get('/dashboard', async (req, res) => {
 
     res.json({
       teacher: { name: teacher.teacherName, teacherId: teacher.teacherId },
-      metrics: { totalStudents, upcomingTests: upcomingTestsCount, totalRevenue },
+      // revenue and payments are for admin/owner only (the website hides them from plain teachers too)
+      metrics: { totalStudents, upcomingTests: upcomingTestsCount, totalRevenue: ['admin', 'owner'].includes(teacher.role) ? totalRevenue : 0 },
       upcomingTests,
-      recentPayments,
+      recentPayments: ['admin', 'owner'].includes(teacher.role) ? recentPayments : [],
       activeBatches: batchCounts,
       academicYear,
       availableYears: getAvailableAcademicYears(5),
@@ -79,18 +80,24 @@ router.get('/dashboard', async (req, res) => {
 // ========== PROFILE MANAGEMENT ==========
 router.put('/profile', async (req, res) => {
   try {
-    const { name, email, mobileNo, password } = req.body;
+    const { name, email, mobileNo, password, currentPassword } = req.body;
     // req.teacher._id is a Teacher document's id — this must look it up in the
     // Teacher collection, not User (the student collection), or the lookup always
     // returns null and every field assignment below throws.
-    const teacher = await Teacher.findById(req.teacher._id);
+    const teacher = await Teacher.findById(req.teacher._id).select('+password');
     if (!teacher) return res.status(404).json({ error: 'Teacher not found' });
+    // Changing the password needs the current one, so a stolen login token alone cannot take the account over.
+    if (password) {
+      const okCurrent = typeof currentPassword === 'string' && currentPassword && await bcrypt.compare(currentPassword, teacher.password);
+      if (!okCurrent) return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
 
     let pwdChanged = false;
     if (name) teacher.teacherName = name;
     if (email) teacher.email = email;
     if (mobileNo) teacher.phone = mobileNo;
     if (password) {
+      if (typeof password !== 'string' || password.length < 8 || password.length > 72) return res.status(400).json({ error: 'Password must be 8 to 72 characters.' });
       teacher.password = await bcrypt.hash(password, 12);
       pwdChanged = true;
     }
@@ -118,7 +125,8 @@ router.put('/profile', async (req, res) => {
       });
     }
 
-    res.json({ success: true, teacher });
+    const out = teacher.toObject(); delete out.password; // never send the hash back
+    res.json({ success: true, teacher: out });
   } catch (err) {
     console.error('Teacher API profile update error:', err);
     res.status(500).json({ error: 'Error updating profile' });
@@ -346,7 +354,10 @@ router.put('/teachers/:id', requireAdminOnlyApi, async (req, res) => {
     if (teacherName) teacher.teacherName = teacherName;
     if (email) teacher.email = email;
     if (Array.isArray(subjects) && subjects.length > 0) teacher.subjects = subjects;
-    if (password) teacher.password = await bcrypt.hash(password, 12);
+    if (password) {
+      if (typeof password !== 'string' || password.length < 8 || password.length > 72) return res.status(400).json({ error: 'Password must be 8 to 72 characters.' });
+      teacher.password = await bcrypt.hash(password, 12);
+    }
 
     await teacher.save();
     await logAudit(req, { action: 'UPDATE', entityType: 'Teacher', entityId: teacher._id, details: `Updated teacher: ${teacher.teacherName}`, academicYear: calculateCurrentAcademicYear() , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
@@ -412,9 +423,11 @@ router.delete('/students/:id', requireAdminOnlyApi, async (req, res) => {
     if (!student) {
       return res.status(404).json({ error: 'Student not found' });
     }
-    await User.findByIdAndDelete(req.params.id);
-    await logAudit(req, { action: 'DELETE', entityType: 'User', details: `Deleted student: ${student.studentName}`, academicYear: calculateCurrentAcademicYear() , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
-    res.json({ success: true });
+    // Same rule as the website: a student is never erased (their fees, marks and attendance would be left without an owner and
+    // the centre's money records would break). "Delete" deactivates; the student can be activated again at any time.
+    await User.findByIdAndUpdate(req.params.id, { $set: { isActive: false } });
+    await logAudit(req, { action: 'DELETE', entityType: 'User', details: `Deactivated student (delete request from the app): ${student.studentName}`, academicYear: calculateCurrentAcademicYear() , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
+    res.json({ success: true, deactivated: true, message: 'The student was deactivated. Records are kept and the student can be activated again.' });
   } catch (err) {
     res.status(500).json({ error: 'Error deleting student' });
   }
@@ -947,7 +960,7 @@ router.post('/ai/generate_paper', (req, res, next) => {
 // ========== EDIT & DELETE ENDPOINTS ==========
 
 // Edit Student
-router.put('/students/:id', async (req, res) => {
+router.put('/students/:id', requireAdminOrOwnerApi, async (req, res) => {
   try {
     const { studentName, mobileNo, monthlyFee, studentId, email, batchId, isActive, password } = req.body;
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Student not found' });
@@ -985,7 +998,7 @@ router.put('/students/:id', async (req, res) => {
 });
 
 // Toggle student active status (mirrors web POST /teacher/toggle_active/:id)
-router.post('/students/:id/toggle-active', async (req, res) => {
+router.post('/students/:id/toggle-active', requireAdminOrOwnerApi, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Student not found' });
     const student = await User.findById(req.params.id);

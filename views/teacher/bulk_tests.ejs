@@ -56,14 +56,7 @@
 
           <div id="msg" class="mb-4 p-3 rounded-lg text-sm font-semibold border" role="status" aria-live="polite"></div>
 
-          <div class="grid-wrap">
-            <table class="bt">
-              <thead><tr>
-                <th>#</th><th>Test name</th><th>Batch</th><th>Subject</th><th>Topic</th><th style="width:90px">Marks</th><th style="width:150px">Date</th><th>Paper link</th><th>Marks entered</th><th>Delete</th>
-              </tr></thead>
-              <tbody id="rows"></tbody>
-            </table>
-          </div>
+          <div id="rows"></div>
 
           <div class="mt-6 flex items-center gap-4 flex-wrap">
             <button type="button" class="tbtn solid" id="save">Save changes</button>
@@ -75,10 +68,26 @@
   </div>
 
   <script>
-    const EXISTING = <%- JSON.stringify(tests.map(t => ({ id: String(t._id), batchId: String(t.batch), testName: t.testName, subject: t.subject, topic: t.topic, totalMarks: t.totalMarks, testDate: new Date(t.testDate).toISOString().slice(0,10), questionPaperLink: /^https?:/.test(t.questionPaper || '') ? t.questionPaper : '', paperIsFile: !!t.questionPaper && !/^https?:/.test(t.questionPaper), scored: scored[String(t._id)] || 0 }))) %>;
+    const EXISTING = <%- safeJson(tests.map(t => ({ id: String(t._id), batchId: String(t.batch), testName: t.testName, subject: t.subject, topic: t.topic, totalMarks: t.totalMarks, testDate: new Date(t.testDate).toISOString().slice(0,10), questionPaperLink: /^https?:/.test(t.questionPaper || '') ? t.questionPaper : '', paperIsFile: !!t.questionPaper && !/^https?:/.test(t.questionPaper), scored: scored[String(t._id)] || 0 }))) %>;
     const CAN_DELETE = <%= ['admin','owner'].includes(userRole) %>;
-    const BATCHES = <%- JSON.stringify(batches.map(b => ({ id: String(b._id), name: b.name }))) %>;
+    const BATCHES = <%- safeJson(batches.map(b => ({ id: String(b._id), name: b.name }))) %>;
     const rowsEl = document.getElementById('rows');
+    const HEAD = '<thead><tr><th>#</th><th>Test name</th><th>Batch</th><th>Subject</th><th>Topic</th><th style="width:90px">Marks</th><th style="width:150px">Date</th><th>Paper link</th><th>Marks entered</th><th>Delete</th></tr></thead>';
+    const allRows = () => [...rowsEl.querySelectorAll('tbody tr')];
+    // One section per batch (with that batch's tests only), plus a "New tests" section for rows that are being added.
+    const sections = {};
+    function sectionFor(key, title) {
+      if (sections[key]) return sections[key];
+      const sec = document.createElement('section'); sec.className = 'mb-8'; sec.dataset.key = key;
+      sec.innerHTML = `<div class="flex items-center gap-3 mb-3"><div style="width:10px;height:24px;border-radius:99px;background:var(--p)"></div><h3 class="text-lg font-bold" style="font-family:'Unbounded',sans-serif;">${esc(title)}</h3><span class="text-xs font-semibold px-2.5 py-1 rounded-full border border-theme-b text-theme-pt" data-sec-count></span></div><div class="grid-wrap"><table class="bt">${HEAD}<tbody></tbody></table></div>`;
+      sec.tbody = sec.querySelector('tbody'); sections[key] = sec;
+      return sec;
+    }
+    function layoutSections() {
+      rowsEl.innerHTML = '';
+      BATCHES.forEach(b => { if (sections[b.id]) rowsEl.appendChild(sections[b.id]); });
+      rowsEl.appendChild(sectionFor('new', 'New tests'));
+    }
     const today = new Date().toISOString().slice(0, 10);
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -99,13 +108,27 @@
         <td><input data-f="questionPaperLink" type="url" value="${esc(v.questionPaperLink)}" aria-label="Question paper link" placeholder="${v.paperIsFile ? 'Uploaded file (leave blank to keep)' : 'https://'}"></td>
         <td class="text-sm text-theme-fdd">${v.id ? (v.scored ? v.scored + ' students' : '-') : ''}</td>
         <td>${v.id ? (CAN_DELETE ? `<input type="checkbox" data-mark-del aria-label="Delete this test" style="width:20px;height:20px">` : '') : `<button type="button" class="tbtn" data-del aria-label="Remove row">&times;</button>`}</td>`;
-      rowsEl.appendChild(tr);
+      let sec;
+      if (v.id) { const b = BATCHES.find(x => x.id === v.batchId); sec = sectionFor(v.batchId, 'Batch: ' + ((b && b.name) || 'Unknown')); }
+      else sec = sectionFor('new', 'New tests');
+      sec.tbody.appendChild(tr);
+      if (!ready) return tr;
+      layoutSections();
       renumber();
       return tr;
     }
     function renumber() {
-      rowsEl.querySelectorAll('tr').forEach((r, i) => { r.querySelector('.idx').textContent = i + 1; });
-      document.getElementById('count').textContent = rowsEl.children.length + ' row(s)';
+      let total = 0;
+      Object.values(sections).forEach(sec => {
+        const trs = [...sec.tbody.children];
+        trs.forEach((r, i) => { r.querySelector('.idx').textContent = i + 1; });
+        total += trs.length;
+        sec.querySelector('[data-sec-count]').textContent = trs.length + (trs.length === 1 ? ' test' : ' tests');
+        sec.dataset.empty = trs.length ? '' : '1';
+        if (sec.dataset.key === 'new') sec.style.display = trs.length ? '' : 'none';
+        else if (!trs.length) sec.style.display = 'none';
+      });
+      document.getElementById('count').textContent = total + ' row(s)';
     }
     function pick(o) { return { testName: o.testName, subject: o.subject, topic: o.topic, totalMarks: String(o.totalMarks), testDate: o.testDate, questionPaperLink: o.questionPaperLink || '' }; }
     function readRow(tr) {
@@ -126,7 +149,7 @@
     document.getElementById('add1').onclick = () => addRow();
     document.getElementById('add5').onclick = () => { for (let i = 0; i < 5; i++) addRow(); };
     document.getElementById('dup').onclick = () => {
-      const last = rowsEl.lastElementChild;
+      const rs = allRows(), last = rs[rs.length - 1];
       addRow(last ? readRow(last) : {});
     };
     const panel = document.getElementById('pastePanel');
@@ -156,7 +179,7 @@
       return { ok: res.ok && data.success !== false, data };
     }
     document.getElementById('save').onclick = async () => {
-      const trs = [...rowsEl.children];
+      const trs = allRows();
       trs.forEach(tr => tr.classList.remove('bad'));
       const toDelete = trs.filter(tr => tr.dataset.id && tr.querySelector('[data-mark-del]')?.checked);
       const edited = trs.filter(tr => tr.dataset.id && !toDelete.includes(tr) && JSON.stringify(pick(readRow(tr))) !== tr.dataset.orig);
@@ -193,18 +216,25 @@
 
     function applyFilter() {
       const q = document.getElementById('filter').value.trim().toLowerCase(), b = document.getElementById('batchFilter').value;
-      rowsEl.querySelectorAll('tr').forEach(tr => {
+      allRows().forEach(tr => {
         if (!tr.dataset.id) { tr.style.display = ''; return; }
         const t = readRow(tr);
         const hay = (t.testName + ' ' + t.subject + ' ' + tr.dataset.batch).toLowerCase();
         tr.style.display = (!q || hay.includes(q)) && (!b || t.batchId === b) ? '' : 'none';
+      });
+      Object.values(sections).forEach(sec => {
+        if (sec.dataset.key === 'new') return;
+        const any = [...sec.tbody.children].some(tr => tr.style.display !== 'none');
+        sec.style.display = any ? '' : 'none';
       });
     }
     BATCHES.forEach(b => { const o = document.createElement('option'); o.value = b.id; o.textContent = b.name; document.getElementById('batchFilter').appendChild(o); });
     document.getElementById('filter').oninput = applyFilter;
     document.getElementById('batchFilter').onchange = applyFilter;
 
-    EXISTING.forEach(addRow);
+    let ready = false;
+    EXISTING.forEach(v => addRow(v));
+    ready = true;
     addRow();
   </script>
 </body>

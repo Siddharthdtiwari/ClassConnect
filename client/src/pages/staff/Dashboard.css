@@ -1,0 +1,58 @@
+.pg-dashboard {
+
+    
+    .dash-greeting {
+      font-family: 'Unbounded', sans-serif;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+    }
+    .font-unbounded {
+      font-family: 'Unbounded', sans-serif;
+    }
+    .font-mono-space {
+      font-family: 'Space Mono', monospace;
+    }
+    
+    
+    .stat-card {
+      background: var(--bgc);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--bd);
+      transition: all 0.4s cubic-bezier(.34,1.56,.64,1);
+    }
+    .stat-card:hover {
+      border-color: rgba(124,58,237,0.3);
+      transform: translateY(-5px);
+      box-shadow: 0 15px 35px var(--pg2);
+    }
+    
+    
+    .action-btn {
+      background: var(--bgc);
+      border: 1px solid var(--bd);
+      backdrop-filter: blur(12px);
+      transition: all 0.3s cubic-bezier(.25, .8, .25, 1);
+    }
+    .action-btn:hover {
+      border-color: var(--pt);
+      transform: translateY(-2px);
+      background: var(--bgch);
+      box-shadow: 0 4px 15px var(--pg2);
+    }
+    
+    
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--bd);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--fdd);
+    }
+  
+}

@@ -32,6 +32,9 @@ const requireTeacherLogin = async (req, res, next) => {
   try {
     const teacher = await Teacher.findById(req.session.userId).lean();
     if (!teacher) return res.redirect("/teacher/login");
+    // Re-check on every request: a deactivated or demoted teacher must not keep the access they had when they logged in.
+    if (teacher.isActive === false) return req.session.destroy(() => res.redirect("/teacher/login"));
+    req.session.role = teacher.role || "teacher";
 
     req.teacher = teacher;
     res.locals.teacher = teacher;

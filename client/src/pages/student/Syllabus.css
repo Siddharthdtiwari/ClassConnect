@@ -1,0 +1,45 @@
+.pg-syllabus {
+
+    .premium-banner {
+      background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%);
+      box-shadow: 0 10px 30px var(--pg);
+    }
+    .stat-card {
+      background: var(--bgc);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--bd);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .chapter-pill {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Mono', monospace;
+      font-weight: bold;
+      font-size: 14px;
+      border: 2px solid transparent;
+    }
+    .status-incomplete {
+      background-color: var(--bg2);
+      color: var(--fdd);
+      border-color: var(--bd);
+    }
+    .status-completed {
+      background-color: #10B981;
+      color: white;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+      border-color: #059669;
+    }
+    .status-na {
+      background-color: #374151;
+      color: #9CA3AF;
+      text-decoration: line-through;
+      opacity: 0.8;
+      border-color: #1F2937;
+    }
+  
+}

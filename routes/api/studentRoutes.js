@@ -246,7 +246,7 @@ router.get('/leaderboard', async (req, res) => {
     allStudents.sort((a, b) => b.points - a.points);
 
     const formatLeaderboard = (list) => list.map((s, i) => ({
-      rank: i + 1, name: s.studentName, studentId: s.studentId, score: s.points,
+      rank: i + 1, name: s.studentName, studentId: s.studentId === req.user.studentId ? s.studentId : '', score: s.points, // other students' IDs are not shared
       avatar: s.profilePhoto || s.studentName.split(' ').map(n => n[0]).join('').toUpperCase(),
     }));
 
@@ -335,8 +335,13 @@ router.get('/profile', async (req, res) => {
 
 router.put('/profile', async (req, res) => {
   try {
-    const { email, mobileNo, password } = req.body; // the name is set by the centre and cannot be changed here
-    const student = await User.findById(req.user._id);
+    const { email, mobileNo, password, currentPassword } = req.body; // the name is set by the centre and cannot be changed here
+    const student = await User.findById(req.user._id).select('+password');
+    // Changing the password needs the current one, so a stolen login token alone cannot take the account over.
+    if (password) {
+      const okCurrent = typeof currentPassword === 'string' && currentPassword && await require('bcrypt').compare(currentPassword, student.password);
+      if (!okCurrent) return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
     let passwordChanged = false;
 
     const { cleanText, cleanMobile } = require('../../utils/inputClean');

@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Teacher = require('../models/Teacher');
 const mongoose = require('mongoose');
+const { pwVersion } = require('../utils/tokenVersion');
 
 // Helper to extract token from header
 const getToken = (req) => {
@@ -24,10 +25,14 @@ const requireStudentApiLogin = async (req, res, next) => {
       return res.status(403).json({ error: 'Access denied. Students only.' });
     }
 
-    const student = await User.findById(decoded.id).populate('batch').lean();
+    const student = await User.findById(decoded.id).select('+password').populate('batch').lean();
     if (!student) {
       return res.status(401).json({ error: 'Invalid token. User not found.' });
     }
+    if (decoded.pv && decoded.pv !== pwVersion(student)) {
+      return res.status(401).json({ error: 'Your password was changed. Please log in again.' });
+    }
+    delete student.password; // the hash is only needed for the check above; never pass it on
     if (student.isActive === false) {
       return res.status(403).json({ error: 'Account deactivated.' });
     }
@@ -62,10 +67,14 @@ const requireTeacherApiLogin = async (req, res, next) => {
       return res.status(403).json({ error: 'Access denied. Teachers only.' });
     }
 
-    const teacher = await Teacher.findById(decoded.id).lean();
+    const teacher = await Teacher.findById(decoded.id).select('+password').lean();
     if (!teacher) {
       return res.status(401).json({ error: 'Invalid token. User not found.' });
     }
+    if (decoded.pv && decoded.pv !== pwVersion(teacher)) {
+      return res.status(401).json({ error: 'Your password was changed. Please log in again.' });
+    }
+    delete teacher.password;
     if (teacher.isActive === false) {
       return res.status(403).json({ error: 'Account deactivated.' });
     }

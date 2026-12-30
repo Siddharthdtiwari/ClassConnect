@@ -15,7 +15,7 @@ const STAFF_PAGES = {
 };
 const STUDENT_PAGES = {
   dashboard: "/student", fee_payment: "/student/fees", test_score: "/student/scores", leader_board: "/student/leaderboard",
-  edit_profile: "/student/profile", take_test: "/student/take-test", login: "/login",
+  edit_profile: "/student/profile", view_profile: "/student/profile", take_test: "/student/take-test", login: "/login",
 };
 // Screens the React app serves itself (a few share their address with an old website page of the same content).
 const APP_PATH = /^\/(?:login(?:\/staff)?|staff(?:\/.*)?|student(?:\/(?:fees|attendance|scores|leaderboard|timetable|content|syllabus|profile|take-test|solutions(?:\/[^/]+)?))?)\/?$/;

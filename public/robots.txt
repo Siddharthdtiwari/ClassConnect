@@ -1,77 +1,143 @@
-# Tuition Hub Education Centre - Marol, Andheri East, Mumbai
+# Tuition Hub Education Centre - https://tuitionhub.vercel.app
+# Open to search engines and AI answer engines: the home page and the four landing pages.
+# Closed: the logged-in areas (/student/, /staff/, /teacher/), the signed receipt/report/fee/test links (/public/) and the JSON API (/api/).
+# The four sign-in addresses (/login, /login/staff, /student, /staff) stay crawlable on purpose: they send "noindex",
+# and a crawler can only obey noindex if it may fetch the page.
+#
+# Search and answer crawlers (decide whether pages can be cited): Googlebot, Bingbot, OAI-SearchBot, Claude-SearchBot, PerplexityBot.
+# Model-training crawlers: GPTBot, ClaudeBot, Google-Extended, Applebot-Extended. User-triggered fetchers: ChatGPT-User.
+# Every group below carries the same rules, because a crawler named in its own group ignores the "*" group.
+
 User-agent: *
 Allow: /
-Disallow: /public/report/
-Disallow: /public/test/
-Disallow: /public/fee/
-Disallow: /public/receipt/
-Disallow: /public/fee-summary/
-Allow: /student/login$
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
 Disallow: /student/
-Allow: /teacher/login$
+Disallow: /staff/
 Disallow: /teacher/
+Disallow: /public/
 Disallow: /api/
 
-# AI crawlers. OAI-SearchBot, Claude-SearchBot and PerplexityBot are the search/answer crawlers (they decide whether pages can be cited);
-# GPTBot and ClaudeBot are model-training crawlers; ChatGPT-User is a user-triggered fetcher. The public marketing page is welcome to be cited.
-User-agent: GPTBot
+User-agent: Googlebot
 Allow: /
-Allow: /student/login$
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
 Disallow: /student/
-Allow: /teacher/login$
+Disallow: /staff/
+Disallow: /teacher/
+Disallow: /public/
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
+Disallow: /student/
+Disallow: /staff/
 Disallow: /teacher/
 Disallow: /public/
 Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
-Allow: /student/login$
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
 Disallow: /student/
-Allow: /teacher/login$
+Disallow: /staff/
 Disallow: /teacher/
 Disallow: /public/
 Disallow: /api/
 
 User-agent: ChatGPT-User
 Allow: /
-Allow: /student/login$
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
 Disallow: /student/
-Allow: /teacher/login$
+Disallow: /staff/
 Disallow: /teacher/
 Disallow: /public/
 Disallow: /api/
 
-User-agent: PerplexityBot
+User-agent: GPTBot
 Allow: /
-Allow: /student/login$
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
 Disallow: /student/
-Allow: /teacher/login$
-Disallow: /teacher/
-Disallow: /public/
-Disallow: /api/
-
-User-agent: ClaudeBot
-Allow: /
-Allow: /student/login$
-Disallow: /student/
-Allow: /teacher/login$
+Disallow: /staff/
 Disallow: /teacher/
 Disallow: /public/
 Disallow: /api/
 
 User-agent: Claude-SearchBot
 Allow: /
-Allow: /student/login$
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
 Disallow: /student/
-Allow: /teacher/login$
+Disallow: /staff/
+Disallow: /teacher/
+Disallow: /public/
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
+Disallow: /student/
+Disallow: /staff/
+Disallow: /teacher/
+Disallow: /public/
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
+Disallow: /student/
+Disallow: /staff/
 Disallow: /teacher/
 Disallow: /public/
 Disallow: /api/
 
 User-agent: Google-Extended
 Allow: /
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
+Disallow: /student/
+Disallow: /staff/
+Disallow: /teacher/
+Disallow: /public/
+Disallow: /api/
 
 User-agent: Applebot-Extended
 Allow: /
+Allow: /login$
+Allow: /login/staff$
+Allow: /student$
+Allow: /staff$
+Disallow: /student/
+Disallow: /staff/
+Disallow: /teacher/
+Disallow: /public/
+Disallow: /api/
 
 Sitemap: https://tuitionhub.vercel.app/sitemap.xml

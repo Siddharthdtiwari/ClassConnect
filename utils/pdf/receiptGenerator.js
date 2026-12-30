@@ -137,7 +137,7 @@ async function renderReceiptPDF(doc, fee, student) {
   doc.fillColor("#9ca3af").font("Helvetica-Oblique").fontSize(9)
     .text("This is a computer-generated receipt and does not require a signature.", M, footerY + 34, { align: "center", width: W - M * 2 });
   doc.fillColor("#6b7280").font("Helvetica").fontSize(9)
-    .text("Tuition Hub Education Centre · Andheri (East), Mumbai 400059 · 9967466955", M, footerY + 48, { align: "center", width: W - M * 2 });
+    .text("Tuition Hub Education Centre · Andheri (East), Mumbai 400059 · +91 9967466955", M, footerY + 48, { align: "center", width: W - M * 2 });
   doc.fillColor("#d8b4fe").font("Helvetica").fontSize(8)
     .text("Powered by ClassConnect", M, footerY + 62, { align: "center", width: W - M * 2, link: "https://classconnect.madebygrads.me" });
 }

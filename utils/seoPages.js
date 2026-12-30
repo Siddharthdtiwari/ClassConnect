@@ -5,11 +5,11 @@
 const SITE = {
   name: 'Tuition Hub Education Centre',
   baseUrl: process.env.BASE_URL || 'https://tuitionhub.vercel.app',
-  // Matches the Google Business Profile listing character for character (NAP consistency).
+  // Same address and phone format as the home page, llms.txt and the Google Business Profile (set the profile phone to +91 9967466955 too).
   address: 'Chhabinath Pandey Chawl, Airport Road, Near The Lalit Hotel, Navpada, Marol Naka, Andheri East, Mumbai, Maharashtra 400059',
   phones: [
-    { display: '099674 66955', tel: '+919967466955' },
-    { display: '084518 26909', tel: '+918451826909' }
+    { display: '+91 9967466955', tel: '+919967466955' },
+    { display: '+91 8451826909', tel: '+918451826909' }
   ],
   orgId: '/#organization'
 };
@@ -79,9 +79,9 @@ const PAGES = [
         ]
       }
     ],
-    hindi: 'ट्यूशन हब एजुकेशन सेंटर, मरोळ नाका (अंधेरी ईस्ट, मुंबई) में नर्सरी से कक्षा 10 तक की ट्यूशन देता है। अंग्रेज़ी, हिंदी और सेमी-इंग्लिश माध्यम में छोटे बैच, साप्ताहिक टेस्ट और माता-पिता के लिए डिजिटल पोर्टल। संपर्क: 099674 66955।',
+    hindi: 'ट्यूशन हब एजुकेशन सेंटर, मरोळ नाका (अंधेरी ईस्ट, मुंबई) में नर्सरी से कक्षा 10 तक की ट्यूशन देता है। अंग्रेज़ी, हिंदी और सेमी-इंग्लिश माध्यम में छोटे बैच, साप्ताहिक टेस्ट और माता-पिता के लिए डिजिटल पोर्टल। संपर्क: +91 9967466955।',
     faqs: [
-      ['Which tuition classes are near Marol Naka?', `Tuition Hub Education Centre runs tuition classes near Marol Naka, on Airport Road near The Lalit Hotel, Andheri East. It teaches Nursery to Class 10 in ${MEDIUMS} mediums, Monday to Saturday, with fees from ₹400 to ₹1,000 per month. Phone: 099674 66955.`],
+      ['Which tuition classes are near Marol Naka?', `Tuition Hub Education Centre runs tuition classes near Marol Naka, on Airport Road near The Lalit Hotel, Andheri East. It teaches Nursery to Class 10 in ${MEDIUMS} mediums, Monday to Saturday, with fees from ₹400 to ₹1,000 per month. Phone: +91 9967466955.`],
       ['Are there coaching classes in Marol for school students?', 'Yes. Tuition Hub offers coaching classes in Marol for school students from Nursery to Class 10, with morning and evening batches, weekly tests and a parent portal.'],
       ['Is there a tuition centre near Marol Naka for Nursery to Class 10?', `Yes. Tuition Hub Education Centre is on Airport Road near The Lalit Hotel, Navpada, Marol Naka, and teaches Nursery to Class 10 in ${MEDIUMS} mediums.`],
       ['How much does tuition cost in Marol at Tuition Hub?', `Fees run from ₹400 per month for Jr. KG and Sr. KG up to ₹1,000 per month for Class 10. ${COMMON_FEE_NOTE}`],

@@ -22,7 +22,7 @@ export default function Deactivated({ name }) {
         <p className="text-theme-fd text-base leading-relaxed mb-8">Please contact us to activate your profile.</p>
         <div className="rounded-2xl border border-theme-b p-5 mb-8" style={{ background: "var(--bg2)" }}>
           <p className="text-xs font-mono uppercase tracking-widest text-theme-fdd mb-3">Contact Tuition Hub</p>
-          <p className="text-lg font-bold"><a className="text-theme-pt underline" href="tel:+919967466955">+91 99674 66955</a></p>
+          <p className="text-lg font-bold"><a className="text-theme-pt underline" href="tel:+919967466955">+91 9967466955</a></p>
           <p className="text-lg font-bold mt-1"><a className="text-theme-pt underline" href="tel:+918451826909">+91 84518 26909</a></p>
         </div>
         <button onClick={() => { logout(); nav("/login"); }} className="inline-flex items-center justify-center bg-theme-p hover:bg-theme-pt text-white font-unbounded font-bold py-3 px-8 rounded-xl shadow-lg transition-all">Log out</button>

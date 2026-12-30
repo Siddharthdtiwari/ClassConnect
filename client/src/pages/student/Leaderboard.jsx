@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { studentPage } from "../../components/ejsPage";
 import "./Leaderboard.css";
+import { placeholderAvatar } from '../../utils/placeholderAvatar';
 
 function LbSection({ leaderboardData, type, currentUserObj, active }) {
   const topThree = leaderboardData.slice(0, 3); const rest = leaderboardData.slice(3);
@@ -31,7 +32,7 @@ function LbSection({ leaderboardData, type, currentUserObj, active }) {
                      </svg>
                   </div>
                 </div>
-                <img src={String((student.avatar.includes('http') ? student.avatar : 'https://placehold.co/40x40/f3e8ff/5d3a9b?text=' + student.avatar) ?? "")} alt="{student.name}" className={`${sizeClass} rounded-full object-cover mb-5 border-4 ${borderColor} shadow-lg bg-theme-bg mt-2 z-10 relative`} />
+                <img src={String((student.avatar.includes('http') ? student.avatar : placeholderAvatar(student.avatar, 'f3e8ff')) ?? "")} alt="{student.name}" className={`${sizeClass} rounded-full object-cover mb-5 border-4 ${borderColor} shadow-lg bg-theme-bg mt-2 z-10 relative`} />
                 <h3 className="text-xl font-unbounded font-bold text-theme-fg mb-1 flex items-center gap-2 justify-center leading-tight">
                   {student.name} <span className="text-2xl drop-shadow-sm"><span dangerouslySetInnerHTML={{__html: crownIcon}} /></span>
                 </h3>
@@ -66,7 +67,7 @@ function LbSection({ leaderboardData, type, currentUserObj, active }) {
                   <div className={`flex-shrink-0 w-12 sm:w-16 text-center text-lg sm:text-xl font-unbounded font-extrabold ${isCurrentUser ? 'text-white drop-shadow-md' : 'text-theme-fd'}`}>
                     #{student.rank}
                   </div>
-                  <img src={String((student.avatar.includes('http') ? student.avatar : 'https://placehold.co/40x40/f3e8ff/5d3a9b?text=' + student.avatar) ?? "")} alt="{student.name}" className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-theme-bd object-cover shadow-sm" />
+                  <img src={String((student.avatar.includes('http') ? student.avatar : placeholderAvatar(student.avatar, 'f3e8ff')) ?? "")} alt="{student.name}" className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-theme-bd object-cover shadow-sm" />
                   <div className="flex-grow min-w-0">
                     <p className={`font-unbounded font-bold text-sm sm:text-base flex items-center gap-2 flex-wrap ${isCurrentUser ? 'text-white' : 'text-theme-fg'}`}>
                       <span className="truncate">{student.name}</span>

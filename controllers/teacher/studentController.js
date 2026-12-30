@@ -113,7 +113,8 @@ exports.processAddStudent = async (req, res) => {
     // The default password is the mobile number, and the saved mobile number is the cleaned one,
     // so hash the cleaned form or the student could not log in with the number on file.
     const { cleanMobile } = require("../../utils/inputClean");
-    const initialPassword = String(password).trim() === String(mobileNo).trim() ? cleanMobile(String(mobileNo)) : password;
+    const initialPassword = (!password || String(password).trim() === String(mobileNo || '').trim()) ? cleanMobile(String(mobileNo || '')) : password;
+    if (!initialPassword || String(initialPassword).length < 6) return renderError(req, res, 400, "Enter a password of at least 6 characters, or a valid mobile number to use as the password.");
     const hashedPassword = await bcrypt.hash(initialPassword, 12);
 
     let profilePhotoUrl = null;
@@ -159,6 +160,8 @@ exports.processAddStudent = async (req, res) => {
     });
     res.redirect("/teacher/manage_students");
   } catch (err) {
+    const known = require("../../utils/dbErrors").friendlyDbError(err, "student");
+    if (known) return renderError(req, res, known.status, known.message);
     console.error(err);
     renderError(req, res, 500, "Failed to add student");
   }

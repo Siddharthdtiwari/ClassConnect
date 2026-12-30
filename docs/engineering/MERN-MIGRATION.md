@@ -1,6 +1,6 @@
 # Tuition Hub: move from EJS to React + Express API
 
-Branch: `mern-migration`. `main` keeps running the EJS site until each part is replaced.
+Status: merged into `main` on 29 Dec 2026 and live. The logged-in site is the React app; the public pages stay EJS.
 
 ## Why
 Pages feel slow mostly because of the first byte (serverless region, a database lookup for the session on every request) and because every page compiles Tailwind in the browser from a CDN. The plan removes both: Tailwind is compiled at build time, API calls use a signed token (no session lookup), and the function runs in Mumbai (`bom1`).

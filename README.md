@@ -1,4 +1,4 @@
-# Tuition Hub (ClassConnect)
+# Tuition Hub
 
 A web-based management system for tuition centres and coaching academies. It gives teachers/admins a full back-office (students, batches, attendance, fees, tests, leaderboards, reporting) and gives students their own portal to track fees, attendance, scores, and study material — plus a REST API for a companion mobile app.
 
@@ -35,7 +35,8 @@ A web-based management system for tuition centres and coaching academies. It giv
 
 - **Backend:** Node.js, Express 5
 - **Database:** MongoDB (Mongoose)
-- **Views:** EJS + Tailwind (CDN)
+- **Logged-in app:** React 19 + Vite + Tailwind (`client/`), served by Express; talks to the JSON APIs below
+- **Public pages:** EJS (home, SEO landing pages, receipts, error pages), server-rendered so search engines read them
 - **Auth:** express-session (MongoDB-backed store), bcrypt, CSRF protection via csrf-sync
 - **File storage:** Cloudinary
 - **Payments:** Razorpay
@@ -46,7 +47,7 @@ A web-based management system for tuition centres and coaching academies. It giv
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22
 - A MongoDB database (Atlas or self-hosted)
 - Cloudinary account (for file uploads)
 - Razorpay account (for fee payments)
@@ -66,8 +67,15 @@ npm install
 cp .env.example .env
 # then fill in .env with your own values (see below)
 
+# Build the React app (needed once, and after any change in client/)
+npm run build:client
+
 # Run in development (auto-restarts on file changes)
 npm run dev
+
+# Tests: server and client
+npm test
+npm --prefix client test
 
 # Or run in production mode
 npm start
@@ -97,27 +105,31 @@ Copy `.env.example` to `.env` and fill in:
 ## Project Structure
 
 ```
-├── app.js                    # App entry point: middleware, security, route mounting
+├── app.js                    # Entry point: security, sessions, static files, route mounting
+├── client/                   # The React app (staff and student screens)
+│   ├── src/pages/            # staff/ and student/ screens
+│   ├── src/components/       # shared layout, dialogs, loading screen
+│   └── tests/                # client unit tests
 ├── routes/
-│   ├── publicRoutes.js       # Landing page, public shareable report/receipt links
-│   ├── studentRoutes.js      # Student portal (session-based)
-│   ├── teacherRoutes.js      # Teacher/admin portal (session-based)
-│   └── api/                  # JSON REST API (JWT-based, for the mobile app)
-├── controllers/
-│   ├── student/               # Student portal business logic
-│   ├── teacher/               # Teacher/admin portal business logic
-│   └── solutionController.js
-├── models/                   # Mongoose schemas (User, Teacher, Fee, Score, Test, Attendance, ...)
-├── middlewares/
-│   ├── auth.js                # DB connection guard, login/role guards
-│   └── batchContext.js        # Resolves the academic-year batches in scope for a request
-├── utils/
-│   ├── emailService.js        # All outbound email templates + sending
-│   ├── pdf/                   # PDF generators (receipts, report cards, defaulter lists, ...)
-│   ├── renderError.js         # Styled 404/500 error page helper
-│   └── ...
+│   ├── publicRoutes.js       # Public shareable report/receipt links
+│   ├── seoRoutes.js          # Landing pages for search engines
+│   ├── studentRoutes.js      # Old website routes: downloads, PDFs, sign-in hand-over
+│   ├── teacherRoutes.js      #   (the pages themselves now live in client/)
+│   └── api/                  # JSON APIs: staffRoutes + studentWebRoutes (React app), teacherRoutes + studentRoutes (phone app)
+├── controllers/              # Business logic, shared by the website and the APIs
+│   ├── student/  teacher/  solutionController.js
+├── models/                   # Mongoose schemas (Student, Teacher, Fee, Score, Test, Attendance, ...)
+├── middlewares/              # Login and role guards, batch/year context, API auth
+├── utils/                    # Email, PDFs (pdf/), token checks, upload checks, spaRoutes (serves the React app)
 ├── services/cronService.js   # Scheduled jobs (daily exam reminders, etc.)
-└── views/                    # EJS templates (teacher/, student/, error/, partials/)
+├── views/                    # EJS templates for the public pages and the old routes
+├── public/                   # css, js, images (og/ = share images), robots.txt, sitemap.xml
+├── tests/                    # Server tests; e2e/ runs the real app against a throw-away database
+├── tools/                    # One-off maintenance scripts (see tools/README.md)
+├── docs/                     # Engineering notes, audits, SEO (see docs/README.md)
+├── marketing/                # Listing and post material
+├── Tuition Hub App/          # The phone app (Expo); not uploaded to Vercel
+└── scratch/  logs/           # Local only, not in git
 ```
 
 ## Notes on Email Delivery

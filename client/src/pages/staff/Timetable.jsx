@@ -38,8 +38,8 @@ function Timetable(props) {
             </div>
             <div className="flex gap-3 flex-wrap items-center">
               
-              <form method="GET" action="/teacher/timetable" id="filter-form-select">
-                <select name="batchId" onChange={(event) => { document.getElementById('filter-form-select').submit() }} className="px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer">
+              <form method="GET" action="/teacher/timetable" id="filter-form-select" className="max-w-full min-w-0">
+                <select name="batchId" style={{ width: "min(22rem, calc(100vw - 3rem))", textOverflow: "ellipsis" }} onChange={(event) => { document.getElementById('filter-form-select').submit() }} className="px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer">
                   <option value="" disabled selected>Filter Batch</option>
                   {(typeof batches !== 'undefined' && batches.length > 0) ? (<>
                     {batches.map((batch, _i) => {  return (<Fragment key={_i}>
@@ -302,7 +302,7 @@ function Timetable(props) {
             </div>
             <p className="text-purple-200 text-xs font-semibold">Add multiple subjects at once for any batch &amp; exam type</p>
           </div>
-          <button onClick={(event) => { closeModal('add-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none">&times;</button>
+          <button onClick={(event) => { closeModal('add-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none" aria-label="Close">&times;</button>
         </div>
       </div>
       
@@ -359,7 +359,7 @@ function Timetable(props) {
             </div>
             <p className="text-purple-200 text-xs font-semibold">Modify portions or exam details</p>
           </div>
-          <button onClick={(event) => { closeModal('edit-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none">&times;</button>
+          <button onClick={(event) => { closeModal('edit-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none" aria-label="Close">&times;</button>
         </div>
       </div>
 

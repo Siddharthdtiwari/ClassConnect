@@ -228,7 +228,7 @@ export default function FeesScreen() {
                 {fee.datePaid && <Text style={[styles.feeMeta, { color: colors.fdd }]}>Paid: {new Date(fee.datePaid).toLocaleDateString()}</Text>}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[styles.feeAmount, { color: colors.pm }]}>₹{fee.amount?.toLocaleString()}</Text>
+                <Text style={[styles.feeAmount, { color: colors.pm }]}>₹{fee.amount?.toLocaleString('en-IN')}</Text>
                 <Pill text={String(fee.status)} tone={fee.status === 'Paid' ? 'ok' : fee.status === 'Due' ? 'due' : 'neutral'} />
               </View>
             </View>

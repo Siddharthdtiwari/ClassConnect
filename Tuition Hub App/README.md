@@ -4,14 +4,14 @@ The mobile app for Tuition Hub Education Center (Marol, Andheri East, Mumbai), b
 
 - **Students:** dashboard, fees, attendance, scores, leaderboard, timetable, study material, syllabus, profile.
 - **Faculty (teachers, admins, owner):** students, batches, attendance, fees, tests, reports, timetable, syllabus, study material, teachers.
-- Same colours and fonts as the Tuition Hub website and the web portal at `/app`.
+- Same colours and fonts as the Tuition Hub website and the web portal (`/login`).
 
 ## Backend
 
 | Env variable | Default | Used for |
 | --- | --- | --- |
 | `EXPO_PUBLIC_TUITIONHUB_API_URL` | `https://tuitionhub.vercel.app/api/v1` | Login and all school data (the Tuition Hub server, in this repository) |
-| `EXPO_PUBLIC_SOLUTIONS_API_URL` | `https://classconnects.vercel.app/api` | The Solutions tab (the shared solutions library) |
+| `EXPO_PUBLIC_SOLUTIONS_API_URL` | `https://classconnect.madebygrads.me/api` | The Solutions tab (the shared solutions library) |
 
 Both are optional. To use a local server, copy `.env.example` to `.env` and change the addresses.
 

@@ -39,7 +39,7 @@ function Revenue(props) {
           <header className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Link to="/staff/fees" className="text-theme-fdd hover:text-theme-pt transition-colors">
+                <Link to="/staff/fees" className="text-theme-fdd hover:text-theme-pt transition-colors" aria-label="Back">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 </Link>
                 <h1 className="dash-greeting m-0" style={{marginBottom: "0"}}>Revenue <span style={{color: "var(--pt)"}}>Dashboard</span></h1>
@@ -64,7 +64,7 @@ function Revenue(props) {
                   <div className="stat-icon">
                     <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" style={{color: "var(--pt)"}}><rect x="2" y="5" width="20" height="14" rx="2" ry="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                   </div>
-                  <div className="stat-value" style={{color: "var(--gt)"}}>₹{totalRevenue.toLocaleString()}</div>
+                  <div className="stat-value" style={{color: "var(--gt)"}}>₹{totalRevenue.toLocaleString('en-IN')}</div>
                   <div className="stat-label">Total Revenue</div>
                   <p className="text-[9px] text-theme-fdd font-mono tracking-wider uppercase mt-3">Total collected in period</p>
                 </div>
@@ -74,7 +74,7 @@ function Revenue(props) {
                   <div className="stat-icon">
                     <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" style={{color: "var(--pt)"}}><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                   </div>
-                  <div className="stat-value" style={{color: "var(--pt)"}}>{paymentCount.toLocaleString()}</div>
+                  <div className="stat-value" style={{color: "var(--pt)"}}>{paymentCount.toLocaleString('en-IN')}</div>
                   <div className="stat-label">Transactions</div>
                   <p className="text-[9px] text-theme-fdd font-mono tracking-wider uppercase mt-3">Individual payments logged</p>
                 </div>
@@ -84,7 +84,7 @@ function Revenue(props) {
                   <div className="stat-icon">
                     <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" style={{color: "var(--pt)"}}><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                   </div>
-                  <div className="stat-value" style={{color: "var(--lt)"}}>₹{Number(averageRevenue).toLocaleString()}</div>
+                  <div className="stat-value" style={{color: "var(--lt)"}}>₹{Number(averageRevenue).toLocaleString('en-IN')}</div>
                   <div className="stat-label">Avg. Payment</div>
                   <p className="text-[9px] text-theme-fdd font-mono tracking-wider uppercase mt-3">Mean transaction size</p>
                 </div>
@@ -129,7 +129,7 @@ function Revenue(props) {
                 <h2 className="text-lg font-bold uppercase tracking-tight text-theme-fg mb-4 border-b border-theme-bd pb-2" style={{fontFamily: "'Unbounded', sans-serif"}}>Recent <span style={{color: "var(--pt)"}}>Payments</span></h2>
 
                 <div className="recent-list-static divide-y divide-theme-bd">
-                  {transactionsToShow.map((p, _i) => { const dateString = formatDate(p.datePaid, {day:'numeric',month:'short'}); const amountString = '₹' + p.amount.toLocaleString(); return (<Fragment key={_i}>
+                  {transactionsToShow.map((p, _i) => { const dateString = formatDate(p.datePaid, {day:'numeric',month:'short'}); const amountString = '₹' + p.amount.toLocaleString('en-IN'); return (<Fragment key={_i}>
                   <div className="flex justify-between items-center py-3">
                     <div className="flex flex-col">
                       <span className="text-sm font-bold text-theme-fg">{p.studentName}</span>

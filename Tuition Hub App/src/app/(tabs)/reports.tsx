@@ -13,7 +13,7 @@ export default function ReportsScreen() {
   const [revenue, setRevenue] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState('Audit');
+  const [activeTab, setActiveTab] = useState('Revenue');
   const [auditLogs, setAuditLogs] = useState([]);
   const [commLogs, setCommLogs] = useState([]);
   const [consolidated, setConsolidated] = useState<Record<string, any>>({});
@@ -22,11 +22,13 @@ export default function ReportsScreen() {
 
   const fetchReports = async () => {
     try {
+      // One failing request (for example the audit log, which only admins may open) must not blank the whole screen.
+      const safe = (path: string) => client.get(path).catch((e: any) => { console.warn('Reports: ' + path + ' failed', e?.response?.status); return { data: {} as any }; });
       const [revRes, auditRes, commRes, scoresRes] = await Promise.all([
-        client.get('/teacher/reports/revenue'),
-        client.get('/teacher/reports/audit'),
-        client.get('/teacher/reports/communications'),
-        client.get('/teacher/scores/consolidated')
+        safe('/teacher/reports/revenue'),
+        safe('/teacher/reports/audit'),
+        safe('/teacher/reports/communications'),
+        safe('/teacher/scores/consolidated')
       ]);
       setRevenue(revRes.data);
       setAuditLogs(auditRes.data.logs || []);
@@ -81,7 +83,7 @@ export default function ReportsScreen() {
           <View>
             <GlassCard style={styles.revenueCard}>
               <Text style={[styles.cardTitle, { color: colors.fg }]}>Total Revenue</Text>
-              <Text style={[styles.revenueAmount, { color: colors.gt }]}>₹{revenue?.totalRevenue || 0}</Text>
+              <Text style={[styles.revenueAmount, { color: colors.gt }]}>₹{Number(revenue?.totalRevenue || 0).toLocaleString('en-IN')}</Text>
               <Text style={[styles.metaText, { color: colors.fdd }]}>From {revenue?.paymentCount || 0} successful payments</Text>
               
               <View style={styles.divider} />

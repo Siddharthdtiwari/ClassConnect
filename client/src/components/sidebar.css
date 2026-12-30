@@ -335,3 +335,12 @@
   .theme-label-light { display: inline; }
   [data-theme="dark"] .theme-label-dark  { display: inline; }
   [data-theme="dark"] .theme-label-light { display: none; }
+
+  /* Phone top bar: light/dark button (replaces the floating one) */
+  .sb-topbar-theme { display: none; }
+  .sb-topbar-theme .tt-moon { display: none; }
+  [data-theme="dark"] .sb-topbar-theme .tt-sun { display: none; }
+  [data-theme="dark"] .sb-topbar-theme .tt-moon { display: block; }
+  @media (max-width: 768px) { .sb-topbar-theme { display: flex; } }
+  /* the sidebar already has its own switch, the phone bar has one now: no floating copy on staff pages */
+  body:has(.sb-mobile-topbar) .floating-theme-toggle { display: none !important; }

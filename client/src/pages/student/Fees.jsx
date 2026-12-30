@@ -90,7 +90,7 @@ function Fees(props) {
               <span dangerouslySetInnerHTML={{__html: totalDue > 0 ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Amount Due' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><polyline points="20 6 9 17 4 12"/></svg> All Cleared'}} />
             </p>
             <p className={`text-5xl font-unbounded font-extrabold ${totalDue > 0 ? 'text-amber-600' : 'text-emerald-600'} my-3 tracking-tight drop-shadow-sm`}>
-              ₹{totalDue.toLocaleString()}
+              ₹{totalDue.toLocaleString('en-IN')}
             </p>
             {(totalDue > 0) ? (<>
             <p className="text-xs font-mono tracking-wide text-red-500 font-bold mt-4 bg-red-500/10 inline-block px-3 py-1 rounded border border-red-500/20">
@@ -142,7 +142,7 @@ function Fees(props) {
             <div className="space-y-4 font-mono text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-theme-fd uppercase tracking-wide">Monthly Fee</span>
-                <span className="font-bold text-theme-fg">₹{student.monthlyFee.toLocaleString()}</span>
+                <span className="font-bold text-theme-fg">₹{student.monthlyFee.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-theme-fd uppercase tracking-wide">Months Paid</span>
@@ -150,11 +150,11 @@ function Fees(props) {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-theme-fd uppercase tracking-wide">Total Paid</span>
-                <span className="font-bold text-theme-pt text-base">₹{feesByMonth.filter(f => f.status === 'Paid').reduce((sum, f) => sum + (f.amount || 0), 0).toLocaleString()}</span>
+                <span className="font-bold text-theme-pt text-base">₹{feesByMonth.filter(f => f.status === 'Paid').reduce((sum, f) => sum + (f.amount || 0), 0).toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between items-center pt-4 border-t border-theme-bd mt-2">
                 <span className="text-theme-fd uppercase tracking-wide">Outstanding</span>
-                <span className={`font-bold text-lg ${totalDue > 0 ? 'text-red-500' : 'text-emerald-600'}`}>₹{totalDue.toLocaleString()}</span>
+                <span className={`font-bold text-lg ${totalDue > 0 ? 'text-red-500' : 'text-emerald-600'}`}>₹{totalDue.toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>
@@ -213,7 +213,7 @@ function Fees(props) {
               
               <div className="w-full sm:w-auto flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-end gap-3 sm:gap-2 pt-4 sm:pt-0 border-t sm:border-t-0 border-theme-bd">
                 <p className={`font-unbounded font-extrabold text-2xl text-theme-fg drop-shadow-sm ${f.status === 'N/A' ? 'opacity-40' : ''}`}>
-                  {(f.status === "N/A") ? (<>—</>) : (<>₹{f.status === "Paid" ? f.amount.toLocaleString() : student.monthlyFee.toLocaleString()}</>)}
+                  {(f.status === "N/A") ? (<>—</>) : (<>₹{f.status === "Paid" ? f.amount.toLocaleString('en-IN') : student.monthlyFee.toLocaleString('en-IN')}</>)}
                 </p>
                 <span className={`px-3 py-1 text-[10px] font-mono uppercase tracking-widest font-bold rounded-full ${f.status === 'Paid' ? 'status-paid' : f.status === 'Due' ? 'status-due' : 'status-upcoming'}`}>
                   {f.status}

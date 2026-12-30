@@ -6,6 +6,7 @@ import { cssObj } from "../../ejsHelpers";
 import legacyScript from "./leaderboard.legacy.js?raw";
 import { useLegacyPage } from "../../legacy";
 import "./Leaderboard.css";
+import { placeholderAvatar } from '../../utils/placeholderAvatar';
 
 function LbSection({ leaderboardData, type }) {
   const topThree = leaderboardData.slice(0, 3);
@@ -36,7 +37,7 @@ function LbSection({ leaderboardData, type }) {
                      </svg>
                   </div>
                 </div>
-                <img src={String((student.avatar.includes('http') ? student.avatar : 'https://placehold.co/40x40/f3e8ff/5d3a9b?text=' + student.avatar) ?? "")} alt="{student.name}" className={`${sizeClass} rounded-full object-cover mb-5 border-4 ${borderColor} shadow-lg bg-theme-bg mt-2 z-10 relative`} />
+                <img src={String((student.avatar.includes('http') ? student.avatar : placeholderAvatar(student.avatar, 'f3e8ff')) ?? "")} alt="{student.name}" className={`${sizeClass} rounded-full object-cover mb-5 border-4 ${borderColor} shadow-lg bg-theme-bg mt-2 z-10 relative`} />
                 <h3 className="text-xl font-unbounded font-bold text-theme-fg mb-1 flex items-center gap-2 justify-center leading-tight">
                   {student.name} <span className="text-2xl drop-shadow-sm"><span dangerouslySetInnerHTML={{__html: crownIcon}} /></span>
                 </h3>
@@ -71,7 +72,7 @@ function LbSection({ leaderboardData, type }) {
                   <div className={`flex-shrink-0 w-12 sm:w-16 text-center text-lg sm:text-xl font-unbounded font-extrabold ${isCurrentUser ? 'text-white drop-shadow-md' : 'text-theme-fd'}`}>
                     #{student.rank}
                   </div>
-                  <img src={String((student.avatar.includes('http') ? student.avatar : 'https://placehold.co/40x40/f3e8ff/5d3a9b?text=' + student.avatar) ?? "")} alt="{student.name}" className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-theme-bd object-cover shadow-sm" />
+                  <img src={String((student.avatar.includes('http') ? student.avatar : placeholderAvatar(student.avatar, 'f3e8ff')) ?? "")} alt="{student.name}" className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-theme-bd object-cover shadow-sm" />
                   <div className="flex-grow min-w-0">
                     <p className={`font-unbounded font-bold text-sm sm:text-base flex items-center gap-2 flex-wrap ${isCurrentUser ? 'text-white' : 'text-theme-fg'}`}>
                       <span className="truncate">{student.name}</span>
@@ -119,12 +120,12 @@ function Leaderboard(props) {
       <div className="content-container container mx-auto p-4 sm:p-6 lg:p-8 min-h-screen">
     
           
-          <header className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+          <header className="mb-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
             <div>
               <h1 className="dash-greeting">Class <span style={{color: "var(--pt)"}}>Leaderboard</span></h1>
               <p className="dash-sub">Overall Academy Ranking ({viewingYear})</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
               
               {(distinctDates.length > 0) ? (<>
               <label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono">Date:</label>

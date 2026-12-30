@@ -92,13 +92,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const poweredBy = document.createElement('div');
     poweredBy.id = 'global-powered-by';
     poweredBy.innerHTML = `Powered by <a href="https://classconnect.madebygrads.me" target="_blank" style="color:var(--pt);text-decoration:none;font-weight:700;">ClassConnect</a>`;
-    poweredBy.style.cssText = "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--fdd);z-index:9999;letter-spacing:0.05em;pointer-events:auto;transition:color 0.3s;backdrop-filter:blur(4px);padding:4px 8px;border-radius:4px;";
+    poweredBy.style.cssText = "position:fixed;bottom:6px;left:50%;transform:translateX(-50%);font-family:'Space Mono',monospace;font-size:0.55rem;opacity:.85;color:var(--fdd);z-index:9999;letter-spacing:0.05em;pointer-events:auto;transition:color 0.3s;backdrop-filter:blur(4px);padding:1px 6px;border-radius:4px;";
     document.body.appendChild(poweredBy);
   }
 
   // 3. Initialize particles if not on mobile
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
-  if (!isMobile && particlesContainer) {
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!isMobile && !reduceMotion && particlesContainer) {
     const particleCount = 100; 
     for (let i = 0; i < particleCount; i++) createParticle(particlesContainer);
     

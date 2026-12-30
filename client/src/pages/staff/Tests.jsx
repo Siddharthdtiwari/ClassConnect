@@ -254,7 +254,7 @@ function Tests(props) {
                 <h2 className="text-xl font-black uppercase tracking-tight" style={{fontFamily: "'Unbounded', sans-serif"}} ref={imp({color: "var(--pt) !important"})}>Add <span  ref={imp({color: "var(--fg) !important"})}>Test</span></h2>
                 <p className="dash-sub mt-1">Create a new test record</p>
               </div>
-              <button onClick={(event) => { closeModal('add-test-modal') }} className="text-theme-fdd hover:text-theme-fg text-2xl font-bold leading-none">&times;</button>
+              <button onClick={(event) => { closeModal('add-test-modal') }} className="text-theme-fdd hover:text-theme-fg text-2xl font-bold leading-none" aria-label="Close">&times;</button>
             </div>
 
             
@@ -349,7 +349,7 @@ function Tests(props) {
                 <h2 className="text-xl font-black uppercase tracking-tight" style={{fontFamily: "'Unbounded', sans-serif"}} ref={imp({color: "var(--pt) !important"})}>Edit <span  ref={imp({color: "var(--fg) !important"})}>Test</span></h2>
                 <p className="dash-sub mt-1">Update test configuration</p>
               </div>
-              <button onClick={(event) => { closeModal('edit-test-modal') }} className="text-theme-fdd hover:text-theme-fg text-2xl font-bold leading-none">&times;</button>
+              <button onClick={(event) => { closeModal('edit-test-modal') }} className="text-theme-fdd hover:text-theme-fg text-2xl font-bold leading-none" aria-label="Close">&times;</button>
             </div>
 
             

@@ -162,7 +162,7 @@ export default function ProfileScreen() {
               <Ionicons name={field.icon} size={20} color={colors.fdd} />
               <Text style={[styles.infoLabel, { color: colors.fdd }]}>{field.label}</Text>
             </View>
-            <Text style={[styles.infoValue, { color: colors.p }]}>{field.value}</Text>
+            <Text style={[styles.infoValue, { color: colors.p }]} {...(field.label === 'Email' ? { adjustsFontSizeToFit: true, numberOfLines: 1, minimumFontScale: 0.7 } : {})}>{field.value}</Text>
           </View>
         ))}
       </GlassCard>

@@ -79,7 +79,7 @@ export default function DashboardScreen() {
 
           <Hero
             label="Monthly fee"
-            value={`₹${(student?.batch?.monthlyFee || 0).toLocaleString('en-IN')}`}
+            value={`₹${(student?.monthlyFee ?? student?.batch?.monthlyFee ?? 0).toLocaleString('en-IN')}`}
             detail={`${student?.batch?.name || 'No batch yet'} · ID ${student?.studentId || '-'}`}
             action={{ label: 'View fees', onPress: () => { try { router.push('/(tabs)/fees' as any); } catch (e) {} } }}
           />
@@ -191,7 +191,7 @@ export default function DashboardScreen() {
                     <Text style={[styles.listTitle, { color: colors.pt }]}>Fee for {fee.month}, {fee.year}</Text>
                     <Text style={[styles.listMeta, { color: colors.fdd }]}>{fee.method} | {new Date(fee.datePaid).toLocaleDateString()}</Text>
                   </View>
-                  <Text style={[styles.listScore, { color: colors.lt }]}>₹{fee.amount?.toLocaleString()}</Text>
+                  <Text style={[styles.listScore, { color: colors.lt }]}>₹{fee.amount?.toLocaleString('en-IN')}</Text>
                 </View>
               ))
             ) : (
@@ -226,11 +226,11 @@ export default function DashboardScreen() {
         <Hero
           label="Students enrolled"
           value={String(data?.metrics?.totalStudents || 0)}
-          detail={`${data?.metrics?.totalBatches || 0} active batches`}
+          detail={`${data?.metrics?.totalBatches ?? data?.activeBatches?.length ?? 0} active batches`}
         />
 
         <View style={styles.metricsRow}>
-          <StatTile label="Batches" value={String(data?.metrics?.totalBatches || 0)} />
+          <StatTile label="Batches" value={String(data?.metrics?.totalBatches ?? data?.activeBatches?.length ?? 0)} />
           <StatTile label="Upcoming tests" value={String(data?.metrics?.upcomingTests || 0)} />
         </View>
 

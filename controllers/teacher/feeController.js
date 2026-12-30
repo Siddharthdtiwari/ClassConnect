@@ -350,6 +350,10 @@ exports.processAddFees = async (req, res) => {
   try {
     const { studentId, standard, amount, month, year, method, datePaid } = req.body;
     const batchId = standard; 
+    const ObjectIdOk = (v) => require('mongoose').Types.ObjectId.isValid(String(v || ''));
+    if (!ObjectIdOk(studentId) || !ObjectIdOk(batchId)) return res.status(400).json({ success: false, message: "Choose a student and a batch." });
+    const amt = Number(amount);
+    if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ success: false, message: "Enter a valid fee amount." });
     const studentObj = await User.findById(studentId).populate('batch');
     
     if (!studentObj) {
@@ -395,6 +399,8 @@ exports.processAddFees = async (req, res) => {
 
     res.json({ success: true, message: "Fee added successfully" });
   } catch (err) {
+    const known = require("../../utils/dbErrors").friendlyDbError(err, "fee entry");
+    if (known) return res.status(known.status).json({ success: false, message: known.message });
     console.error(err);
     res.status(500).json({ success: false, message: "Error adding fee" });
   }

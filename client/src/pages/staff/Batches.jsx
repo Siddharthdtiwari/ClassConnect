@@ -158,7 +158,7 @@ function Batches(props) {
             </div>
             <p className="text-purple-200 text-xs font-semibold">Create a new academic batch for the current session</p>
           </div>
-          <button onClick={(event) => { closeModal('add-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none">&times;</button>
+          <button onClick={(event) => { closeModal('add-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none" aria-label="Close">&times;</button>
         </div>
       </div>
       <div className="modal-body">
@@ -206,7 +206,7 @@ function Batches(props) {
             </div>
             <p className="text-purple-200 text-xs font-semibold">Update configuration or toggle active status</p>
           </div>
-          <button onClick={(event) => { closeModal('edit-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none">&times;</button>
+          <button onClick={(event) => { closeModal('edit-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none" aria-label="Close">&times;</button>
         </div>
       </div>
       <div className="modal-body">

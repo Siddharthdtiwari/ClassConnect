@@ -57,12 +57,12 @@ function Finance(props) {
 
           
           {(typeof success !== 'undefined' && success) ? (<>
-          <div id="toast-success" className="mb-6 flex items-center gap-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-2xl px-5 py-3.5 shadow-md text-xs font-bold">
+          <div id="toast-success" className="mb-6 flex items-center gap-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded-2xl px-5 py-3.5 shadow-md text-xs font-bold">
             <span className="text-base">✓</span> {success}
           </div>
           </>) : null}
           {(typeof error !== 'undefined' && error) ? (<>
-          <div id="toast-error" className="mb-6 flex items-center gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-2xl px-5 py-3.5 shadow-md text-xs font-bold">
+          <div id="toast-error" className="mb-6 flex items-center gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 rounded-2xl px-5 py-3.5 shadow-md text-xs font-bold">
             <span className="text-base">✗</span> {error}
           </div>
           </>) : null}
@@ -82,11 +82,11 @@ function Finance(props) {
             <div className="fin-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="fin-card-title">Total Revenue</span>
-                <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600">
+                <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-700">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                 </span>
               </div>
-              <div className="fin-card-value text-emerald-600 dark:text-emerald-400">₹{totalIncome.toLocaleString('en-IN')}</div>
+              <div className="fin-card-value text-emerald-700 dark:text-emerald-400">₹{totalIncome.toLocaleString('en-IN')}</div>
               <div className="text-[11px] font-medium text-theme-fdd mt-2 flex items-center justify-between">
                 <span>Fees: ₹{studentFeeRevenue.toLocaleString('en-IN')}</span>
                 <span>Manual: ₹{manualIncome.toLocaleString('en-IN')}</span>
@@ -97,11 +97,11 @@ function Finance(props) {
             <div className="fin-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="fin-card-title">Total Expenses</span>
-                <span className="p-2 rounded-xl bg-rose-500/10 text-rose-600">
+                <span className="p-2 rounded-xl bg-rose-500/10 text-rose-700">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
                 </span>
               </div>
-              <div className="fin-card-value text-rose-600 dark:text-rose-400">₹{totalExpense.toLocaleString('en-IN')}</div>
+              <div className="fin-card-value text-rose-700 dark:text-rose-400">₹{totalExpense.toLocaleString('en-IN')}</div>
               <div className="text-[11px] font-medium text-theme-fdd mt-2">Salaries, Rent & Operations</div>
             </div>
 
@@ -109,11 +109,11 @@ function Finance(props) {
             <div className="fin-card">
               <div className="flex justify-between items-center mb-2">
                 <span className="fin-card-title">Net Profit / Loss</span>
-                <span className={`p-2 rounded-xl ${grossProfit >= 0 ? 'bg-purple-500/10 text-purple-600' : 'bg-rose-500/10 text-rose-600'}`}>
+                <span className={`p-2 rounded-xl ${grossProfit >= 0 ? 'bg-purple-500/10 text-purple-600' : 'bg-rose-500/10 text-rose-700'}`}>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
                 </span>
               </div>
-              <div className={`fin-card-value ${grossProfit >= 0 ? 'text-purple-600 dark:text-purple-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              <div className={`fin-card-value ${grossProfit >= 0 ? 'text-purple-600 dark:text-purple-400' : 'text-rose-700 dark:text-rose-400'}`}>
                 {grossProfit >= 0 ? '+' : ''}₹{grossProfit.toLocaleString('en-IN')}
               </div>
               <div className="text-[11px] font-medium text-theme-fdd mt-2">
@@ -171,10 +171,10 @@ function Finance(props) {
                     </td>
                     <td className="text-right font-semibold text-sm">₹{m.feeRevenue.toLocaleString('en-IN')}</td>
                     <td className="text-right font-semibold text-sm text-theme-fdd">₹{m.manualIncome.toLocaleString('en-IN')}</td>
-                    <td className="text-right font-extrabold text-sm text-emerald-600 dark:text-emerald-400">₹{m.totalIncome.toLocaleString('en-IN')}</td>
-                    <td className="text-right font-extrabold text-sm text-rose-600 dark:text-rose-400">₹{m.totalExpense.toLocaleString('en-IN')}</td>
+                    <td className="text-right font-extrabold text-sm text-emerald-700 dark:text-emerald-400">₹{m.totalIncome.toLocaleString('en-IN')}</td>
+                    <td className="text-right font-extrabold text-sm text-rose-700 dark:text-rose-400">₹{m.totalExpense.toLocaleString('en-IN')}</td>
                     <td className="text-right">
-                      <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black ${m.netProfit >= 0 ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-600 border border-rose-500/20'}`}>
+                      <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black whitespace-nowrap ${m.netProfit >= 0 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20'}`}>
                         {m.netProfit >= 0 ? '↑ +' : '↓ '}₹{m.netProfit.toLocaleString('en-IN')}
                       </span>
                     </td>
@@ -192,10 +192,10 @@ function Finance(props) {
                     <td className="font-extrabold text-sm uppercase tracking-wider text-theme-fg" style={{fontFamily: "'Unbounded', sans-serif"}}>Annual Total</td>
                     <td className="text-right font-extrabold text-sm">₹{totFees.toLocaleString('en-IN')}</td>
                     <td className="text-right font-extrabold text-sm text-theme-fdd">₹{totOther.toLocaleString('en-IN')}</td>
-                    <td className="text-right font-black text-base text-emerald-600 dark:text-emerald-400">₹{totInc.toLocaleString('en-IN')}</td>
-                    <td className="text-right font-black text-base text-rose-600 dark:text-rose-400">₹{totExp.toLocaleString('en-IN')}</td>
+                    <td className="text-right font-black text-base text-emerald-700 dark:text-emerald-400">₹{totInc.toLocaleString('en-IN')}</td>
+                    <td className="text-right font-black text-base text-rose-700 dark:text-rose-400">₹{totExp.toLocaleString('en-IN')}</td>
                     <td className="text-right">
-                      <span className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-black ${totNet >= 0 ? 'bg-emerald-500/20 text-emerald-600 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-600 border border-rose-500/30'}`}>
+                      <span className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-black whitespace-nowrap ${totNet >= 0 ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30'}`}>
                         {totNet >= 0 ? '↑ +' : '↓ '}₹{totNet.toLocaleString('en-IN')}
                       </span>
                     </td>
@@ -250,7 +250,7 @@ function Finance(props) {
                   <tr className="transaction-row">
                     <td className="font-bold text-xs text-purple-600 dark:text-purple-400 font-mono">{formattedDate}</td>
                     <td>
-                      <span className={`cat-badge ${isIncome ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-600 border border-rose-500/20'}`}>
+                      <span className={`cat-badge ${isIncome ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20'}`}>
                         {isIncome ? '↑ INCOME' : '↓ EXPENSE'}
                       </span>
                     </td>
@@ -258,7 +258,7 @@ function Finance(props) {
                       <span className="mr-1.5">{icon}</span>{t.category}
                     </td>
                     <td className="text-theme-fdd text-xs font-semibold search-desc">{t.description || '—'}</td>
-                    <td className={`text-right font-black text-sm ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    <td className={`text-right font-black text-sm ${isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                       {isIncome ? '+' : '-'}₹{t.amount.toLocaleString('en-IN')}
                     </td>
                     <td className="text-center">
@@ -297,7 +297,7 @@ function Finance(props) {
             </div>
             <p className="text-purple-200 text-xs font-semibold">Record expenses or manual income for accounting</p>
           </div>
-          <button onClick={(event) => { closeModal('add-transaction-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none">&times;</button>
+          <button onClick={(event) => { closeModal('add-transaction-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none" aria-label="Close">&times;</button>
         </div>
       </div>
 

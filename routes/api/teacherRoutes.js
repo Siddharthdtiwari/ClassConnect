@@ -851,7 +851,10 @@ router.get('/defaulters/fees', requireAdminOrOwnerApi, async (req, res) => {
 // We need to inject req.viewingYear for some controllers if they rely on it.
 // Express 5 leaves req.body undefined on bodyless requests (e.g. GET), so guard the read.
 router.use((req, res, next) => {
-  req.viewingYear = req.query.year || (req.body && req.body.academicYear) || calculateCurrentAcademicYear();
+  // Only a real academic year ("2026-27") counts. Some screens send a plain calendar year (?year=2026) for a month view,
+  // and treating that as an academic year found no batches and returned empty lists.
+  const isAcademicYear = (v) => /^\d{4}-\d{2}$/.test(String(v || ''));
+  req.viewingYear = [req.query.year, req.body && req.body.academicYear].find(isAcademicYear) || calculateCurrentAcademicYear();
   next();
 });
 // Controllers below also read req.viewingBatches / req.currentBatches (e.g. bulk student save).

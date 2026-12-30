@@ -1,4 +1,4 @@
-              const container = document.getElementById('subjects-container');
+              const container = document.getElementById('subjects-container') || document.createElement('div'); // not on screen while the list reloads
               const selectedBatchName = container.dataset.batchName;
               const selectedBatchId = container.dataset.batchId;
               let batchesList, syllabusMap, studentProgressMap;

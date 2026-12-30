@@ -34,11 +34,11 @@ Module._load = function (request, parent, ...rest) {
 const router = require('../routes/api/staffRoutes');
 Module._load = realLoad;
 
-async function call(path, headers = {}, method = 'GET') {
+async function call(path, headers = {}, method = 'GET', body) {
   const app = express(); app.use(express.json()); app.use('/api/v1/staff', router);
   const server = http.createServer(app); await new Promise((r) => server.listen(0, r));
   try {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/staff${path}`, { method, headers });
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/staff${path}`, { method, headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, body: await res.json(), cookie: res.headers.get('set-cookie') };
   } finally { server.close(); }
 }
@@ -59,7 +59,9 @@ test('a bad year header falls back to the current year instead of reaching a que
 test('redirects after form posts answer with the flash message', async () => {
   const ok = await call('/batches/abc', { 'x-test-role': 'owner' }, 'POST');
   assert.deepEqual([ok.body.success, ok.body.message], [true, 'Batch saved']);
-  const bad = await call('/batches', { 'x-test-role': 'owner' }, 'POST');
+  const bad = await call('/batches', { 'x-test-role': 'owner' }, 'POST', { name: 'Class 9' });
+  const empty = await call('/batches', { 'x-test-role': 'owner' }, 'POST', {});
+  assert.equal(empty.status, 400); // a batch needs a name
   assert.deepEqual([bad.body.success, bad.body.message], [false, 'Name taken']);
 });
 

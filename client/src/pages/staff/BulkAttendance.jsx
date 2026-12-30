@@ -29,7 +29,7 @@ function BulkAttendance(props) {
           <header className="mb-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Link to="/staff/attendance" className="text-theme-fdd hover:text-theme-pt transition-colors">
+                <Link to="/staff/attendance" className="text-theme-fdd hover:text-theme-pt transition-colors" aria-label="Back">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 </Link>
                 <h1 className="dash-greeting m-0" style={{marginBottom: "0"}}>Bulk <span style={{color: "var(--pt)"}}>Attendance</span></h1>

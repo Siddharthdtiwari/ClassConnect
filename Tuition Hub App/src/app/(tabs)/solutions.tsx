@@ -19,7 +19,7 @@ export default function SolutionsScreen() {
   const { user } = useAuth();
   
   // Use the env variable or fallback to production URL
-  const SOLUTIONS_API_URL = process.env.EXPO_PUBLIC_SOLUTIONS_API_URL || process.env.EXPO_PUBLIC_CLASSCONNECT_API_URL || 'https://classconnects.vercel.app/api';
+  const SOLUTIONS_API_URL = process.env.EXPO_PUBLIC_SOLUTIONS_API_URL || process.env.EXPO_PUBLIC_CLASSCONNECT_API_URL || 'https://classconnect.madebygrads.me/api';
 
   const fetchSolutions = async () => {
     try {

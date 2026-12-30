@@ -163,7 +163,7 @@ function Timetable(props) {
             </div>
             <p className="text-white/80 font-mono text-xs uppercase tracking-widest">Add multiple subjects at once</p>
           </div>
-          <button onClick={(event) => { closeModal('add-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none mt-1 transition-colors">&times;</button>
+          <button onClick={(event) => { closeModal('add-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none mt-1 transition-colors" aria-label="Close">&times;</button>
         </div>
       </div>
 
@@ -211,7 +211,7 @@ function Timetable(props) {
       <div className="modal-header">
          <div className="flex justify-between items-center">
             <h2 className="text-xl font-unbounded font-extrabold flex items-center gap-2"><span className="text-2xl drop-shadow-md"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 9.5-9.5z"/></svg></span> Edit Exam</h2>
-            <button onClick={(event) => { closeModal('edit-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none transition-colors">&times;</button>
+            <button onClick={(event) => { closeModal('edit-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none transition-colors" aria-label="Close">&times;</button>
          </div>
       </div>
       <div className="modal-body">

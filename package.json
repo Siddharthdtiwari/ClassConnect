@@ -1,7 +1,7 @@
 {
-  "name": "classconnect",
+  "name": "tuition-hub",
   "version": "1.0.0",
-  "description": "A class management system for teachers and students",
+  "description": "Tuition Hub: management system and website for a tuition centre",
   "main": "app.js",
   "engines": {
     "node": "22.x"

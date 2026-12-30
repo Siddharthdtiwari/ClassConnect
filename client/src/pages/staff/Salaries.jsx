@@ -130,7 +130,7 @@ function Salaries(props) {
             </div>
             <p className="text-purple-200 text-xs font-semibold">Record a staff salary payment</p>
           </div>
-          <button onClick={(event) => { closeModal('add-salary-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none">&times;</button>
+          <button onClick={(event) => { closeModal('add-salary-modal') }} className="text-white/60 hover:text-white text-3xl font-light leading-none" aria-label="Close">&times;</button>
         </div>
       </div>
 

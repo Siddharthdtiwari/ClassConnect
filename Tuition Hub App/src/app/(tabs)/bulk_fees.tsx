@@ -253,6 +253,6 @@ const styles = StyleSheet.create({
   rupee: { fontFamily: 'Inter_700Bold', fontSize: 12, position: 'absolute', left: 4 },
   amountInput: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 13, paddingLeft: 16, paddingVertical: 2, borderBottomWidth: 1 },
   metaRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
-  methodInput: { flex: 1, fontFamily: 'SpaceMono_400Regular', fontSize: 9, padding: 0 },
-  dateCellInput: { flex: 1.5, fontFamily: 'SpaceMono_400Regular', fontSize: 9, padding: 0 },
+  methodInput: { flex: 1, minWidth: 0, fontFamily: 'SpaceMono_400Regular', fontSize: 9, padding: 0 },
+  dateCellInput: { flex: 1.5, minWidth: 0, fontFamily: 'SpaceMono_400Regular', fontSize: 9, padding: 0 },
 });

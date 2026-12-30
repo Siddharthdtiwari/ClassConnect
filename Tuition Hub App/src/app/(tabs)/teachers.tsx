@@ -19,6 +19,8 @@ export default function TeachersScreen() {
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [teacherId, setTeacherId] = useState('');
+  const [subjects, setSubjects] = useState('');
   const [password, setPassword] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -41,6 +43,19 @@ export default function TeachersScreen() {
       Alert.alert('Error', 'Name and Email are required.');
       return;
     }
+    const subjectList = subjects.split(',').map((x) => x.trim()).filter(Boolean);
+    if (subjectList.length === 0) {
+      Alert.alert('Error', 'Enter at least one subject (separate several with commas).');
+      return;
+    }
+    if (!isEditing && !teacherId.trim()) {
+      Alert.alert('Error', 'Teacher ID is required (this is what the teacher types to log in).');
+      return;
+    }
+    if (password && (password.length < 8 || password.length > 72)) {
+      Alert.alert('Error', 'Password must be 8 to 72 characters.');
+      return;
+    }
     if (!isEditing && !password) {
       Alert.alert('Error', 'Password is required for new teachers.');
       return;
@@ -49,14 +64,14 @@ export default function TeachersScreen() {
     setSaving(true);
     try {
       if (isEditing) {
-        await client.put(`/teacher/teachers/${editingId}`, { name, email, password });
+        await client.put(`/teacher/teachers/${editingId}`, { teacherName: name, email, subjects: subjectList, password: password || undefined });
         Alert.alert('Success', 'Teacher updated successfully!');
       } else {
-        await client.post('/teacher/teachers', { name, email, password });
+        await client.post('/teacher/teachers', { teacherName: name, teacherId: teacherId.trim(), email, subjects: subjectList, password });
         Alert.alert('Success', 'Teacher added successfully!');
       }
       setShowModal(false);
-      setName(''); setEmail(''); setPassword('');
+      setName(''); setEmail(''); setPassword(''); setTeacherId(''); setSubjects('');
       fetchTeachers();
     } catch (err: any) {
       Alert.alert('Error', err.response?.data?.error || 'Failed to save teacher');
@@ -71,14 +86,18 @@ export default function TeachersScreen() {
     setName('');
     setEmail('');
     setPassword('');
+    setTeacherId('');
+    setSubjects('');
     setShowModal(true);
   };
 
   const openEditModal = (t: any) => {
     setIsEditing(true);
     setEditingId(t._id);
-    setName(t.name || t.studentName || '');
+    setName(t.teacherName || t.name || '');
     setEmail(t.email || '');
+    setTeacherId(t.teacherId || '');
+    setSubjects(Array.isArray(t.subjects) ? t.subjects.join(', ') : '');
     setPassword('');
     setShowModal(true);
   };
@@ -114,10 +133,10 @@ export default function TeachersScreen() {
           teachers.map((t: any, index: number) => (
             <GlassCard key={index} style={styles.teacherRow}>
               <View style={[styles.avatar, { backgroundColor: colors.bg2 }]}>
-                <Text style={[styles.avatarText, { color: colors.pt }]}>{(t.name || t.studentName || 'T').charAt(0).toUpperCase()}</Text>
+                <Text style={[styles.avatarText, { color: colors.pt }]}>{(t.teacherName || t.name || 'T').charAt(0).toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1, paddingLeft: 12 }}>
-                <Text style={[styles.teacherName, { color: colors.fg }]}>{t.name || t.studentName}</Text>
+                <Text style={[styles.teacherName, { color: colors.fg }]}>{t.teacherName || t.name}</Text>
                 <Text style={[styles.teacherEmail, { color: colors.fdd }]}>{t.email}</Text>
               </View>
               <TouchableOpacity onPress={() => openEditModal(t)} style={{ padding: 10 }}>
@@ -147,6 +166,12 @@ export default function TeachersScreen() {
 
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>EMAIL ADDRESS</Text>
             <GlassInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="teacher@example.com" />
+
+            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>TEACHER ID (LOGIN)</Text>
+            <GlassInput value={teacherId} onChangeText={setTeacherId} autoCapitalize="characters" editable={!isEditing} placeholder="e.g. TCH12" />
+
+            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>SUBJECTS</Text>
+            <GlassInput value={subjects} onChangeText={setSubjects} placeholder="e.g. Maths, Science" />
 
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>{isEditing ? 'NEW PASSWORD (OPTIONAL)' : 'PASSWORD'}</Text>
             <GlassInput value={password} onChangeText={setPassword} placeholder="Setup a login password" secureTextEntry />

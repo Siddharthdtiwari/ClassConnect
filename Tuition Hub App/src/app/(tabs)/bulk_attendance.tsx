@@ -113,8 +113,8 @@ export default function BulkAttendanceScreen() {
       </View>
 
       {/* Matrix */}
-      <ScrollView horizontal bounces={false} contentContainerStyle={{ padding: 16 }}>
-        <ScrollView bounces={false}>
+      <ScrollView bounces={false} style={{ flex: 1 }}>
+        <ScrollView horizontal bounces={false} contentContainerStyle={{ padding: 16 }}>
           <GlassCard style={[styles.table, { padding: 0 }]} intensity={isDark ? 40 : 20}>
             {/* Header Row */}
             <View style={[styles.headerRow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(124,58,237,0.05)', borderBottomColor: colors.pm }]}>

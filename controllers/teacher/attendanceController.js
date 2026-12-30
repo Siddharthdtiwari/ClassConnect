@@ -388,8 +388,10 @@ exports.downloadAttendanceLedger = async (req, res) => {
 exports.renderBulkAttendance = async (req, res) => {
   try {
     const today = new Date();
-    const selectedMonth = req.query.month ? parseInt(req.query.month) : today.getMonth() + 1;
-    const selectedYear = req.query.year ? parseInt(req.query.year) : today.getFullYear();
+    // Ignore a month or year that is not a real value instead of crashing on it.
+    const qMonth = parseInt(req.query.month), qYear = parseInt(req.query.year);
+    const selectedMonth = qMonth >= 1 && qMonth <= 12 ? qMonth : today.getMonth() + 1;
+    const selectedYear = qYear >= 2000 && qYear <= 2100 ? qYear : today.getFullYear();
 
     const { getAvailableAcademicYears } = require("../../utils/academicYear");
     const years = getAvailableAcademicYears(5).map(y => parseInt(y.split("-")[0]));

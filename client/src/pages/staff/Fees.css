@@ -118,12 +118,12 @@
   
 }
 
-/* All five header buttons stay on one line at every width: they get tighter as the screen gets narrower. */
+/* Header buttons: one line each; on phones they wrap onto a second row instead of shrinking to unreadable text. */
 .fee-actions { flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: nowrap; gap: 8px; justify-content: flex-end; }
 .fee-actions > button { flex: 0 1 auto; min-width: 0; white-space: nowrap; padding: 8px 12px !important; }
-@media (max-width: 767px) { .fee-actions { width: 100%; justify-content: flex-start; } }
+@media (max-width: 767px) { .fee-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } }
 @media (max-width: 560px) {
-  .fee-actions { gap: 4px; }
-  .fee-actions > button { padding: 7px 6px !important; gap: 0 !important; font-size: 7.5px !important; letter-spacing: 0 !important; }
-  .fee-actions > button svg { display: none; }
+  .fee-actions > button { padding: 8px 10px !important; font-size: 11px !important; }
 }
+/* Tablet widths: the five header buttons were cut off at the right edge. Let them wrap onto their own row. */
+@media (max-width: 1100px) { .fee-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } }

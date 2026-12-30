@@ -209,6 +209,7 @@ exports.apiSaveScores = async (req, res) => {
       return res.status(400).json({ error: "Invalid data" });
     }
 
+    if (!require('mongoose').Types.ObjectId.isValid(String(testId))) return res.status(400).json({ error: "Invalid data" });
     const test = await Test.findById(testId);
     if (!test) {
       return res.status(404).json({ error: "Test not found" });

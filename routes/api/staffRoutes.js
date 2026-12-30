@@ -9,6 +9,8 @@ const catchAsync = require('../../utils/catchAsync');
 const { requireTeacherApiLogin, requireAdminOrOwnerApi, requireAdminOnlyApi } = require('../../middlewares/apiAuth');
 const { loadBatches } = require('../../middlewares/batchContext');
 const { upload } = require('../../utils/upload');
+const validate = require('../../middlewares/validate');
+const { createBatchSchema, createStudentSchema, createTeacherSchema, createFeeSchema } = require('../../validations/teacherSchema');
 const { calculateCurrentAcademicYear, getAvailableAcademicYears } = require('../../utils/academicYear');
 
 const authController = require('../../controllers/teacher/authController');
@@ -99,7 +101,7 @@ router.get('/dashboard', h(authController.renderDashboard));
 
 // Batches
 router.get('/batches', adminOrOwner, h(batchController.renderManageBatches));
-router.post('/batches', adminOrOwner, h(batchController.processAddBatch));
+router.post('/batches', adminOrOwner, validate(createBatchSchema), h(batchController.processAddBatch));
 router.post('/batches/:id', adminOrOwner, h(batchController.processEditBatch));
 
 // Students
@@ -108,7 +110,7 @@ router.get('/students/new', h(studentController.renderAddStudent));
 router.post('/students/bulk-status', adminOrOwner, h(studentController.processBulkStudentStatus));
 router.post('/students/bulk-save', h(studentController.processBulkSaveStudents));
 router.get('/students/bulk-add', h(studentController.renderBulkAddStudents));
-router.post('/students', upload.single('profilePhoto'), h(studentController.processAddStudent));
+router.post('/students', upload.single('profilePhoto'), validate(createStudentSchema), h(studentController.processAddStudent));
 router.get('/students/:id', h(studentController.renderViewProfile));
 router.get('/students/:id/edit', adminOrOwner, h(studentController.renderEditProfile));
 router.post('/students/:id/edit', adminOrOwner, upload.single('profilePhoto'), h(studentController.processEditProfile));
@@ -135,7 +137,7 @@ router.post('/attendance/send-emails', h(attendanceController.sendMonthlyAttenda
 
 // Fees (admin / owner)
 router.get('/fees', adminOrOwner, h(feeController.renderManageFees));
-router.post('/fees', adminOrOwner, h(feeController.processAddFees));
+router.post('/fees', adminOrOwner, validate(createFeeSchema), h(feeController.processAddFees));
 router.post('/fees/delete/:id', adminOrOwner, h(feeController.deleteFee));
 router.post('/fees/month-na', adminOrOwner, h(feeController.setMonthApplicability));
 router.get('/fees/bulk', adminOrOwner, h(feeController.renderBulkFees));
@@ -197,7 +199,7 @@ router.get('/my-salary', h(financeController.renderMySalary));
 
 // Teachers (admin)
 router.get('/teachers/new', adminOnly, h(authController.renderAddTeacher));
-router.post('/teachers', adminOnly, h(authController.processAddTeacher));
+router.post('/teachers', adminOnly, validate(createTeacherSchema), h(authController.processAddTeacher));
 router.get('/teachers/:id', adminOnly, h(authController.renderEditTeacher));
 router.post('/teachers/:id', adminOnly, h(authController.processEditTeacher));
 

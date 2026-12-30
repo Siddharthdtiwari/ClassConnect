@@ -608,6 +608,8 @@ html {
 }
 .modal-box { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #global-powered-by { z-index: 40 !important; }
+/* leave room under the last row so the fixed strip never sits on the final content (desktop only; it is hidden on phones) */
+@media (min-width: 769px) { body { padding-bottom: 1.5rem; } }
 /* Floating bar for bulk actions: opaque (the theme card colour is see-through), above the
    "Powered by" strip, and the strip steps aside while the bar is showing. */
 .bulk-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 60;
@@ -652,8 +654,9 @@ body:has(.modal-overlay.open, .modal.active) .floating-theme-toggle { display: n
 @media (min-width: 1100px) { .stat-value { font-size: 2.2rem !important; } }
 /* Delete buttons read as destructive, not as primary actions. */
 td form[action*="/delete"] button[type="submit"], td button.text-brand-red {
-  background: rgba(220,38,38,.12) !important; color: #ef4444 !important; border: 1px solid rgba(220,38,38,.45) !important;
-  border-radius: .5rem; padding: .3rem .7rem; }
+  background: transparent !important; color: var(--rt) !important; border: 1px solid transparent !important; box-shadow: none !important;
+  border-radius: .5rem; padding: .3rem .6rem !important; min-width: 0; }
+td form[action*="/delete"] button[type="submit"]:hover, td button.text-brand-red:hover { background: rgba(220,38,38,.1) !important; border-color: rgba(220,38,38,.35) !important; }
 /* The floating theme button sat on top of page content on phones. */
 @media (max-width: 640px) { body:has(.floating-theme-toggle) { padding-bottom: 4.5rem; } }
 /* Never smaller than 11px on tablets and phones. */
@@ -675,3 +678,55 @@ td form[action*="/delete"] button[type="submit"], td button.text-brand-red {
   td.col-actions a svg, td.col-actions button svg { width: 20px; height: 20px; font-size: 1rem; }
   td.col-actions form button[type="submit"], td.col-actions button.text-brand-red { font-size: 11px !important; padding: .35rem .5rem !important; }
 }
+
+/* ─── Phone: short labels stay on one line ───────────────────────────────────────────────────────────
+   Pills, tabs, short buttons, arrow links, date chips and table headings were breaking onto two lines
+   ("CLASS / 9", "View All / →"). Rows that scroll sideways keep their items whole; a row of heading plus
+   button wraps as a row instead of squeezing the heading; wide tables scroll instead of squashing cells. */
+@media (max-width: 768px) {
+  .overflow-x-auto.flex > * { flex-shrink: 0; white-space: nowrap; }
+  .batch-tab-filter, .main-tab-btn, .filter-tab, .etype-pill, .btn-save-glow,
+  .btn-solid-purple:not(.w-full), .btn-outline-purple:not(.print-btn),
+  a[class*="font-mono-space"][class*="text-[0.65rem]"], .inline-flex.font-mono { white-space: nowrap; }
+  .printable-block > .flex.justify-between { flex-wrap: wrap; gap: .75rem; }
+  .printable-block > .flex.justify-between > .flex { min-width: 0; flex-wrap: wrap; }
+  .overflow-x-auto table th, .overflow-x-auto table td { white-space: nowrap; }
+}
+@media (max-width: 768px) {
+  .grid-container .data-table th, .grid-container .data-table td:not(:has(.flex-wrap)) { white-space: nowrap; }
+}
+@media (max-width: 768px) {
+  /* a row of buttons moves to a second line instead of squeezing each button */
+  :has(> .btn-outline-purple:not(.print-btn)):not(.overflow-x-auto), :has(> .btn-solid-purple:not(.w-full)):not(.overflow-x-auto), .fee-actions { flex-wrap: wrap; }
+}
+/* Tablet widths: pills and big figures stay whole (a pill breaking into "CLASS / 9", ₹22,17,/600 over its icon). */
+@media (max-width: 1100px) {
+  .batch-tab-filter, .main-tab-btn, .filter-tab { white-space: nowrap; flex-shrink: 0; }
+  .stat-value { white-space: nowrap; font-size: clamp(1.3rem, 3vw, 2rem) !important; }
+}
+/* Student page banners: white heading with a lime highlight in both themes (the light theme's black/olive was hard to read on purple). */
+.premium-banner h1 { color: #fff !important; }
+.premium-banner h1 .text-theme-lt { color: #bde045 !important; }
+/* Student dashboard header at tablet width: the four buttons sit in a neat 2 x 2 block instead of 3 + 1. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .dash-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 420px; margin-inline: auto; }
+  .dash-actions > * { justify-content: center; }
+}
+
+/* ─── Printing (Ctrl+P on any page) ───────────────────────────────────────────────────────────────
+   Pages used to print with the sidebar, the floating theme switch, the "Powered by" strip and the background
+   particles on top of the content. Print only the page itself, on white paper. */
+@media print {
+  .sb, .sb-mobile-topbar, .sb-backdrop, .floating-theme-toggle, #global-powered-by, #particles-container, .bulk-bar { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; padding: 0 !important; }
+  body, .content-container { margin-left: 0 !important; padding-left: 0 !important; }
+  *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; backdrop-filter: none !important; animation: none !important; }
+  tr, .glass-card, .stat-card { break-inside: avoid; }
+  thead { display: table-header-group; }
+  a[href]::after { content: none !important; }
+}
+
+/* A dropdown whose longest option is a long batch name used to be as wide as that name and ran off the screen. */
+select { max-width: calc(100vw - 3rem); text-overflow: ellipsis; }
+select:not(.w-full) { max-width: calc(100vw - 8rem); }
+@media (min-width: 769px) { select { max-width: min(28rem, calc(100vw - 11rem)); } }

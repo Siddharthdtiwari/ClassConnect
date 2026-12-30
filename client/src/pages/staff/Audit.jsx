@@ -26,7 +26,7 @@ function Audit(props) {
           <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Link to="/staff/reports" className="text-theme-fdd hover:text-theme-pt transition-colors">
+                <Link to="/staff/reports" className="text-theme-fdd hover:text-theme-pt transition-colors" aria-label="Back">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 </Link>
                 <h1 className="dash-greeting">Audit <span style={{color: "var(--pt)"}}>Trail</span></h1>

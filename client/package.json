@@ -10,10 +10,10 @@
     "test": "node --test"
   },
   "dependencies": {
-    "classconnect": "file:..",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.0"
+    "react-router-dom": "^7.9.0",
+    "tuition-hub": "file:.."
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.0",

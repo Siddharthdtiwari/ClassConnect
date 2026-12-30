@@ -108,6 +108,7 @@ export default function App() {
           <Route path="generate-paper" element={<P.GeneratePaper />} />
           <Route path="students" element={<P.Students />} />
           <Route path="students/bulk-add" element={<P.BulkAddStudents />} />
+          <Route path="students/new" element={<Navigate to="/staff/students" replace />} />
           <Route path="students/:id" element={<P.StudentProfile />} />
           <Route path="students/:id/edit" element={<P.StudentEdit />} />
           <Route path="fees" element={<P.Fees />} />

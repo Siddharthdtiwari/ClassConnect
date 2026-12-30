@@ -37,7 +37,7 @@
             <div class="stat-card">
               <div class="flex justify-between items-center mb-5">
                 <h2 class="text-xl font-bold font-mono tracking-tight" style="color: var(--fg);">${escapeHtml(subject)}</h2>
-                <span class="text-xs font-mono font-bold text-theme-pt">Your progress: ${myCompleted}/${totalChapters} • ${pct}%</span>
+                <span class="text-xs font-mono font-bold text-theme-pt whitespace-nowrap">Your progress: ${myCompleted}/${totalChapters} • ${pct}%</span>
               </div>
               <div class="mb-4">
                 <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Taught in Class</div>

@@ -80,6 +80,7 @@ router.get('/dashboard', async (req, res) => {
         points: student.points || 0,
         rank: studentRank,
         profilePhoto: student.profilePhoto,
+        monthlyFee: student.monthlyFee || 0,
         batch: student.batch
       },
       metrics: { attendancePercentage, presentDays, absentDays, totalDays },

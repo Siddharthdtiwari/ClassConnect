@@ -25,8 +25,13 @@ testSchema.index({ batch: 1 });
 testSchema.index({ testDate: -1 });
 testSchema.index({ createdAt: -1 });
 
-testSchema.pre("save", function () {
+testSchema.pre("save", async function () {
   this._totalMarksChanged = this.isModified("totalMarks");
+  // Last line of defence, whichever screen or route saved: marks already entered must still fit.
+  if (this._totalMarksChanged && !this.isNew) {
+    const n = await require("../utils/testMarks").marksAbove(this._id, this.totalMarks);
+    if (n) throw new Error(require("../utils/testMarks").tooLowMessage(n, this.totalMarks));
+  }
 });
 
 const { calculatePercentage } = require("../utils/constants");

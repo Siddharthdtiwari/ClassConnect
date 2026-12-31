@@ -34,7 +34,7 @@ export default function LeaderboardScreen() {
   const isStaff = user?.role === 'teacher';
   // Staff see everyone (active students only) and can narrow to one batch; ranks are renumbered for the filtered list.
   const leaderboard = isStaff
-    ? (data?.globalLeaderboard || []).filter((e: any) => e.isActive !== false && (batchFilter === 'ALL' || e.batch === batchFilter)).map((e: any, i: number) => ({ ...e, rank: i + 1 }))
+    ? (data?.globalLeaderboard || []).filter((e: any) => e.isActive !== false && (batchFilter === 'ALL' || e.batch === batchFilter)).map((e: any, i: number, arr: any[]) => { let r = i + 1; while (r > 1 && arr[r - 2].score === e.score) r--; return { ...e, rank: r }; }) // equal points share a rank
     : view === 'global' ? (data?.globalLeaderboard || []) : (data?.batchLeaderboard || []);
 
   return (

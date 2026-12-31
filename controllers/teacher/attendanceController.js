@@ -162,7 +162,7 @@ exports.renderDefaulters = async (req, res) => {
     }
 
     const startDate = new Date(`${year}-${month}-01`);
-    const endDate = new Date(year, parseInt(month), 0);
+    const endDate = new Date(Date.UTC(Number(year), parseInt(month), 0));
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
 
@@ -206,10 +206,10 @@ exports.renderDefaulters = async (req, res) => {
 
     const defaulters = Object.values(stats)
       .map((s) => {
-        s.percentage = s.total > 0 ? (s.present / (s.present + s.absent)) * 100 : 0;
+        s.percentage = (s.present + s.absent) > 0 ? (s.present / (s.present + s.absent)) * 100 : 0;
         return s;
       })
-      .filter((s) => s.percentage < 75)
+      .filter((s) => (s.present + s.absent) > 0 && s.percentage < 75) // nobody is a defaulter for a month with nothing marked
       .sort((a, b) => Number(a.percentage) - Number(b.percentage));
 
     const headerUrl = process.env.CLOUDINARY_HEADER_URL || "";
@@ -230,7 +230,7 @@ exports.downloadDefaulters = async (req, res) => {
     }
 
     const startDate = new Date(`${year}-${month}-01`);
-    const endDate = new Date(year, parseInt(month), 0);
+    const endDate = new Date(Date.UTC(Number(year), parseInt(month), 0));
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
 
@@ -271,10 +271,10 @@ exports.downloadDefaulters = async (req, res) => {
 
     const defaulters = Object.values(stats)
       .map((s) => {
-        s.percentage = s.total > 0 ? (s.present / (s.present + s.absent)) * 100 : 0;
+        s.percentage = (s.present + s.absent) > 0 ? (s.present / (s.present + s.absent)) * 100 : 0;
         return s;
       })
-      .filter((s) => s.percentage < 75)
+      .filter((s) => (s.present + s.absent) > 0 && s.percentage < 75) // nobody is a defaulter for a month with nothing marked
       .sort((a, b) => Number(a.percentage) - Number(b.percentage));
 
     const { generateAttendanceDefaultersPDF } = require("../../utils/pdfUtils");
@@ -523,7 +523,7 @@ exports.sendMonthlyAttendanceEmails = async (req, res) => {
     }
 
     const startDate = new Date(`${year}-${String(monthNum).padStart(2, "0")}-01`);
-    const endDate = new Date(year, monthNum, 0);
+    const endDate = new Date(Date.UTC(Number(year), monthNum, 0));
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).lean();
 
@@ -559,7 +559,7 @@ exports.sendMonthlyAttendanceEmails = async (req, res) => {
     for (const student of students) {
       const s = stats[`${student.studentId}|${student.batch ? student.batch.toString() : ""}`];
       // Skip students with no attendance marked this month — nothing meaningful to report.
-      if (!s || s.total === 0 || !student.email) continue;
+      if (!s || (s.present + s.absent) === 0 || !student.email) continue;
 
       const percentage = ((s.present / (s.present + s.absent)) * 100).toFixed(1);
       await sendMonthEndAttendance(student.email, student.studentName, month, year, s.present, s.absent, percentage, {

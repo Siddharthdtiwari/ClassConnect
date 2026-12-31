@@ -1,4 +1,5 @@
 const express = require('express');
+const { istNow } = require("../utils/istDate");
 const router = express.Router();
 const mongoose = require('mongoose');
 
@@ -92,7 +93,7 @@ router.get('/public/fee-summary/:studentId/:signature', async (req, res) => {
     // cutoff exactly or overdue months quietly show as upcoming instead of red.
     const calendarToAcademic = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
     const FEE_DUE_DAY = 10;
-    const now = new Date();
+    const now = istNow();
     const currentAcademicIndex = calendarToAcademic[now.getMonth()];
     const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
 

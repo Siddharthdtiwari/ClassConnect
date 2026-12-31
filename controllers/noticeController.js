@@ -45,7 +45,7 @@ exports.listForStaff = async (req, res) => {
 exports.create = async (req, res) => {
   const b = req.body || {};
   const title = String(b.title || "").trim();
-  const message = String(b.message || "").trim();
+  const message = String(b.message || "").replace(/\r\n?/g, "\n").trim();
   if (!title) return res.status(400).json({ error: "Write a title for the notice." });
   if (!message) return res.status(400).json({ error: "Write the notice message." });
   if (title.length > 100) return res.status(400).json({ error: "The title can be up to 100 characters." });

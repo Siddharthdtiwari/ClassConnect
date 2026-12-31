@@ -1,11 +1,11 @@
 const mongoose = require("mongoose");
-const { cleanText } = require("../utils/inputClean");
+const { cleanText, cleanMultiline } = require("../utils/inputClean");
 
 // A notice a teacher sends to students: everyone, some batches, or some individual students.
 const noticeSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 100, set: cleanText(100) },
-    message: { type: String, required: true, trim: true, maxlength: 1000, set: cleanText(1000) },
+    message: { type: String, required: true, trim: true, maxlength: 1000, set: cleanMultiline(1000) },
     audienceType: { type: String, enum: ["all", "selected"], required: true }, // "selected" = the batches and/or students listed below,
     batches: [{ type: mongoose.Schema.Types.ObjectId, ref: "Batch" }],
     students: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],

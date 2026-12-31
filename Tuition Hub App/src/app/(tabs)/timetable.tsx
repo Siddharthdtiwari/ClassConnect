@@ -274,7 +274,7 @@ export default function TimetableScreen() {
 
       {isStudent ? (
         <FormSheet visible={multi} title="Add several exams" onClose={() => setMulti(false)}
-          footer={<PremiumButton title={`ADD ${rows.filter((x) => x.subject.trim() || x.date).length || ''} EXAMS`.replace('  ', ' ')} onPress={saveMulti} loading={multiBusy} />}>
+          footer={<PremiumButton title={(() => { const n = rows.filter((x) => x.subject.trim() || x.date).length; return n === 1 ? 'ADD 1 EXAM' : n > 1 ? `ADD ${n} EXAMS` : 'ADD EXAMS'; })()} onPress={saveMulti} loading={multiBusy} />}>
           <PremiumButton title={reading ? 'READING THE PHOTO...' : 'READ FROM A PHOTO OF THE TIMETABLE'} onPress={readPhoto} loading={reading} style={{ marginBottom: 14 }} />
           <FieldLabel>EXAM TYPE (for all of these)</FieldLabel>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>

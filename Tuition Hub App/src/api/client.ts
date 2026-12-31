@@ -41,6 +41,14 @@ const sortBatchList = (a: any[]) => a.length > 1 && a.every((b) => b && typeof b
   ? [...a].sort((x, y) => (batchRank(x.name) - batchRank(y.name)) || String(x.name).localeCompare(String(y.name), undefined, { numeric: true })) : a;
 client.interceptors.response.use((res) => {
   const d = res?.data;
+  // Some staff actions answer "200 OK" with { success: false, message } (the website's "redirect with an error").
+  // Treat that as a failure, or the screen would say "Saved" when nothing was saved.
+  if (d && typeof d === 'object' && d.success === false && !d.queued && String(res.config?.method || 'get').toLowerCase() !== 'get' && /^\/staff\//.test(String(res.config?.url || ''))) {
+    const err: any = new Error(d.message || 'Could not save. Please try again.');
+    err.response = { ...res, data: { ...d, error: d.error || d.message } };
+    err.config = res.config;
+    return Promise.reject(err);
+  }
   if (d && typeof d === 'object' && !Array.isArray(d)) {
     for (const k of ['batches', 'activeBatches']) if (Array.isArray(d[k])) d[k] = sortBatchList(d[k]);
   }

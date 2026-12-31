@@ -106,6 +106,13 @@ exports.updateChapterCount = async (req, res) => {
     if (!batchId || !subject || !action) {
       return res.status(400).json({ success: false, message: "Missing required fields." });
     }
+    if (action !== 'add' && action !== 'remove') {
+      return res.status(400).json({ success: false, message: "Invalid action." });
+    }
+    if (typeof subject !== 'string' || subject.length > 80 || !require("mongoose").Types.ObjectId.isValid(String(batchId)) ||
+        !(req.viewingBatches || []).map(String).includes(String(batchId))) {
+      return res.status(400).json({ success: false, message: "Unknown batch or subject." });
+    }
 
     let record = await Syllabus.findOne({ batch: batchId, subject: subject });
     if (!record) {

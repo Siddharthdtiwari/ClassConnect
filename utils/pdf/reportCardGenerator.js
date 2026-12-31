@@ -1,4 +1,5 @@
 const PDFDocument = require('pdfkit');
+const { istNow } = require("../istDate");
 const axios = require('axios');
 
 async function drawStudentReport(doc, student, stats) {
@@ -247,7 +248,7 @@ async function drawStudentReport(doc, student, stats) {
   // that is "NOT YET DUE", and a month explicitly marked N/A (joined mid-year, on a break)
   // was never owed at all.
   const calendarToAcademic = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
-  const now = new Date();
+  const now = istNow();
   const FEE_DUE_DAY = 10;
   const currentAcademicIndex = calendarToAcademic[now.getMonth()];
   const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;

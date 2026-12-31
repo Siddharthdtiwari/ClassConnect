@@ -1,4 +1,5 @@
 const User = require("../../models/User");
+const { istNow } = require("../../utils/istDate");
 const Batch = require("../../models/Batch");
 const Fee = require("../../models/Fee");
 const { getAvailableAcademicYears, calculateCurrentAcademicYear } = require("../../utils/academicYear");
@@ -15,7 +16,7 @@ const { renderError } = require("../../utils/renderError");
 // May and June are. (The old lookup table was off by one and, in May, returned all twelve months.)
 const CALENDAR_TO_ACADEMIC_INDEX = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
 const FEE_DUE_DAY = 10;
-function monthsBeforeCurrent(allMonths, today = new Date()) {
+function monthsBeforeCurrent(allMonths, today = istNow()) {
   const idx = CALENDAR_TO_ACADEMIC_INDEX[today.getMonth()];
   return allMonths.slice(0, today.getDate() >= FEE_DUE_DAY ? idx + 1 : idx);
 }
@@ -181,7 +182,7 @@ exports.renderFeeDefaulters = async (req, res) => {
     const allMonths = ACADEMIC_MONTHS;
     
     let elapsedMonths = [...allMonths];
-    const today = new Date();
+    const today = istNow();
     const currentAcademicYear = calculateCurrentAcademicYear();
     
     if (selectedYearStr === currentAcademicYear) {
@@ -266,7 +267,7 @@ exports.downloadFeeDefaulters = async (req, res) => {
     const allMonths = ACADEMIC_MONTHS;
     
     let elapsedMonths = [...allMonths];
-    const today = new Date();
+    const today = istNow();
     const currentAcademicYear = calculateCurrentAcademicYear();
     
     if (selectedYearStr === currentAcademicYear) {
@@ -767,7 +768,7 @@ exports.downloadFeeSummaryTeacher = async (req, res) => {
       10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11,
     };
 
-    const now = new Date();
+    const now = istNow();
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;

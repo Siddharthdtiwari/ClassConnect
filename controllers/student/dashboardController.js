@@ -59,7 +59,7 @@ exports.renderDashboard = async (req, res) => {
     let studentRank = "-";
     const rankIndex = allStudents.findIndex(s => s._id.toString() === student._id.toString());
     if (rankIndex !== -1) {
-      studentRank = rankIndex + 1;
+      studentRank = require("../../utils/rank").withRanks(allStudents)[rankIndex];
     }
 
     res.render("student/dashboard", {

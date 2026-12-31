@@ -792,6 +792,12 @@ exports.processBulkUpdateTests = async (req, res) => {
       if (isNaN(date.getTime())) return problems.push(`Row ${n}: date is not valid.`);
       work.push({ t, name, subject, marks, date, topic: String(r.topic || "").trim() || "General", link: String(r.questionPaperLink || "").trim() });
     });
+    for (const w of work) {
+      if (w.marks !== w.t.totalMarks) {
+        const n = await require("../../utils/testMarks").marksAbove(w.t._id, w.marks);
+        if (n) problems.push(`${w.name}: ${require("../../utils/testMarks").tooLowMessage(n, w.marks)}`);
+      }
+    }
     if (problems.length) return res.status(400).json({ success: false, message: problems.slice(0, 8).join(" ") });
     for (const w of work) {
       w.t.testName = w.name; w.t.subject = w.subject; w.t.topic = w.topic;
@@ -1024,6 +1030,10 @@ exports.processEditTest = async (req, res) => {
     test.batch = batchId;
     test.subject = subject;
     test.topic = topic;
+    if (Number(totalMarks) !== test.totalMarks) {
+      const n = await require("../../utils/testMarks").marksAbove(test._id, Number(totalMarks));
+      if (n) return res.status(400).json({ success: false, message: require("../../utils/testMarks").tooLowMessage(n, Number(totalMarks)) });
+    }
     test.totalMarks = Number(totalMarks);
     test.testDate = testDate ? new Date(testDate) : test.testDate;
     test.questionPaper = questionPaperUrl;

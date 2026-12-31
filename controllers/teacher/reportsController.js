@@ -68,7 +68,7 @@ exports.renderReports = async (req, res) => {
       }
     } catch (e) { /* ignore */ }
 
-    const attendanceRate = totalRecords > 0
+    const attendanceRate = (totalPresent + totalAbsent) > 0
       ? Math.round((totalPresent / (totalPresent + totalAbsent)) * 100)
       : 0;
 

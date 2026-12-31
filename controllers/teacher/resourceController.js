@@ -183,11 +183,14 @@ exports.repostSingleMaterial = async (req, res) => {
 
 exports.repostMultipleMaterials = async (req, res) => {
   try {
-    const { ids } = req.body;
     const currentYear = req.currentAcademicYear;
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(String).filter((id) => mongoose.Types.ObjectId.isValid(id));
 
-    if (!ids || !ids.length) {
+    if (!ids.length) {
       return res.status(400).json({ success: false, message: "No material IDs provided." });
+    }
+    if (ids.length > 200) {
+      return res.status(400).json({ success: false, message: "Select at most 200 materials at a time." });
     }
 
     const sourceMaterials = await StudyMaterial.find({ _id: { $in: ids } }).populate('batch').lean();

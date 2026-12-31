@@ -1,4 +1,5 @@
 const express = require('express');
+const { istNow } = require("../../utils/istDate");
 const router = express.Router();
 const mongoose = require('mongoose');
 const { requireStudentApiLogin } = require('../../middlewares/apiAuth');
@@ -115,7 +116,7 @@ router.get('/dashboard', async (req, res) => {
     }
     let studentRank = '-';
     const rankIndex = allYearStudents.findIndex(s => s._id.toString() === student._id.toString());
-    if (rankIndex !== -1) studentRank = rankIndex + 1;
+    if (rankIndex !== -1) studentRank = require('../../utils/rank').withRanks(allYearStudents)[rankIndex];
 
     res.json({
       student: {
@@ -180,7 +181,7 @@ router.get('/fees', async (req, res) => {
       'November', 'December', 'January', 'February', 'March', 'April'
     ];
     const calendarToAcademic = { 4:0, 5:1, 6:2, 7:3, 8:4, 9:5, 10:6, 11:7, 0:8, 1:9, 2:10, 3:11 };
-    const now = new Date();
+    const now = istNow();
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;
@@ -373,19 +374,18 @@ router.get('/leaderboard', async (req, res) => {
     allStudents.forEach((s) => { if (typeof s.points !== 'number') s.points = 0; });
     allStudents.sort((a, b) => b.points - a.points);
 
-    const formatLeaderboard = (list) => list.map((s, i) => ({
-      rank: i + 1, name: s.studentName, studentId: s.studentId === req.user.studentId ? s.studentId : '', score: s.points, // other students' IDs are not shared
+    const ranks = require('../../utils/rank').withRanks(allStudents); // equal points share a rank
+    const entries = allStudents.map((s, i) => ({
+      rank: ranks[i], name: s.studentName, studentId: s.studentId === req.user.studentId ? s.studentId : '', score: s.points, // other students' IDs are not shared
       avatar: s.profilePhoto || s.studentName.split(' ').map(n => n[0]).join('').toUpperCase(),
+      batch: s.batch ? String(s.batch) : null, isActive: s.isActive !== false,
     }));
 
-    const globalLeaderboard = formatLeaderboard(allStudents);
+    const globalLeaderboard = entries;
     // Preserve each student's GLOBAL rank in the batch view — previously the batch
     // leaderboard re-ranked from #1, so a student at #3 globally looked like #1 in
     // their batch. Now both views show the same rank number.
-    const batchLeaderboard = globalLeaderboard.filter(entry => {
-      const orig = allStudents.find(s => s.studentId === entry.studentId);
-      return orig && orig.batch && orig.batch.toString() === student.batch._id.toString();
-    });
+    const batchLeaderboard = entries.filter(e => e.batch && e.batch === String(student.batch._id));
 
     res.json({ globalLeaderboard, batchLeaderboard, viewingYear: targetYear });
   } catch (err) {

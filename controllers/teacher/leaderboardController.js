@@ -36,8 +36,9 @@ exports.renderLeaderboard = async (req, res) => {
 
     // Helper to format leaderboard array
     const formatLeaderboard = (studentsList) => {
+      const ranks = require("../../utils/rank").withRanks(studentsList, (s) => Number(s.points !== undefined ? s.points : s.score) || 0);
       return studentsList.map((s, index) => ({
-        rank: index + 1,
+        rank: ranks[index],
         name: s.studentName || s.name,
         studentId: s.studentId,
         score: s.points !== undefined ? s.points : s.score,

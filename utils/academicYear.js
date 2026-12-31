@@ -11,7 +11,7 @@
  * @returns {string} Academic year in format "YYYY-YY" (e.g., "2025-26")
  */
 function calculateCurrentAcademicYear() {
-  const now = new Date();
+  const now = require("./istDate").istNow(); // the centre's calendar, not the server's
   const year = now.getFullYear();
   const month = now.getMonth() + 1; // 1-indexed (Jan=1, Dec=12)
 

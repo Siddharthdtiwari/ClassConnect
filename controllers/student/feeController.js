@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { istNow } = require("../../utils/istDate");
 const crypto = require("crypto");
 const Razorpay = require("razorpay");
 const User = require("../../models/User");
@@ -40,7 +41,7 @@ exports.renderFeePayment = async (req, res) => {
       10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11,
     };
 
-    const now = new Date();
+    const now = istNow();
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;
@@ -146,7 +147,7 @@ const PROCESSING_STALE_MS = 2 * 60 * 1000;
 
 // Months that are currently due for a student: elapsed months with no fee row at all
 // (a Paid, Pending or N/A row settles the month). Same rule the fee page shows.
-async function getDueMonths(student, now = new Date(), includeFuture = false) {
+async function getDueMonths(student, now = istNow(), includeFuture = false) {
   const currentAcademicIndex = CALENDAR_TO_ACADEMIC[now.getMonth()];
   const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
   const academicStartYear = student.batch && student.batch.academicYear
@@ -193,7 +194,7 @@ exports.createOrder = async (req, res) => {
     }
     const monthsCount = amount / monthlyFee;
     // Paying ahead is allowed: any unsettled month of this academic year, earliest first.
-    const payable = await getDueMonths(student, new Date(), true);
+    const payable = await getDueMonths(student, istNow(), true);
     if (payable.length === 0) {
       return res.status(400).json({ error: "Every month of this year is already settled." });
     }
@@ -275,7 +276,7 @@ async function recordCapturedPayment({ req, order, payment, source, attribution 
     // Fix the months once; a retry reuses them.
     let months = (claimed.months || []).map((m) => ({ month: m.month, year: m.year }));
     if (months.length === 0) {
-      const due = await getDueMonths(student, new Date(), true);
+      const due = await getDueMonths(student, istNow(), true);
       months = due.slice(0, claimed.monthsCount);
       if (months.length === 0) {
         throw new Error("No months are due any more (already settled another way). Payment needs a manual refund or review.");
@@ -528,7 +529,7 @@ exports.downloadFeeSummary = async (req, res) => {
       10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11,
     };
 
-    const now = new Date();
+    const now = istNow();
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;

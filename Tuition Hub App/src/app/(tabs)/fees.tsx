@@ -230,7 +230,8 @@ export default function FeesScreen() {
     try {
       await client.post(url, body);
       await loadLedger(ledger.studentId); fetchFees(); notify('Done', okMsg);
-    } catch (e: any) { notify('Could not save', e?.response?.data?.message || e?.response?.data?.error || e?.message || 'Something went wrong.'); }
+      return true;
+    } catch (e: any) { notify('Could not save', e?.response?.data?.message || e?.response?.data?.error || e?.message || 'Something went wrong.'); return false; }
     finally { setLedgerBusy(false); }
   };
   const deletePayment = (m: string, rec: any) => notify(
@@ -240,7 +241,7 @@ export default function FeesScreen() {
   );
   const saveNa = () => {
     if (!naReason.trim()) { notify('Reason needed', 'Pick or type why this month is not applicable.'); return; }
-    ledgerCall('/staff/fees/month-na', { studentId: ledger._id, month: naMonth, action: 'mark', reason: naReason.trim() }, `${naMonth} marked not applicable.`).then(() => setNaMonth(null));
+    ledgerCall('/staff/fees/month-na', { studentId: ledger._id, month: naMonth, action: 'mark', reason: naReason.trim() }, `${naMonth} marked not applicable.`).then((ok) => { if (ok) setNaMonth(null); });
   };
   const unNa = (m: string) => ledgerCall('/staff/fees/month-na', { studentId: ledger._id, month: m, action: 'unmark' }, `${m} is payable again.`);
   const feeList = useListView(data?.report || [], { text: (s: any) => `${s.studentName} ${s.studentId} ${s.standard || ''}`, name: (s: any) => s.studentName || '' }, ['name'], 'Search students');

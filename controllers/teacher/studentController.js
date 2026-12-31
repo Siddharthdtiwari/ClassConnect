@@ -841,8 +841,8 @@ exports.draftRemark = async (req, res) => {
 exports.saveRemark = async (req, res) => {
   const student = await ownStudent(req, res);
   if (!student) return;
-  const { cleanText } = require("../../utils/inputClean");
-  const remark = cleanText(320)(String(req.body.remark || ""));
+  const { cleanMultiline } = require("../../utils/inputClean");
+  const remark = cleanMultiline(320)(String(req.body.remark || ""));
   await User.updateOne({ _id: student._id }, { $set: { reportRemark: remark } });
   await logAudit(req, {
     action: "UPDATE", entityType: "User", entityId: student._id,

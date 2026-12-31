@@ -10,7 +10,7 @@ import { useTheme } from '../context/ThemeContext';
 const parts = (v: string) => String(v || '0').split('.').map((n) => parseInt(n, 10) || 0);
 const older = (a: string, b: string) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 
-const DAY = 24 * 60 * 60 * 1000;
+const DAY = 6 * 60 * 60 * 1000; // looks every 6 hours
 const LAST = 'upd_version_check';
 const MUST = 'upd_version_required';
 
@@ -29,7 +29,7 @@ export default function UpdateNotice() {
   useEffect(() => {
     const t = setTimeout(async () => {
       try {
-        // Looks once a day (a required update is asked again at every start until it is done).
+        // Looks every 6 hours (a required update is asked again at every start until it is done).
         const last = Number((await SecureStore.getItemAsync(LAST).catch(() => null)) || 0);
         const mustAsk = (await SecureStore.getItemAsync(MUST).catch(() => null)) === '1';
         if (!mustAsk && Date.now() - last < DAY) return;

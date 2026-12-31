@@ -21,4 +21,18 @@ async function yearRank(student) {
   return ahead + 1;
 }
 
-module.exports = { yearRank };
+/**
+ * Ranks for a list already sorted by points (high to low). Equal points share a rank: 1, 2, 2, 4.
+ * Every leaderboard and dashboard uses this, so a student sees the same number everywhere.
+ */
+function withRanks(sorted, points = (s) => Number(s.points) || 0) {
+  let rank = 0, prev;
+  return sorted.map((s, i) => {
+    const p = points(s);
+    if (i === 0 || p !== prev) rank = i + 1;
+    prev = p;
+    return rank;
+  });
+}
+
+module.exports = { yearRank, withRanks };

@@ -41,8 +41,9 @@ exports.renderLeaderboard = async (req, res) => {
 
     // Helper to format leaderboard array
     const formatLeaderboard = (studentsList) => {
+      const ranks = require("../../utils/rank").withRanks(studentsList, (s) => Number(s.points !== undefined ? s.points : s.score) || 0);
       return studentsList.map((s, index) => ({
-        rank: index + 1,
+        rank: ranks[index],
         name: s.studentName || s.name,
         // Other students' login IDs are not shown (with the default password they would be a guessing list); your own is.
         studentId: s.studentId === currentStudent.studentId ? s.studentId : "",

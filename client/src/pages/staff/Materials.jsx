@@ -206,7 +206,7 @@ function Materials(props) {
                         </span>
                         <span className="text-sm font-black text-theme-fg truncate" title={String((mat.subject) ?? "")}>{mat.subject}</span>
                       </div>
-                      <p className="text-xs text-theme-fdd line-clamp-2 mt-1">
+                      <p className="text-xs text-theme-fdd line-clamp-2 whitespace-pre-line mt-1">
                         {mat.description || 'No description provided.'}
                       </p>
                       <p className="text-[10px] text-theme-fdd/60 mt-3 font-semibold font-mono">

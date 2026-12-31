@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { cleanText, cleanMobile, cleanUrl, cleanPaperRef } = require("../utils/inputClean");
+const { cleanText, cleanMultiline, cleanMobile, cleanUrl, cleanPaperRef } = require("../utils/inputClean");
 
 const userSchema = new mongoose.Schema(
   {
@@ -24,7 +24,7 @@ const userSchema = new mongoose.Schema(
     profilePhoto: { type: String },
     points: { type: Number, default: 0, min: 0 },
     // Teacher-approved remark printed on the report card (two short lines).
-    reportRemark: { type: String, default: "", trim: true, maxlength: 320, set: cleanText(320) },
+    reportRemark: { type: String, default: "", trim: true, maxlength: 320, set: cleanMultiline(320) },
     monthlyFee: { type: Number, default: 0, min: 0 },
     isActive: { type: Boolean, default: true },
     admissionDate: { type: Date, default: Date.now },

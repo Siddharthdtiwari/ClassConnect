@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal as RNModal, ModalProps, View, Keyboard, Platform } from 'react-native';
+import ToastHost, { sheetOpened, sheetClosed } from './ToastHost';
 
 /** Height of the on-screen keyboard (0 when closed). */
 export function useKeyboardHeight() {
@@ -18,9 +19,10 @@ export function useKeyboardHeight() {
  */
 export function Modal({ children, ...props }: ModalProps) {
   const kb = useKeyboardHeight();
+  useEffect(() => { if (!props.visible) return; sheetOpened(); return () => sheetClosed(); }, [props.visible]);
   return (
     <RNModal statusBarTranslucent navigationBarTranslucent {...props}>
-      <View style={{ flex: 1, paddingBottom: kb }}>{children}</View>
+      <View style={{ flex: 1, paddingBottom: kb }}>{children}<ToastHost inSheet /></View>
     </RNModal>
   );
 }

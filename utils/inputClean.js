@@ -11,6 +11,14 @@ const cleanText = (max = 200) => (v) => {
   return v.replace(CONTROL, " ").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 };
 
+// Like cleanText, but keeps the line breaks (notices, messages). Markup is still stripped, each line has its
+// spaces tidied, and a run of blank lines becomes one blank line.
+const cleanMultiline = (max = 1000) => (v) => {
+  if (typeof v !== "string") return v;
+  return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").replace(/[<>]/g, "")
+    .split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
+};
+
 // Phone numbers: keep digits and the usual separators only. (Spaces are kept on purpose:
 // the mobile number is the default password and is hashed exactly as typed.)
 const cleanMobile = (v) => {
@@ -28,4 +36,4 @@ const cleanUrl = (v) => {
 // A question-paper reference: an http(s) link or the HTML_CONTENT marker.
 const cleanPaperRef = (v) => (v === "HTML_CONTENT" ? v : cleanUrl(v));
 
-module.exports = { cleanText, cleanMobile, cleanUrl, cleanPaperRef };
+module.exports = { cleanText, cleanMultiline, cleanMobile, cleanUrl, cleanPaperRef };

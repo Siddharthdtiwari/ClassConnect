@@ -233,7 +233,7 @@ router.get('/student_profile/:id', async (req, res) => {
     let studentRank = "-";
     const rankIndex = allStudents.findIndex(s => s._id.toString() === student._id.toString());
     if (rankIndex !== -1) {
-      studentRank = rankIndex + 1;
+      studentRank = require('../../utils/rank').withRanks(allStudents)[rankIndex];
     }
 
     const { password: _pw, ...safeStudent } = student; // never send the stored password hash to the phone
@@ -912,7 +912,7 @@ router.get('/defaulters/attendance', async (req, res) => {
     }
 
     const startDate = new Date(`${year}-${String(month).padStart(2, '0')}-01`);
-    const endDate = new Date(Number(year), parseInt(month), 0);
+    const endDate = new Date(Date.UTC(Number(year), parseInt(month), 0));
 
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
     const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
@@ -953,7 +953,7 @@ router.get('/defaulters/attendance', async (req, res) => {
         s.percentage = (s.present + s.absent) > 0 ? (s.present / (s.present + s.absent)) * 100 : 0;
         return s;
       })
-      .filter((s) => s.percentage < 75)
+      .filter((s) => (s.present + s.absent) > 0 && s.percentage < 75) // nobody is a defaulter for a month with nothing marked
       .sort((a, b) => Number(a.percentage) - Number(b.percentage));
 
     res.json({ defaulters });
@@ -1037,7 +1037,13 @@ router.put('/tests/:id', async (req, res) => {
     if (!test) return res.status(404).json({ error: 'Test not found' });
     if (subject) test.subject = subject;
     if (testDate) test.testDate = new Date(testDate);
-    if (totalMarks) test.totalMarks = totalMarks;
+    if (totalMarks) {
+      if (!(Number(totalMarks) >= 1)) return res.status(400).json({ error: 'Total marks must be at least 1.' });
+      const mk = require('../../utils/testMarks');
+      const n = await mk.marksAbove(test._id, Number(totalMarks));
+      if (n) return res.status(400).json({ error: mk.tooLowMessage(n, Number(totalMarks)) });
+      test.totalMarks = Number(totalMarks);
+    }
     await test.save();
     await logAudit(req, { action: 'UPDATE', entityType: 'Test', entityId: test._id, details: `Updated test: ${test.subject}`, academicYear: calculateCurrentAcademicYear() , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
     res.json({ success: true, test });

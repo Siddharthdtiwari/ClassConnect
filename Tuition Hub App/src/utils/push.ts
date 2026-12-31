@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundTask from 'expo-background-task';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
 import client from '../api/client';
 
 const TASK = 'tuition-hub-check-updates';
@@ -28,11 +29,28 @@ function currentSlot(hours: number[], now = new Date()): string | null {
   return passed.length ? `${day}@${passed[passed.length - 1]}` : null;
 }
 
-async function isStudent() {
+async function roleOf(): Promise<'student' | 'teacher' | null> {
   try {
     const raw = await get('userData');
-    return !!raw && JSON.parse(raw).role === 'student';
-  } catch { return false; }
+    const r = raw ? JSON.parse(raw).role : null;
+    return r === 'student' || r === 'teacher' ? r : null;
+  } catch { return null; }
+}
+
+// "1.0.1" is newer than "1.0.0"
+const parts = (v: string) => String(v || '0').split('.').map((n) => parseInt(n, 10) || 0);
+const isOlder = (a: string, b: string) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+
+// Is a newer app waiting on the website? Announced once per version, in the same twice-a-day check as everything else.
+async function appUpdateItem() {
+  try {
+    const { data } = await client.get('/app-version', { timeout: 15000 });
+    const mine = Constants.expoConfig?.version || '1.0.0';
+    if (!data?.url || !data?.latest || !isOlder(mine, data.latest)) return null;
+    // Let the in-app update popup run at the next start instead of waiting for its own timer.
+    await SecureStore.deleteItemAsync('upd_version_check').catch(() => {});
+    return { id: 'appupd-' + data.latest, title: 'App update available', body: `Version ${data.latest} is ready. Open the app to update.`, screen: 'update' };
+  } catch { return null; }
 }
 
 export async function getHours(): Promise<number[]> {
@@ -54,7 +72,8 @@ export function formatHour(h: number) {
 
 export async function checkUpdates(reason: 'background' | 'open' | 'now') {
   try {
-    if (Platform.OS === 'web' || !(await isStudent())) return;
+    const role = await roleOf();
+    if (Platform.OS === 'web' || !role) return;
     const now = Date.now();
     const slot = currentSlot(await getHours());
     if (reason === 'background') {
@@ -63,15 +82,21 @@ export async function checkUpdates(reason: 'background' | 'open' | 'now') {
       const last = Number((await get(K.last)) || 0);
       if (now - last < OPEN_THROTTLE_MS) return;
     }
-    const since = await get(K.since);
-    const res = await client.get('/student/updates', { params: since ? { since } : {}, timeout: 20000 });
+    let apiItems: any[] = [];
+    if (role === 'student') {
+      const since = await get(K.since);
+      const res = await client.get('/student/updates', { params: since ? { since } : {}, timeout: 20000 });
+      if (res.data?.now) await set(K.since, String(res.data.now));
+      apiItems = res.data?.items || [];
+    }
     await set(K.last, String(now));
     if (slot) await set(K.slot, slot);
-    if (res.data?.now) await set(K.since, String(res.data.now));
+    const upd = await appUpdateItem();
+    if (upd) apiItems = [...apiItems, upd];
 
     let seen: string[] = [];
     try { seen = JSON.parse((await get(K.ids)) || '[]'); } catch { /* ignore */ }
-    const fresh = (res.data?.items || []).filter((i: any) => !seen.includes(i.id));
+    const fresh = apiItems.filter((i: any) => !seen.includes(i.id));
     if (!fresh.length) return;
     const perm = await Notifications.getPermissionsAsync();
     if (perm.status === 'granted') {
@@ -95,7 +120,7 @@ if (Platform.OS !== 'web') {
 // Call when a student is signed in.
 export async function startUpdates(role?: string) {
   try {
-    if (Platform.OS === 'web' || role !== 'student') return;
+    if (Platform.OS === 'web' || (role !== 'student' && role !== 'teacher')) return;
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', { name: 'Updates', importance: Notifications.AndroidImportance.HIGH, lightColor: '#7c3aed' });
     }

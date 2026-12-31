@@ -17,7 +17,7 @@ const Dashboard = S("Dashboard"), Fees = S("Fees"), Attendance = S("Attendance")
   Syllabus = S("Syllabus"), Profile = S("Profile"), Solutions = S("Solutions"), ViewSolution = S("ViewSolution"), TakeTest = S("TakeTest");
 
 const F = (name) => lazy(() => import(`./pages/staff/${name}.jsx`));
-const P = Object.fromEntries(["Dashboard", "Students", "BulkAddStudents", "StudentProfile", "StudentEdit", "Fees", "BulkFees", "Revenue", "FeeDefaulters", "Tests", "BulkTests", "Scores", "BulkMarks", "Attendance", "BulkAttendance", "DetailedAttendance", "AttendanceDefaulters", "Leaderboard", "Timetable", "Syllabus", "Materials", "Batches", "Reports", "Audit", "Finance", "Salaries", "MySalary", "AddTeacher", "EditTeacher", "Solutions", "GeneratePaper", "ViewSolution"].map((n) => [n, F(n)]));
+const P = Object.fromEntries(["Dashboard", "Students", "BulkAddStudents", "StudentProfile", "StudentEdit", "Fees", "BulkFees", "Revenue", "FeeDefaulters", "Tests", "BulkTests", "Scores", "BulkMarks", "Attendance", "BulkAttendance", "DetailedAttendance", "AttendanceDefaulters", "Leaderboard", "Timetable", "Syllabus", "Materials", "Batches", "Reports", "Audit", "Finance", "Salaries", "MySalary", "AddTeacher", "EditTeacher", "Solutions", "GeneratePaper", "ViewSolution", "Notices"].map((n) => [n, F(n)]));
 const StaffPages = P;
 
 function RequireStaff({ children }) {
@@ -125,6 +125,7 @@ export default function App() {
           <Route path="attendance/defaulters/:year/:month" element={<P.AttendanceDefaulters />} />
           <Route path="leaderboard" element={<P.Leaderboard />} />
           <Route path="timetable" element={<P.Timetable />} />
+          <Route path="notices" element={<P.Notices />} />
           <Route path="syllabus" element={<P.Syllabus />} />
           <Route path="materials" element={<P.Materials />} />
           <Route path="batches" element={<P.Batches />} />

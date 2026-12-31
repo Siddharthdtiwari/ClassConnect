@@ -1,63 +1,43 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, TouchableOpacityProps, ActivityIndicator } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Text, StyleSheet, PressableProps, ActivityIndicator, Pressable, ViewStyle, StyleProp } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 
-interface PremiumButtonProps extends TouchableOpacityProps {
+interface PremiumButtonProps extends Omit<PressableProps, 'style'> {
   title: string;
   loading?: boolean;
   icon?: React.ReactNode;
+  /** 'primary' = purple, 'lime' = the website's lime button, 'ghost' = outlined */
+  variant?: 'primary' | 'lime' | 'ghost';
+  style?: StyleProp<ViewStyle>;
 }
 
-export default function PremiumButton({ title, loading, icon, style, disabled, ...props }: PremiumButtonProps) {
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+// The website's pill button: caps label, solid fill, a small press-down.
+export default function PremiumButton({ title, loading, icon, style, disabled, variant = 'primary', onPressIn, onPressOut, ...props }: PremiumButtonProps) {
   const { colors } = useTheme();
+  const scale = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const bg = variant === 'lime' ? colors.l : variant === 'ghost' ? 'transparent' : colors.p;
+  const fg = variant === 'lime' ? '#0C0C0C' : variant === 'ghost' ? colors.pt : '#ffffff';
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
-      style={[{ opacity: disabled ? 0.6 : 1 }, style]}
+      onPressIn={(e) => { scale.value = withSpring(0.97, { damping: 18, stiffness: 400 }); onPressIn?.(e); }}
+      onPressOut={(e) => { scale.value = withSpring(1, { damping: 14, stiffness: 300 }); onPressOut?.(e); }}
+      style={[styles.btn, { backgroundColor: bg, opacity: disabled ? 0.55 : 1 }, variant === 'ghost' && { borderWidth: 1.5, borderColor: colors.pt }, anim, style]}
       {...props}
     >
-      <LinearGradient
-        colors={[colors.p, colors.pm]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.gradient, { shadowColor: colors.pg }]}
-      >
-        {loading ? (
-          <ActivityIndicator color="#ffffff" />
-        ) : (
-          <>
-            {icon && icon}
-            <Text style={styles.text}>{title}</Text>
-          </>
-        )}
-      </LinearGradient>
-    </TouchableOpacity>
+      {loading ? <ActivityIndicator color={fg} /> : (<>{icon}<Text style={[styles.text, { color: fg }]}>{title}</Text></>)}
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    gap: 8,
-    // Add shadow
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  text: {
-    fontFamily: 'Unbounded_700Bold',
-    fontSize: 12,
-    color: '#ffffff',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 52, paddingHorizontal: 24, borderRadius: 99, gap: 8 },
+  text: { fontFamily: 'Unbounded_700Bold', fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
 });

@@ -14,7 +14,7 @@ exports.renderContent = async (req, res) => {
     }
 
     const materials = await StudyMaterial.find({ batch: studentBatchId }).lean();
-    const tests = await Test.find({ batch: studentBatchId }).lean();
+    const tests = (await Test.find({ batch: studentBatchId }).lean()).map(require('../../utils/paperLock').maskIfLocked);
 
     res.render("student/content", { student, materials, tests });
   } catch (err) {

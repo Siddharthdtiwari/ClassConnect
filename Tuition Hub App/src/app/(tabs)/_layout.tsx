@@ -1,123 +1,84 @@
+import React from 'react';
 import { Tabs } from 'expo-router';
-import { useAuth } from '../../context/AuthContext';
-import { Platform } from 'react-native';
+import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { useStaffRole } from '../../hooks/useStaffRole';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+// One tab icon: filled when active, with the website's lime marker on top.
+function TabIcon({ name, active, color }: { name: IconName; active: IconName; color: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ alignItems: 'center', width: 56 }}>
+      <View style={{ position: 'absolute', top: -9, width: 22, height: 3, borderRadius: 3, backgroundColor: color === colors.fdd ? 'transparent' : colors.l }} />
+      <Ionicons name={color === colors.fdd ? name : active} size={23} color={color} />
+    </View>
+  );
+}
+
+const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
+  { name: 'dashboard', title: 'Dashboard', icon: 'grid-outline', active: 'grid' },
+  { name: 'attendance', title: 'Attendance', icon: 'calendar-outline', active: 'calendar' },
+  { name: 'tests', title: 'Scores', icon: 'stats-chart-outline', active: 'stats-chart' },
+  { name: 'fees', title: 'Fees', icon: 'wallet-outline', active: 'wallet' },
+  { name: 'students', title: 'Students', icon: 'people-outline', active: 'people' },
+  { name: 'more', title: 'More', icon: 'ellipsis-horizontal-circle-outline', active: 'ellipsis-horizontal-circle' },
+];
+
+// Everything else is reached from More (or from a dashboard shortcut).
+const HIDDEN = ['leaderboard', 'timetable', 'content', 'solutions', 'profile', 'batches', 'teachers', 'syllabus', 'reports', 'bulk_attendance', 'bulk_fees', 'money', 'attendance_detail', 'take_test', 'bulk_tests', 'bulk_students', 'notices'];
 
 export default function TabsLayout() {
-  const { user } = useAuth();
   const { colors, isDark } = useTheme();
-  const isStudent = user?.role === 'student';
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 8);
+  const { user } = useAuth();
+  const staff = useStaffRole();
+  // Fees belong to students and to owner/admin. A plain teacher gets Students in that spot instead.
+  const plainTeacher = user?.role === 'teacher' && staff.known && !staff.isManager;
+  const shown = TABS.filter((t) => (t.name === 'students' ? plainTeacher : t.name === 'fees' ? !plainTeacher : true));
+  const hidden = [...HIDDEN, ...TABS.filter((t) => !shown.includes(t)).map((t) => t.name)];
 
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
-        // React Navigation's tab navigator wraps every screen in its own scene
-        // container with its own default (light gray) background, independent of
-        // this app's ThemeContext — that opaque layer sat in front of the shared
-        // BackgroundDecor/dark background for every single tab, hiding it completely.
-        // Must stay OPAQUE though (not 'transparent'): the navigator hides inactive
-        // tabs by giving them a negative zIndex, which doesn't reliably push a screen
-        // behind its sibling on web — each screen's own opaque background is what
-        // actually masks the other (inactive) screens stacked underneath it. Making
-        // this transparent let every tab's content render visibly on top of each other
-        // at once. Using colors.bg here fixes the theme color without losing that mask.
+        // Must stay opaque: each screen's own background is what masks the inactive tabs underneath it.
         sceneStyle: { backgroundColor: colors.bg },
-        // Solid bar (Tuition Hub "Portal" design): white in the light theme, a deep surface in the dark theme.
         tabBarStyle: {
           backgroundColor: isDark ? '#0b0b14' : '#ffffff',
           borderTopWidth: 1,
           borderTopColor: colors.b,
           position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: Platform.OS === 'ios' ? 88 : 66,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 8,
-          paddingTop: 8,
+          bottom: 0, left: 0, right: 0,
+          height: 74 + bottom,
+          paddingBottom: bottom + 8,
+          paddingTop: 12,
           elevation: 0,
         },
         tabBarActiveTintColor: colors.pt,
         tabBarInactiveTintColor: colors.fdd,
-        tabBarLabelStyle: {
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 10,
-        },
+        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 10.5, marginTop: 2 },
+        tabBarHideOnKeyboard: true,
       }}
     >
-      {/* ─── Shared Tab ─── */}
-      <Tabs.Screen
-        name="dashboard"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
-        }}
-      />
-
-      {/* ─── Student Tabs (hidden for teacher) ─── */}
-      <Tabs.Screen
-        name="tests"
-        options={{
-          title: 'Scores',
-          tabBarIcon: ({ color, size }) => <Ionicons name="document-text-outline" size={size} color={color} />,
-          href: isStudent ? '/(tabs)/tests' : null,
-        }}
-      />
-      <Tabs.Screen
-        name="leaderboard"
-        options={{
-          title: 'Rankings',
-          tabBarIcon: ({ color, size }) => <Ionicons name="trophy-outline" size={size} color={color} />,
-          href: isStudent ? '/(tabs)/leaderboard' : null,
-        }}
-      />
-
-      {/* ─── Teacher Tabs (hidden for student) ─── */}
-      <Tabs.Screen
-        name="students"
-        options={{
-          title: 'Students',
-          tabBarIcon: ({ color, size }) => <Ionicons name="people-outline" size={size} color={color} />,
-          href: isStudent ? null : '/(tabs)/students',
-        }}
-      />
-      <Tabs.Screen
-        name="attendance"
-        options={{
-          title: 'Attendance',
-          tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" size={size} color={color} />,
-          href: isStudent ? null : '/(tabs)/attendance',
-        }}
-      />
-
-      {/* ─── Shared Tabs ─── */}
-      <Tabs.Screen
-        name="fees"
-        options={{
-          title: 'Fees',
-          tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="more"
-        options={{
-          title: 'More',
-          tabBarIcon: ({ color, size }) => <Ionicons name="menu-outline" size={size} color={color} />,
-        }}
-      />
-
-      {/* Hidden screens accessible from More */}
-      <Tabs.Screen name="timetable" options={{ href: null, title: 'Timetable' }} />
-      <Tabs.Screen name="content" options={{ href: null, title: 'Study Materials' }} />
-      <Tabs.Screen name="solutions" options={{ href: null, title: 'Free Solutions' }} />
-      <Tabs.Screen name="profile" options={{ href: null, title: 'Profile' }} />
-      <Tabs.Screen name="batches" options={{ href: null, title: 'Manage Batches' }} />
-            <Tabs.Screen name="teachers" options={{ href: null, title: 'Manage Teachers' }} />
-      <Tabs.Screen name="syllabus" options={{ href: null, title: 'Syllabus Tracker' }} />
-      <Tabs.Screen name="reports" options={{ href: null, title: 'Reports' }} />
-      <Tabs.Screen name="bulk_attendance" options={{ href: null, title: 'Bulk Attendance' }} />
-      <Tabs.Screen name="bulk_fees" options={{ href: null, title: 'Bulk Fees' }} />
+      {shown.map((t) => (
+        <Tabs.Screen
+          key={t.name}
+          name={t.name}
+          options={{
+            title: t.title,
+            tabBarIcon: ({ color }) => <TabIcon name={t.icon} active={t.active} color={String(color)} />,
+            tabBarAccessibilityLabel: t.title,
+          }}
+        />
+      ))}
+      {hidden.map((n) => <Tabs.Screen key={n} name={n} options={{ href: null }} />)}
     </Tabs>
   );
 }

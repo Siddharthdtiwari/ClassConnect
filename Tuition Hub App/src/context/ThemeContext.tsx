@@ -20,6 +20,8 @@ export interface ThemeColors {
   pg: string;
   pg2: string;
   lt: string;
+  l: string;
+  card: string;
   gt: string;
   rt: string;
   nav: string;
@@ -41,9 +43,11 @@ const lightColors: ThemeColors = {
   pm: '#5d3a9b',
   pg: 'rgba(124,58,237,0.32)',
   pg2: 'rgba(93,58,155,0.18)',
-  lt: '#6e8e00',
-  gt: '#059669',
-  rt: '#dc2626',
+  lt: '#5a7600',
+  l: '#bde045',
+  card: '#ffffff',
+  gt: '#047857',
+  rt: '#b91c1c',
   nav: 'rgba(245,241,252,0.8)',
   tks: 'rgba(100,90,90,0.16)',
 };
@@ -64,6 +68,8 @@ const darkColors: ThemeColors = {
   pg: 'rgba(124,58,237,0.32)',
   pg2: 'rgba(93,58,155,0.18)',
   lt: '#bde045',
+  l: '#bde045',
+  card: '#0d0d18',
   gt: '#34d399',
   rt: '#f87171',
   nav: 'rgba(5,5,10,0.25)',

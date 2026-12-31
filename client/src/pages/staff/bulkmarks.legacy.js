@@ -2,6 +2,9 @@
     const ABSENT = new Set(['ab','a','absent','abs','-','na','n/a']);
     const norm = s => String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' ');
     let M = null, batchId = '', COLS = [];
+    // A blank mark means the student was absent: show it as AB, and save AB (or an emptied cell) as no mark.
+    const isAbs = v => { const n = norm(v); return n === '' || ABSENT.has(n); };
+    const styleCell = i => { const a = isAbs(i.value); i.classList.toggle('ab', a); };
 
     function show(text, ok) {
       const m = $('msg'); m.textContent = text; m.style.display = 'block';
@@ -72,9 +75,11 @@
           i.className = 'mark'; i.type = 'text'; i.inputMode = 'decimal';
           i.dataset.test = t.id;
           const v = (M.marks[st.id] || {})[t.id];
-          i.value = v == null ? '' : v; i.dataset.orig = i.value;
+          i.value = v == null ? 'AB' : v; i.dataset.orig = i.value; styleCell(i);
           i.setAttribute('aria-label', `${st.name}, ${t.name}`);
           i.oninput = () => mark(i);
+          i.onfocus = () => { if (isAbs(i.value)) i.select(); };
+          i.onblur = () => { if (i.value.trim() === '') { i.value = 'AB'; mark(i); } };
           i.onpaste = e => onPaste(e, i);
           td.appendChild(i);
         });
@@ -92,7 +97,7 @@
       if (!M.tests.length) show('This batch has no tests yet. Create some on the Bulk Tests page.', false);
       else if (!M.students.length) show('No students in this batch.', false);
     }
-    function mark(i) { i.parentElement.parentElement.classList.remove('x'); i.classList.toggle('chg', i.value.trim() !== i.dataset.orig); i.style.borderColor = i.classList.contains('chg') ? 'var(--p)' : ''; count(); }
+    function mark(i) { i.parentElement.parentElement.classList.remove('x'); styleCell(i); const same = (isAbs(i.value) && isAbs(i.dataset.orig)) || i.value.trim() === i.dataset.orig; i.classList.toggle('chg', !same); i.style.borderColor = i.classList.contains('chg') ? 'var(--p)' : ''; count(); }
     function count() { $('summary').textContent = inputs().filter(i => i.classList.contains('chg')).length + ' cell(s) changed'; }
 
     $('q').oninput = () => {
@@ -105,7 +110,7 @@
     function parseVal(raw, total) {
       let v = String(raw).trim().replace(/^"|"$/g, '');
       if (v === '') return { skip: true };
-      if (ABSENT.has(norm(v))) return { text: '' };
+      if (ABSENT.has(norm(v))) return { text: 'AB' };
       if (/^\d+,\d+$/.test(v)) v = v.replace(',', '.');
       if (!/^\d+(\.\d+)?$/.test(v)) return { err: `"${v}" is not a number` };
       if (parseFloat(v) > total) return { err: `${v} is above ${total}` };
@@ -186,8 +191,8 @@
       changed.forEach(i => {
         const t = M.tests.find(x => x.id === i.dataset.test), v = i.value.trim();
         const sid = i.closest('tr').dataset.id;
-        if (v !== '' && !(/^\d+(\.\d+)?$/.test(v) && parseFloat(v) <= t.total)) { bad.push(`${sid} / ${t.name}: ${v}`); i.style.borderColor = 'var(--rt)'; return; }
-        (byTest[t.id] = byTest[t.id] || []).push({ studentId: sid, score: v === '' ? null : Number(v), el: i });
+        if (!isAbs(v) && !(/^\d+(\.\d+)?$/.test(v) && parseFloat(v) <= t.total)) { bad.push(`${sid} / ${t.name}: ${v}`); i.style.borderColor = 'var(--rt)'; return; }
+        (byTest[t.id] = byTest[t.id] || []).push({ studentId: sid, score: isAbs(v) ? null : Number(v), el: i });
       });
       if (bad.length) { show('Fix these cells first: ' + bad.slice(0, 5).join(', '), false); return; }
       const btn = $('save'); btn.disabled = true; btn.textContent = 'Saving...';

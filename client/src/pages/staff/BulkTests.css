@@ -12,5 +12,9 @@
     .tbtn.solid { background:var(--p); border-color:var(--p); color:#fff; }
     .tbtn:disabled { opacity:.5; cursor:not-allowed; }
     #msg { display:none; }
+    /* The toolbar and the Save bar stay on screen while the page scrolls, so adding a row and saving are always one tap away. */
+    .bt-toolbar { position:sticky; top:0; z-index:20; padding:10px 0; background:var(--bg); border-bottom:1px solid var(--bd); }
+    .bt-savebar { position:sticky; bottom:0; z-index:20; padding:12px 0; background:var(--bg); border-top:1px solid var(--bd); }
+    .bt tr.bad { outline:2px solid var(--rt); outline-offset:-2px; }
   
 }

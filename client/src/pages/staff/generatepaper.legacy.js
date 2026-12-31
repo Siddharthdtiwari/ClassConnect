@@ -42,7 +42,7 @@
         }
       } else {
         // Set default testDate to today
-        const today = new Date().toISOString().split('T')[0];
+        const today = new Date(Date.now() + 19800000).toISOString().split('T')[0];
         const dateInput = document.getElementById('record-test-date');
         if (dateInput) dateInput.value = today;
       }

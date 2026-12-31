@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert, Image } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,13 @@ import GlassCard from '../../components/GlassCard';
 import GlassInput from '../../components/GlassInput';
 import PremiumButton from '../../components/PremiumButton';
 import { useTheme } from '../../context/ThemeContext';
-import { ScreenHeader, IconButton, HeaderButton } from '../../components/ui';
+import { ScreenHeader, IconButton, HeaderButton, RowIcon } from '../../components/ui';
+import { notify } from '../../utils/notify';
+import { Modal } from '../../components/KModal';
+import { cget } from '../../api/cache';
+import { deleteWithUndo } from '../../utils/deleteUndo';
+import { useListView } from '../../components/ListTools';
+import { FormSheet, FormSection, FieldLabel } from '../../components/FormSheet';
 
 export default function TeachersScreen() {
   const [teachers, setTeachers] = useState<any[]>([]);
@@ -27,9 +33,11 @@ export default function TeachersScreen() {
   const [saving, setSaving] = useState(false);
   const { colors, isDark } = useTheme();
 
+  const list = useListView(teachers, { text: (t: any) => `${t.teacherName || t.name || ''} ${t.teacherId || ''} ${(t.subjects || []).join(' ')}`, name: (t: any) => t.teacherName || t.name || '' }, ['name'], 'Search teachers');
+
   const fetchTeachers = async () => {
     try {
-      const res = await client.get('/teacher/teachers');
+      const res = await cget('/teacher/teachers');
       setTeachers(res.data.teachers || []);
     } catch (err) {
       console.error('Failed to fetch teachers', err);
@@ -40,24 +48,24 @@ export default function TeachersScreen() {
 
   const handleSaveTeacher = async () => {
     if (!name || !email) {
-      Alert.alert('Error', 'Name and Email are required.');
+      notify('Error', 'Name and Email are required.');
       return;
     }
     const subjectList = subjects.split(',').map((x) => x.trim()).filter(Boolean);
     if (subjectList.length === 0) {
-      Alert.alert('Error', 'Enter at least one subject (separate several with commas).');
+      notify('Error', 'Enter at least one subject (separate several with commas).');
       return;
     }
     if (!isEditing && !teacherId.trim()) {
-      Alert.alert('Error', 'Teacher ID is required (this is what the teacher types to log in).');
+      notify('Error', 'Teacher ID is required (this is what the teacher types to log in).');
       return;
     }
     if (password && (password.length < 8 || password.length > 72)) {
-      Alert.alert('Error', 'Password must be 8 to 72 characters.');
+      notify('Error', 'Password must be 8 to 72 characters.');
       return;
     }
     if (!isEditing && !password) {
-      Alert.alert('Error', 'Password is required for new teachers.');
+      notify('Error', 'Password is required for new teachers.');
       return;
     }
 
@@ -65,16 +73,16 @@ export default function TeachersScreen() {
     try {
       if (isEditing) {
         await client.put(`/teacher/teachers/${editingId}`, { teacherName: name, email, subjects: subjectList, password: password || undefined });
-        Alert.alert('Success', 'Teacher updated successfully!');
+        notify('Success', 'Teacher updated successfully!');
       } else {
         await client.post('/teacher/teachers', { teacherName: name, teacherId: teacherId.trim(), email, subjects: subjectList, password });
-        Alert.alert('Success', 'Teacher added successfully!');
+        notify('Success', 'Teacher added successfully!');
       }
       setShowModal(false);
       setName(''); setEmail(''); setPassword(''); setTeacherId(''); setSubjects('');
       fetchTeachers();
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.error || 'Failed to save teacher');
+      notify('Error', err.response?.data?.error || 'Failed to save teacher');
     } finally {
       setSaving(false);
     }
@@ -102,89 +110,74 @@ export default function TeachersScreen() {
     setShowModal(true);
   };
 
-  const handleDeleteTeacher = async (id: string) => {
-    Alert.alert('Confirm Delete', 'Are you sure you want to remove this teacher?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
-        try {
-          await client.delete(`/teacher/teachers/${id}`);
-          setRefreshing(true);
-          fetchTeachers();
-        } catch (err: any) {
-          Alert.alert('Error', err.response?.data?.error || 'Failed to delete teacher');
-        }
-      }}
-    ]);
+  const handleDeleteTeacher = (id: string) => {
+    const t = teachers.find((x: any) => x._id === id);
+    const prev = teachers;
+    deleteWithUndo({
+      kind: 'teacher', name: `${t?.teacherName || t?.name || 'Teacher'}${t?.teacherId ? ' (' + t.teacherId + ')' : ''}`,
+      remove: () => setTeachers(teachers.filter((x: any) => x._id !== id)),
+      restore: () => setTeachers(prev),
+      commit: () => client.delete(`/teacher/teachers/${id}`),
+      after: () => fetchTeachers(),
+    });
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[colors.p]} onRefresh={() => { setRefreshing(true); fetchTeachers(); }} />}>
         
         {/* Header Banner */}
         <ScreenHeader eyebrow="Add or edit co-teachers" title="Teachers" right={<HeaderButton label="+ Add" onPress={openAddModal} />} />
 
+        {list.tools}
+        {list.none}
         {teachers.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={{ fontSize: 48 }}>👩‍🏫</Text>
+            <Ionicons name="school-outline" size={48} color={colors.pt} />
             <Text style={[styles.emptyText, { color: colors.fdd }]}>Tap the + button to register a new teacher.</Text>
           </View>
         ) : (
-          teachers.map((t: any, index: number) => (
+          list.rows.map((t: any, index: number) => (
             <GlassCard key={index} style={styles.teacherRow}>
               <View style={[styles.avatar, { backgroundColor: colors.bg2 }]}>
                 <Text style={[styles.avatarText, { color: colors.pt }]}>{(t.teacherName || t.name || 'T').charAt(0).toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1, paddingLeft: 12 }}>
                 <Text style={[styles.teacherName, { color: colors.fg }]}>{t.teacherName || t.name}</Text>
-                <Text style={[styles.teacherEmail, { color: colors.fdd }]}>{t.email}</Text>
+                <Text style={[styles.teacherEmail, { color: colors.fdd }]} numberOfLines={1}>{t.email}</Text>
+                {Array.isArray(t.subjects) && t.subjects.length ? <Text style={[styles.teacherEmail, { color: colors.pt }]} numberOfLines={1}>{t.subjects.join(', ')}</Text> : null}
               </View>
-              <TouchableOpacity onPress={() => openEditModal(t)} style={{ padding: 10 }}>
-                <Ionicons name="pencil" size={20} color={colors.fdd} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleDeleteTeacher(t._id)} style={{ padding: 10 }}>
-                <Ionicons name="trash" size={20} color={colors.rt} />
-              </TouchableOpacity>
+              <RowIcon name="pencil" size={20} color={colors.fdd} label="Edit" onPress={() => openEditModal(t)} />
+              <RowIcon name="trash" size={20} color={colors.rt} label="Delete" onPress={() => handleDeleteTeacher(t._id)} />
             </GlassCard>
           ))
         )}
       </ScrollView>
 
       {/* Add Teacher Modal */}
-      <Modal visible={showModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <GlassCard style={styles.modalContent} intensity={isDark ? 40 : 20}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.fg }]}>{isEditing ? 'Edit Teacher' : 'Register Teacher'}</Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Ionicons name="close" size={24} color={colors.fdd} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>FULL NAME</Text>
-            <GlassInput value={name} onChangeText={setName} placeholder="e.g. Jane Smith" />
-
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>EMAIL ADDRESS</Text>
-            <GlassInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="teacher@example.com" />
-
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>TEACHER ID (LOGIN)</Text>
-            <GlassInput value={teacherId} onChangeText={setTeacherId} autoCapitalize="characters" editable={!isEditing} placeholder="e.g. TCH12" />
-
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>SUBJECTS</Text>
-            <GlassInput value={subjects} onChangeText={setSubjects} placeholder="e.g. Maths, Science" />
-
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>{isEditing ? 'NEW PASSWORD (OPTIONAL)' : 'PASSWORD'}</Text>
-            <GlassInput value={password} onChangeText={setPassword} placeholder="Setup a login password" secureTextEntry />
-
-            <PremiumButton
-              title={isEditing ? 'SAVE CHANGES' : 'REGISTER TEACHER'}
-              onPress={handleSaveTeacher}
-              loading={saving}
-              style={{ marginTop: 8 }}
-            />
-          </GlassCard>
-        </View>
-      </Modal>
+      <FormSheet
+        visible={showModal}
+        title={isEditing ? 'Edit Teacher' : 'Register Teacher'}
+        onClose={() => setShowModal(false)}
+        footer={<PremiumButton title={isEditing ? 'SAVE CHANGES' : 'REGISTER TEACHER'} onPress={handleSaveTeacher} loading={saving} />}
+      >
+        <FormSection title="Who" hint="Required">
+          <FieldLabel required>Full name</FieldLabel>
+          <GlassInput value={name} onChangeText={setName} placeholder="e.g. Jane Smith" returnKeyType="next" />
+          <FieldLabel required>Subjects</FieldLabel>
+          <GlassInput value={subjects} onChangeText={setSubjects} placeholder="e.g. Maths, Science" />
+        </FormSection>
+        <FormSection title="Login">
+          <FieldLabel required>Teacher ID</FieldLabel>
+          <GlassInput value={teacherId} onChangeText={setTeacherId} autoCapitalize="characters" editable={!isEditing} placeholder="e.g. TCH12" />
+          <FieldLabel required={!isEditing}>{isEditing ? 'New password (optional)' : 'Password'}</FieldLabel>
+          <GlassInput value={password} onChangeText={setPassword} placeholder={isEditing ? 'Leave blank to keep current' : 'Setup a login password'} secureTextEntry />
+        </FormSection>
+        <FormSection title="Contact">
+          <FieldLabel required>Email</FieldLabel>
+          <GlassInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="teacher@example.com" />
+        </FormSection>
+      </FormSheet>
     </View>
   );
 }

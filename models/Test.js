@@ -15,6 +15,8 @@ const testSchema = new mongoose.Schema(
     testDate: { type: Date, required: true },
     questionPaper: { type: String, required: false, set: cleanPaperRef },
     htmlContent: { type: String, default: "" },
+    // Question paper locked for students until this moment (null = not locked). Marks stay visible.
+    paperUnlockAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -58,6 +60,17 @@ testSchema.post("save", async function () {
   } catch (err) {
     console.error("Error recalculating scores after test update:", err);
   }
+});
+
+testSchema.pre("save", function () { this.$locals.pushNew = this.isNew; });
+testSchema.post("save", function (doc) {
+  if (!doc.$locals.pushNew) return;
+  const when = doc.testDate ? new Date(doc.testDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "";
+  require("../services/pushService").sendToBatch(doc.batch, {
+    title: "New test",
+    body: `${doc.testName} (${doc.subject})${when ? " on " + when : ""}.`,
+    data: { screen: "scores" },
+  });
 });
 
 module.exports = mongoose.model("Test", testSchema);

@@ -61,4 +61,17 @@ feeSchema.index({ studentId: 1, month: 1, year: 1, batch: 1 }, { unique: true })
 feeSchema.index({ studentId: 1, batch: 1 });
 feeSchema.index({ status: 1, batch: 1 });
 
+// Phone notification when a payment is recorded (new payment, or an existing row turned into Paid / amount changed).
+feeSchema.pre("save", function () {
+  this.$locals.pushPaid = this.status === "Paid" && this.amount > 0 && (this.isNew || this.isModified("status") || this.isModified("amount"));
+});
+feeSchema.post("save", function (doc) {
+  if (!doc.$locals.pushPaid) return;
+  const push = require("../services/pushService");
+  const month = doc.month ? ` for ${doc.month}` : "";
+  const payload = { title: "Fees received", body: `We received Rs. ${doc.amount}${month}. Thank you!`, data: { screen: "fees" } };
+  if (doc.userRef) push.sendToUsers([doc.userRef], payload);
+  else push.sendToStudents(doc.batch, [doc.studentId], payload);
+});
+
 module.exports = mongoose.model("Fee", feeSchema);

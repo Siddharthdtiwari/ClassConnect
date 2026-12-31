@@ -55,7 +55,7 @@ function Syllabus(props) {
       <div className="mb-6 flex flex-wrap gap-4 text-xs font-mono font-bold text-theme-fdd uppercase">
         <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-theme-bg2 border border-theme-bd"></div> Not Yet</div>
         <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-emerald-500"></div> Taught / Completed</div>
-        <div className="flex items-center gap-2 normal-case tracking-normal font-sans text-theme-fdd">— double-click a chapter under "Your Progress" to mark it revised</div>
+        <div className="flex items-center gap-2 normal-case tracking-normal font-sans text-theme-fdd">— tap a chapter under "Your Progress" to mark it revised</div>
       </div>
 
       <div id="subjects-container" className="space-y-6" data-syllabus={String((JSON.stringify(syllabusMap)) ?? "")} data-batch-name={String((batchName) ?? "")}></div>

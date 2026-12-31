@@ -6,7 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import GlassCard from '../../components/GlassCard';
 import { useTheme } from '../../context/ThemeContext';
+import { useStaffRole } from '../../hooks/useStaffRole';
 import { ScreenHeader, IconButton, HeaderButton } from '../../components/ui';
+import { ScreenSkeleton } from '../../components/ui';
+import { cget } from '../../api/cache';
 
 export default function ReportsScreen() {
   const { user } = useAuth();
@@ -19,11 +22,12 @@ export default function ReportsScreen() {
   const [consolidated, setConsolidated] = useState<Record<string, any>>({});
   const [scoresBatch, setScoresBatch] = useState<string | null>(null);
   const { colors, isDark } = useTheme();
+  const staff = useStaffRole();
 
   const fetchReports = async () => {
     try {
       // One failing request (for example the audit log, which only admins may open) must not blank the whole screen.
-      const safe = (path: string) => client.get(path).catch((e: any) => { console.warn('Reports: ' + path + ' failed', e?.response?.status); return { data: {} as any }; });
+      const safe = (path: string) => cget(path).catch((e: any) => { console.warn('Reports: ' + path + ' failed', e?.response?.status); return { data: {} as any }; });
       const [revRes, auditRes, commRes, scoresRes] = await Promise.all([
         safe('/teacher/reports/revenue'),
         safe('/teacher/reports/audit'),
@@ -44,7 +48,7 @@ export default function ReportsScreen() {
 
   useEffect(() => { fetchReports(); }, []);
 
-  if (loading) return <View style={[styles.center, { backgroundColor: 'transparent' }]}><ActivityIndicator size="large" color={colors.p} /></View>;
+  if (loading) return <ScreenSkeleton />;
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
@@ -53,25 +57,25 @@ export default function ReportsScreen() {
         <ScreenHeader eyebrow="Monitor activity and logs" title="Reports" />
 
         <View style={[styles.tabContainer, { backgroundColor: isDark ? colors.bg2 : 'rgba(255,255,255,0.5)' }]}>
-          <TouchableOpacity 
+          <TouchableOpacity accessibilityRole="button" 
             style={[styles.tab, activeTab === 'Revenue' && [styles.activeTab, { backgroundColor: isDark ? colors.bg2 : '#fff' }]]} 
             onPress={() => setActiveTab('Revenue')}
           >
             <Text style={[styles.tabText, { color: colors.fdd }, activeTab === 'Revenue' && [styles.activeTabText, { color: colors.p }]]}>Revenue</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity accessibilityRole="button" 
             style={[styles.tab, activeTab === 'Audit' && [styles.activeTab, { backgroundColor: isDark ? colors.bg2 : '#fff' }]]} 
             onPress={() => setActiveTab('Audit')}
           >
             <Text style={[styles.tabText, { color: colors.fdd }, activeTab === 'Audit' && [styles.activeTabText, { color: colors.p }]]}>Audit Logs</Text>
           </TouchableOpacity>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.tab, activeTab === 'Communications' && [styles.activeTab, { backgroundColor: isDark ? colors.bg2 : '#fff' }]]}
             onPress={() => setActiveTab('Communications')}
           >
             <Text style={[styles.tabText, { color: colors.fdd }, activeTab === 'Communications' && [styles.activeTabText, { color: colors.p }]]}>Comms</Text>
           </TouchableOpacity>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             style={[styles.tab, activeTab === 'Scores' && [styles.activeTab, { backgroundColor: isDark ? colors.bg2 : '#fff' }]]}
             onPress={() => setActiveTab('Scores')}
           >
@@ -83,7 +87,7 @@ export default function ReportsScreen() {
           <View>
             <GlassCard style={styles.revenueCard}>
               <Text style={[styles.cardTitle, { color: colors.fg }]}>Total Revenue</Text>
-              <Text style={[styles.revenueAmount, { color: colors.gt }]}>₹{Number(revenue?.totalRevenue || 0).toLocaleString('en-IN')}</Text>
+              <Text style={[styles.revenueAmount, { color: colors.gt }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>₹{Number(revenue?.totalRevenue || 0).toLocaleString('en-IN')}</Text>
               <Text style={[styles.metaText, { color: colors.fdd }]}>From {revenue?.paymentCount || 0} successful payments</Text>
               
               <View style={styles.divider} />
@@ -112,7 +116,7 @@ export default function ReportsScreen() {
                 return (
                   <View key={month} style={[styles.monthRow, { borderBottomColor: colors.b }]}>
                     <Text style={[styles.monthName, { color: colors.fg }]}>{month}</Text>
-                    <Text style={[styles.monthAmt, { color: colors.gt }]}>₹{amt}</Text>
+                    <Text style={[styles.monthAmt, { color: colors.gt }]}>₹{Number(amt).toLocaleString('en-IN')}</Text>
                   </View>
                 );
               })}
@@ -121,11 +125,11 @@ export default function ReportsScreen() {
         ) : activeTab === 'Audit' ? (
           auditLogs.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Text style={{ fontSize: 40 }}>📝</Text>
-              <Text style={[styles.emptyText, { color: colors.fdd }]}>No audit logs found.</Text>
+              <Ionicons name="create-outline" size={40} color={colors.pt} />
+              <Text style={[styles.emptyText, { color: colors.fdd }]}>{staff.known && !staff.isAdmin ? 'Only admins can see the audit log.' : 'No audit logs found.'}</Text>
             </View>
           ) : (
-            auditLogs.map((log: any, index: number) => (
+            auditLogs.slice(0, 150).map((log: any, index: number) => (
               <GlassCard key={index} style={styles.card}>
                 <View style={[styles.iconBox, { backgroundColor: isDark ? colors.bg2 : '#F5F1FC' }]}>
                   <Ionicons name="document-text" size={20} color={colors.p} />
@@ -141,7 +145,7 @@ export default function ReportsScreen() {
         ) : activeTab === 'Scores' ? (
           Object.keys(consolidated).length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Text style={{ fontSize: 40 }}>📊</Text>
+              <Ionicons name="bar-chart-outline" size={40} color={colors.pt} />
               <Text style={[styles.emptyText, { color: colors.fdd }]}>No scores recorded yet.</Text>
             </View>
           ) : (
@@ -149,7 +153,7 @@ export default function ReportsScreen() {
               {/* Batch pills */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ paddingHorizontal: 12, marginBottom: 16 }}>
                 {Object.keys(consolidated).map((name) => (
-                  <TouchableOpacity key={name} onPress={() => setScoresBatch(name)}
+                  <TouchableOpacity accessibilityRole="button" key={name} onPress={() => setScoresBatch(name)}
                     style={[styles.batchPill, { backgroundColor: isDark ? colors.bg2 : 'rgba(255,255,255,0.8)', borderColor: colors.b }, scoresBatch === name && { backgroundColor: colors.pm, borderColor: colors.pm }]}>
                     <Text style={[styles.batchPillText, { color: colors.fdd }, scoresBatch === name && { color: '#fff' }]}>{name}</Text>
                   </TouchableOpacity>
@@ -202,7 +206,7 @@ export default function ReportsScreen() {
         ) : (
           commLogs.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Text style={{ fontSize: 40 }}>💬</Text>
+              <Ionicons name="chatbubbles-outline" size={40} color={colors.pt} />
               <Text style={[styles.emptyText, { color: colors.fdd }]}>No communication logs found.</Text>
             </View>
           ) : (
@@ -214,7 +218,7 @@ export default function ReportsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.actionText, { color: colors.fg }]}>{log.type} to {log.recipient}</Text>
                   <Text style={[styles.detailsText, { color: colors.fdd }]}>{log.message}</Text>
-                  <Text style={[styles.dateText, { color: colors.fdd }]}>{new Date(log.dateSent).toLocaleString()}</Text>
+                  <Text style={[styles.dateText, { color: colors.fdd }]}>{new Date(log.dateSent).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}</Text>
                 </View>
               </GlassCard>
             ))

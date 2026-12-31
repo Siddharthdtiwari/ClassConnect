@@ -173,7 +173,7 @@ function Salaries(props) {
 
           <div>
             <label className="block text-[10px] font-bold text-theme-fdd uppercase tracking-widest mb-1.5 font-mono">Transaction Date</label>
-            <input type="date" name="date" required defaultValue={String((new Date().toISOString().split('T')[0]) ?? "")} className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs font-mono" />
+            <input type="date" name="date" required defaultValue={String((new Date(Date.now() + 19800000).toISOString().split('T')[0]) ?? "")} className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs font-mono" />
           </div>
 
           <div>

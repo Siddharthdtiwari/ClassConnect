@@ -88,6 +88,32 @@ exports.viewPublicPaper = async (req, res) => {
 
 
 
+// Lock a test's question paper for students until a set time, or unlock it. Marks stay visible either way.
+// Body: { unlockAt: ISO time } to lock, { unlockAt: null } to unlock.
+exports.processPaperLock = async (req, res) => {
+  try {
+    if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ success: false, message: "Test not found" });
+    const test = await Test.findById(req.params.id);
+    const allowed = new Set((req.viewingBatches || []).map(String));
+    if (!test || (allowed.size && !allowed.has(String(test.batch)))) return res.status(404).json({ success: false, message: "Test not found" });
+    const raw = req.body ? req.body.unlockAt : null;
+    let when = null;
+    if (raw) {
+      when = new Date(raw);
+      if (isNaN(when.getTime())) return res.status(400).json({ success: false, message: "Choose a valid date and time." });
+      if (when.getTime() <= Date.now()) return res.status(400).json({ success: false, message: "That time has already passed. Pick a time in the future, or use Unlock." });
+    }
+    test.paperUnlockAt = when;
+    await test.save();
+    const { istText } = require('../../utils/paperLock');
+    await logAudit(req, { action: "UPDATE", entityType: "Test", entityId: test._id, details: when ? `Locked paper of ${test.testName} until ${istText(when)} IST` : `Unlocked paper of ${test.testName}`, academicYear: req.viewingYear });
+    res.json({ success: true, message: when ? `Paper locked until ${istText(when)}` : "Paper unlocked", paperUnlockAt: when });
+  } catch (err) {
+    console.error("Paper lock error:", err);
+    res.status(500).json({ success: false, message: "Could not change the lock." });
+  }
+};
+
 exports.processDeleteTest = async (req, res) => {
   try {
     if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) return renderError(req, res, 404, "Paper not found");

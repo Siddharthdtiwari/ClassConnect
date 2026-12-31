@@ -256,7 +256,7 @@
       markAllHBtn.addEventListener("click", () => markAll("H"));
 
       function buildAbsenteeMessage() {
-        const dateStr = selectedDate.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+        const dateStr = selectedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
         const dayStr = selectedDate.toLocaleDateString("en-US", { weekday: "long" });
 
         const batchGroups = new Map();

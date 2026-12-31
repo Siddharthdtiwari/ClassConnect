@@ -15,10 +15,11 @@
     }
     function layoutSections() {
       rowsEl.innerHTML = '';
-      BATCHES.forEach(b => { if (sections[b.id]) rowsEl.appendChild(sections[b.id]); });
+      // New tests come first, right under the toolbar, so adding a row never means scrolling to the bottom of a long page.
       rowsEl.appendChild(sectionFor('new', 'New tests'));
+      BATCHES.forEach(b => { if (sections[b.id]) rowsEl.appendChild(sections[b.id]); });
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -42,6 +43,7 @@
       if (v.id) { const b = BATCHES.find(x => x.id === v.batchId); sec = sectionFor(v.batchId, 'Batch: ' + ((b && b.name) || 'Unknown')); }
       else sec = sectionFor('new', 'New tests');
       sec.tbody.appendChild(tr);
+      if (!v.id && v.batchId) { const sel = tr.querySelector('select[data-f="batchId"]'); if (sel) sel.value = v.batchId; }
       if (!ready) return tr;
       layoutSections();
       renumber();
@@ -76,12 +78,35 @@
     rowsEl.addEventListener('click', e => {
       if (e.target.closest('[data-del]')) { e.target.closest('tr').remove(); renumber(); }
     });
-    document.getElementById('add1').onclick = () => addRow();
-    document.getElementById('add5').onclick = () => { for (let i = 0; i < 5; i++) addRow(); };
-    document.getElementById('dup').onclick = () => {
-      const rs = allRows(), last = rs[rs.length - 1];
-      addRow(last ? readRow(last) : {});
+    // "Class Test 4" -> "Class Test 5"
+    const nextName = n => { const m = String(n || '').match(/^(.*?)(\d+)\s*$/); return m ? m[1] + (parseInt(m[2], 10) + 1) : n; };
+    const newRows = () => (sections.new ? [...sections.new.tbody.children] : []);
+    // A new row starts as a copy of the previous new row (same batch, subject, marks, date) with the number counted up.
+    const followOn = from => { if (!from) return {}; const b = readRow(from); return { ...b, testName: nextName(b.testName), questionPaperLink: '' }; };
+    function focusRow(tr, field) {
+      if (!tr) return;
+      tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const el = tr.querySelector(field ? `[data-f="${field}"]` : '[data-f="testName"]');
+      if (el) { el.focus({ preventScroll: true }); if (el.select) el.select(); }
+    }
+    document.getElementById('add1').onclick = () => { const rs = newRows(); focusRow(addRow(followOn(rs[rs.length - 1]))); };
+    document.getElementById('add5').onclick = () => {
+      let prev = newRows().slice(-1)[0], first = null;
+      for (let i = 0; i < 5; i++) { prev = addRow(followOn(prev)); first = first || prev; }
+      focusRow(first);
     };
+    document.getElementById('dup').onclick = () => {
+      const rs = newRows(), last = rs[rs.length - 1] || allRows().slice(-1)[0];
+      focusRow(addRow(last ? { ...readRow(last), questionPaperLink: '' } : {}));
+    };
+    // Enter moves down to the same box in the next new row (and adds a row if this was the last one), like a spreadsheet.
+    rowsEl.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input[data-f]')) return;
+      const tr = e.target.closest('tr'); if (!tr || tr.dataset.id) return;
+      e.preventDefault();
+      const next = tr.nextElementSibling || addRow(followOn(tr));
+      focusRow(next, e.target.dataset.f);
+    });
     const panel = document.getElementById('pastePanel');
     document.getElementById('pasteToggle').onclick = e => {
       const open = panel.classList.toggle('hidden') === false;
@@ -165,5 +190,6 @@
     let ready = false;
     EXISTING.forEach(v => addRow(v));
     ready = true;
+    layoutSections(); renumber();
     addRow();
   

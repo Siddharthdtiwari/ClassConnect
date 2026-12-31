@@ -14,7 +14,7 @@
             const status = statuses[i.toString()] || 'incomplete';
             const displayContent = status === 'completed' ? `${i} ✓` : i;
             const attrs = interactive
-              ? `data-subject="${escapeHtml(subject)}" data-chapter="${i}" data-status="${status}" ondblclick="toggleMyProgress(this)" style="cursor:pointer"`
+              ? `data-subject="${escapeHtml(subject)}" data-chapter="${i}" data-status="${status}" onclick="toggleMyProgress(this)" style="cursor:pointer"`
               : '';
             html += `<div class="chapter-pill status-${status}" title="Chapter ${i}" ${attrs}>${displayContent}</div>`;
           }

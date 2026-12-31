@@ -1,111 +1,39 @@
-import React from 'react';
-import { TextInput, TextInputProps, View, StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
-import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect';
+import React, { useState } from 'react';
+import { TextInput, TextInputProps, View, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 
-// See GlassCard.tsx for why this is safe to compute once at module scope.
-const NATIVE_GLASS_AVAILABLE = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
-
 interface GlassInputProps extends TextInputProps {
-  // Add any custom props here if needed
+  /** element shown inside the field on the right (for example a show/hide eye) */
+  right?: React.ReactNode;
+  /** element shown inside the field on the left (an icon) */
+  left?: React.ReactNode;
 }
 
-export default function GlassInput({ style, ...props }: GlassInputProps) {
+// A plain, solid field like the website's: no blur layers (they were slow and flickered on Android).
+const GlassInput = React.forwardRef<TextInput, GlassInputProps>(function GlassInput({ style, right, left, onFocus, onBlur, ...props }, ref) {
   const { colors, isDark } = useTheme();
-
-  if (NATIVE_GLASS_AVAILABLE) {
-    // GlassView wraps a native View, not a TextInput directly — so the glass surface is
-    // the container, and the input inside it stays visually borderless/transparent,
-    // matching how Apple's own Liquid Glass search/text fields are built (a glass pill
-    // containing a plain field, not the field itself rendering glass).
-    return (
-      <GlassView glassEffectStyle="clear" colorScheme={isDark ? 'dark' : 'light'} style={[styles.glassWrap, { borderColor: colors.b }]}>
-        <TextInput
-          style={[styles.input, { color: colors.fg }, style]}
-          placeholderTextColor={colors.fdd}
-          {...props}
-        />
-      </GlassView>
-    );
-  }
-
-  // ── Web: CSS backdrop-filter (true frosted glass) ─────────────────────
-  if (Platform.OS === 'web') {
-    return (
-      <View
-        style={[
-          styles.glassWrap,
-          {
-            borderColor: colors.b,
-            backgroundColor: isDark
-              ? 'rgba(15, 10, 30, 0.45)'
-              : 'rgba(255, 255, 255, 0.38)',
-          },
-          { backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' } as any,
-        ]}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={isDark
-            ? ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']
-            : ['rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']}
-          style={styles.inputHighlight}
-        />
-        <TextInput
-          style={[styles.input, { color: colors.fg }, style]}
-          placeholderTextColor={colors.fdd}
-          {...props}
-        />
-      </View>
-    );
-  }
-
-  // ── Native (Android / older iOS): BlurView fallback ───────────────────
+  const [focus, setFocus] = useState(false);
   return (
-    <View style={[styles.glassWrap, { borderColor: colors.b }]}>
-      <BlurView
-        intensity={20}
-        tint={isDark ? 'dark' : 'light'}
-        blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
-        style={StyleSheet.absoluteFill as any}
-      />
-      <View style={[StyleSheet.absoluteFill as any, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.35)' }]} />
-      <LinearGradient
-        pointerEvents="none"
-        colors={isDark
-          ? ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']
-          : ['rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']}
-        style={styles.inputHighlight}
-      />
+    <View style={[styles.wrap, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff', borderColor: focus ? colors.p : colors.b, borderWidth: focus ? 1.5 : 1 }]}>
+      {left ? <View style={styles.side}>{left}</View> : null}
       <TextInput
+        ref={ref}
         style={[styles.input, { color: colors.fg }, style]}
         placeholderTextColor={colors.fdd}
+        cursorColor={colors.p}
+        selectionColor={colors.p}
+        onFocus={(e) => { setFocus(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocus(false); onBlur?.(e); }}
         {...props}
       />
+      {right ? <View style={styles.side}>{right}</View> : null}
     </View>
   );
-}
+});
+export default GlassInput;
 
 const styles = StyleSheet.create({
-  glassWrap: {
-    borderWidth: 1,
-    borderRadius: 10,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-  input: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
-    fontFamily: 'Inter_400Regular',
-  },
-  inputHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '60%',
-  },
+  wrap: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, marginBottom: 16, minHeight: 52 },
+  input: { flex: 1, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15, fontFamily: 'Inter_500Medium' },
+  side: { paddingHorizontal: 12 },
 });

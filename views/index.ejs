@@ -631,6 +631,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
       <a href="#schedule">Schedule</a>
       <a href="#fees">Fees</a>
       <a href="#platform">Platform</a>
+      <a href="#app">App</a>
       <a href="#contact">Contact</a>
     </div>
     <div class="nav-right">
@@ -663,6 +664,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
       <a href="#schedule" onclick="toggleMobileMenu()">Schedule</a>
       <a href="#fees" onclick="toggleMobileMenu()">Fees</a>
       <a href="#platform" onclick="toggleMobileMenu()">Platform</a>
+      <a href="#app" onclick="toggleMobileMenu()">App</a>
       <a href="#contact" onclick="toggleMobileMenu()">Contact</a>
     </div>
     <div class="mm-footer">
@@ -1154,6 +1156,64 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
     </div>
   </section>
 
+  <!-- ══════════ APP DOWNLOAD ══════════ -->
+  <div class="divider"></div>
+  <section class="sec alt" id="app">
+    <div class="sec-inner">
+      <div class="sec-tag rv">Android App</div>
+      <h2 class="sec-h rv">Tuition Hub in your <span class="s">pocket.</span></h2>
+      <p class="sec-sub rv">The same portal, built for your phone. Students and teachers sign in with the ID they already have. Once you have opened a screen, it is still there when the internet is not.</p>
+      <div class="plat-grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+        <div class="plat-card rv">
+          <div class="plat-glow lime"></div>
+          <div class="plat-role" style="color:var(--lt)">For Students and Parents</div>
+          <div class="plat-title">See it all, any time</div>
+          <div class="plat-list">
+            <div class="plat-li lime">Test scores, rank and class tests</div>
+            <div class="plat-li lime">Attendance calendar</div>
+            <div class="plat-li lime">Fees, payments and receipts</div>
+            <div class="plat-li lime">Study materials and syllabus tracker</div>
+            <div class="plat-li lime">Works offline with what you opened last</div>
+          </div>
+        </div>
+        <div class="plat-card rv">
+          <div class="plat-glow"></div>
+          <div class="plat-role" style="color:var(--pt)">For Teachers</div>
+          <div class="plat-title">Run the class from your phone</div>
+          <div class="plat-list">
+            <div class="plat-li">Mark attendance in seconds</div>
+            <div class="plat-li">Create tests and enter marks</div>
+            <div class="plat-li">Record fee payments</div>
+            <div class="plat-li">Upload study materials</div>
+            <div class="plat-li">Changes made offline are sent when you are back online</div>
+          </div>
+        </div>
+        <div class="plat-card rv">
+          <div class="plat-glow"></div>
+          <div class="plat-role" style="color:var(--pt)">Download</div>
+          <div class="plat-title">Get the Android app</div>
+          <div class="plat-desc"><% if (typeof appInfo !== 'undefined' && appInfo.url) { %>Version <%= appInfo.latest %> for Android phones. Free to install.<% } else { %>The download link will appear here soon. Ask the centre if you need the app today.<% } %></div>
+          <% if (typeof appInfo !== 'undefined' && appInfo.url) { %>
+          <a href="<%= appInfo.url %>" class="btn btn-l" rel="noopener" download style="width:100%;justify-content:center;text-decoration:none;">Download APK →</a>
+          <div style="display:flex;align-items:center;gap:16px;margin-top:18px">
+            <img src="/images/app-qr.svg" alt="QR code to download the Tuition Hub Android app" width="112" height="112" style="border-radius:12px;background:#fff;flex-shrink:0" loading="lazy">
+            <div class="plat-desc" style="margin:0;font-size:.82rem">On a computer? Scan this with your phone camera to download the app.</div>
+          </div>
+          <div class="plat-list" style="margin-top:18px">
+            <div class="plat-li">Open the downloaded file</div>
+            <div class="plat-li">If Android asks, allow installs from your browser or Files app, then tap Install</div>
+            <div class="plat-li">Sign in with your Student ID or Faculty ID</div>
+            <div class="plat-li">Later updates download inside the app</div>
+          </div>
+          <% } else { %>
+          <span class="btn btn-o" style="width:100%;justify-content:center;opacity:.6;cursor:default">Coming soon</span>
+          <% } %>
+          <div class="plat-desc" style="margin-top:14px;font-size:.8rem">Android only. There is no iPhone app; iPhone users can use the website.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ══════════ 7. CTA + CONTACT ══════════ -->
   <!-- ══════════ 7. CTA + CONTACT (UNIFIED) ══════════ -->
   <!-- ══════════ LOCAL INFO + FAQ (crawlable text for search & AI answers) ══════════ -->
@@ -1329,6 +1389,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
             <a href="#schedule">Schedule</a>
             <a href="#fees">Fee Structure</a>
             <a href="#platform">Portals</a>
+            <a href="#app">Android App</a>
             <a href="#faq">FAQ</a>
             <a href="/tuition-in-marol-andheri-east">Tuition in Marol</a>
             <a href="/nursery-to-class-4-tuition-marol">Nursery to Class 4</a>

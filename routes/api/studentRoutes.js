@@ -14,8 +14,53 @@ const Syllabus = require('../../models/Syllabus');
 const { NA_STATUS } = require('../../utils/feeHelpers');
 const { logAudit } = require('../../utils/auditService');
 const { calculateCurrentAcademicYear } = require('../../utils/academicYear');
+const { signId } = require('../../utils/hashUtils');
+const paperLock = require('../../utils/paperLock');
 
 router.use(requireStudentApiLogin);
+
+// ========== "ANYTHING NEW FOR ME?" ==========
+// The app asks this a couple of times a day (and when opened) and shows phone notifications for the answer.
+// No "since" = first run: just returns the time so nothing old is announced.
+router.get('/updates', async (req, res) => {
+  try {
+    const now = new Date();
+    const since = req.query.since ? new Date(String(req.query.since)) : null;
+    if (!since || isNaN(since.getTime())) return res.json({ now, items: [] });
+    const floor = new Date(Date.now() - 3 * 86400000); // never announce anything older than 3 days
+    const from = since < floor ? floor : since;
+    const student = req.user;
+    const batchId = student.batch && (student.batch._id || student.batch);
+    const items = [];
+
+    const fees = await Fee.find({ studentId: student.studentId, batch: batchId, status: 'Paid', amount: { $gt: 0 }, updatedAt: { $gt: from } }).sort({ updatedAt: -1 }).limit(5).lean();
+    fees.forEach(f => items.push({ id: 'fee-' + f._id + '-' + f.amount, title: 'Fees received', body: 'We received Rs. ' + f.amount + (f.month ? ' for ' + f.month : '') + '. Thank you!', screen: 'fees' }));
+
+    const istDay = (d) => new Date(new Date(d).getTime() + 19800000).toISOString().slice(0, 10);
+    const att = await Attendance.find({ batch: batchId, updatedAt: { $gt: from }, 'records.studentId': student.studentId }).sort({ date: -1 }).limit(3).lean();
+    att.forEach(a => {
+      if (istDay(a.date) !== istDay(now)) return; // only "today" is news
+      const rec = a.records.find(x => x.studentId === student.studentId);
+      if (rec && (rec.status === 'P' || rec.status === 'A')) items.push({ id: 'att-' + istDay(a.date) + '-' + rec.status, title: 'Attendance', body: rec.status === 'P' ? 'You were marked present today.' : 'You were marked absent today.', screen: 'attendance' });
+    });
+
+    const tests = await Test.find({ batch: batchId, createdAt: { $gt: from } }).sort({ createdAt: -1 }).limit(5).lean();
+    tests.forEach(t => items.push({ id: 'test-' + t._id, title: 'New test', body: t.testName + ' (' + t.subject + ')', screen: 'scores' }));
+
+    const mats = await StudyMaterial.find({ batch: batchId, createdAt: { $gt: from } }).sort({ createdAt: -1 }).limit(5).lean();
+    mats.forEach(m => items.push({ id: 'mat-' + m._id, title: 'New study material', body: (m.subject + ': ' + (m.description || m.materialType)).slice(0, 120), screen: 'content' }));
+
+    const notices = await require('../../models/Notice').find(require('../../controllers/noticeController').visibleToStudent(student, { createdAt: { $gt: from } })).sort({ createdAt: -1 }).limit(5).lean();
+    notices.forEach(n => items.push({ id: 'notice-' + n._id, title: n.title.slice(0, 60), body: n.message.slice(0, 120), screen: 'dashboard' }));
+
+    res.json({ now, items });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not load updates' });
+  }
+});
+
+// ========== NOTICES (sent by teachers) ==========
+router.get('/notices', require('../../utils/catchAsync')(require('../../controllers/noticeController').listForStudent));
 
 // ========== DASHBOARD ==========
 router.get('/dashboard', async (req, res) => {
@@ -85,7 +130,12 @@ router.get('/dashboard', async (req, res) => {
       },
       metrics: { attendancePercentage, presentDays, absentDays, totalDays },
       recentScores,
-      recentFees
+      recentFees,
+      // Signed public document links (same ones the website shares): the app opens them in its viewer.
+      links: {
+        report: `/public/report/${student._id}/${signId(student._id)}`,
+        feeSummary: `/public/fee-summary/${student._id}/${signId(student._id)}`,
+      },
     });
   } catch (err) {
     console.error('Student API dashboard error:', err);
@@ -165,7 +215,10 @@ router.get('/fees', async (req, res) => {
     const dueMonthsCount = feesByMonth.filter((f) => f.status === 'Due').length;
     const totalDue = monthlyFee * dueMonthsCount;
 
-    res.json({ feesByMonth, totalDue, monthlyFee });
+    res.json({
+      feesByMonth, totalDue, monthlyFee,
+      links: { feeSummary: `/public/fee-summary/${student._id}/${signId(student._id)}` },
+    });
   } catch (err) {
     console.error('Student API fees error:', err);
     res.status(500).json({ error: 'Error loading fees' });
@@ -184,7 +237,13 @@ router.get('/scores', async (req, res) => {
     scores.forEach((score) => {
       const subject = score.testId?.subject || 'Unknown';
       if (!scoresBySubject[subject]) scoresBySubject[subject] = [];
+      const tid = score.testId?._id ? String(score.testId._id) : '';
       scoresBySubject[subject].push({
+        testId: tid,
+        sig: tid ? signId(tid) : '',
+        hasPaper: !!(score.testId && !paperLock.isLocked(score.testId) && (score.testId.questionPaper || score.testId.htmlContent)),
+        locked: paperLock.isLocked(score.testId),
+        unlocksAt: paperLock.isLocked(score.testId) ? score.testId.paperUnlockAt : null,
         testName: score.testName,
         topic: score.testId?.topic || 'No topic',
         score: score.score,
@@ -220,6 +279,74 @@ router.get('/timetable', async (req, res) => {
   } catch (err) {
     console.error('Student API timetable error:', err);
     res.status(500).json({ error: 'Error fetching timetable' });
+  }
+});
+
+// A student adds, edits and deletes only the exams they entered themselves (same rules as the website).
+const EXAM_TYPES = ['Unit Test 1', 'Unit Test 2', 'Semester 1', 'Semester 2', 'Class Test'];
+const examFields = (b) => {
+  const examType = String(b.examType || '').trim();
+  const subject = String(b.subject || '').trim();
+  const chapters = String(b.chapters || '').trim() || 'All';
+  const examDate = new Date(b.examDate);
+  if (!EXAM_TYPES.includes(examType)) return { error: 'Choose a valid exam type.' };
+  if (!subject) return { error: 'Enter the subject.' };
+  if (!b.examDate || isNaN(examDate.getTime())) return { error: 'Choose the exam date.' };
+  return { value: { examType, subject, chapters, examDate } };
+};
+const ownExam = async (req) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return null;
+  const entry = await ExamTimetable.findById(req.params.id);
+  const batchId = req.user.batch && req.user.batch._id ? req.user.batch._id : req.user.batch;
+  if (!entry || entry.addedBy !== 'student' || entry.addedById !== req.user.studentId || !batchId || String(entry.batch) !== String(batchId)) return null;
+  return entry;
+};
+
+router.post('/timetable', async (req, res) => {
+  try {
+    const student = req.user;
+    const batchId = student.batch && student.batch._id ? student.batch._id : null;
+    if (!batchId) return res.status(400).json({ error: 'No batch assigned to your profile.' });
+    const rows = Array.isArray(req.body.exams) ? req.body.exams : [req.body];
+    if (rows.length === 0 || rows.length > 30) return res.status(400).json({ error: 'Add between 1 and 30 exams at a time.' });
+    const docs = [];
+    for (const r of rows) {
+      const f = examFields(r);
+      if (f.error) return res.status(400).json({ error: f.error });
+      docs.push({ ...f.value, batch: batchId, studentRef: student._id, addedBy: 'student', addedById: student.studentId, addedByName: student.studentName, addedByBatch: batchId });
+    }
+    const created = await ExamTimetable.insertMany(docs);
+    res.json({ success: true, count: created.length, entries: created });
+  } catch (err) {
+    console.error('Student API add exam error:', err);
+    res.status(500).json({ error: 'Could not add the exam.' });
+  }
+});
+
+router.put('/timetable/:id', async (req, res) => {
+  try {
+    const entry = await ownExam(req);
+    if (!entry) return res.status(403).json({ error: 'You can only change exams you added yourself.' });
+    const f = examFields(req.body);
+    if (f.error) return res.status(400).json({ error: f.error });
+    Object.assign(entry, f.value);
+    await entry.save();
+    res.json({ success: true, entry });
+  } catch (err) {
+    console.error('Student API edit exam error:', err);
+    res.status(500).json({ error: 'Could not update the exam.' });
+  }
+});
+
+router.delete('/timetable/:id', async (req, res) => {
+  try {
+    const entry = await ownExam(req);
+    if (!entry) return res.status(403).json({ error: 'You can only delete exams you added yourself.' });
+    await entry.deleteOne();
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Student API delete exam error:', err);
+    res.status(500).json({ error: 'Could not delete the exam.' });
   }
 });
 
@@ -275,7 +402,9 @@ router.get('/content', async (req, res) => {
     if (!studentBatchId) return res.json({ materials: [], tests: [] });
 
     const materials = await StudyMaterial.find({ batch: studentBatchId }).lean();
-    const tests = await Test.find({ batch: studentBatchId }).lean();
+    const rawTests = await Test.find({ batch: studentBatchId }).lean();
+    // Do not ship every paper's full HTML in the list: send a signed link flag instead (keeps the response small and fast).
+    const tests = rawTests.map((rt) => { const locked = paperLock.isLocked(rt); const { htmlContent, ...t } = paperLock.maskIfLocked(rt); return locked ? t : { ...t, hasPaper: !!(t.questionPaper || htmlContent), sig: signId(t._id) }; });
 
     res.json({ materials, tests });
   } catch (err) {
@@ -306,11 +435,44 @@ router.get('/syllabus', async (req, res) => {
     const studentBatchId = student.batch ? student.batch._id : null;
     if (!studentBatchId) return res.json({ records: [] });
 
-    const records = await Syllabus.find({ batch: studentBatchId }).populate('batch').lean();
-    res.json({ records });
+    const StudentSyllabusProgress = require('../../models/StudentSyllabusProgress');
+    const [records, mine] = await Promise.all([
+      Syllabus.find({ batch: studentBatchId }).populate('batch').lean(),
+      StudentSyllabusProgress.find({ userRef: student._id, batch: studentBatchId }).lean(),
+    ]);
+    const bySubject = {};
+    mine.forEach((m) => { bySubject[m.subject] = m.chapterStatuses || {}; });
+    // chapterStatuses = what the teacher has taught; myStatuses = this student's own revision ticks.
+    res.json({ records: records.map((r) => ({ ...r, myStatuses: bySubject[r.subject] || {} })) });
   } catch (err) {
     console.error('Student API syllabus error:', err);
     res.status(500).json({ error: 'Error loading syllabus' });
+  }
+});
+
+// A student ticks a chapter as revised (their own list, separate from what the teacher has taught).
+router.post('/syllabus/update', async (req, res) => {
+  try {
+    const { subject, chapterNo, status } = req.body || {};
+    if (!subject || !chapterNo || !['completed', 'incomplete'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Missing or invalid fields.' });
+    }
+    const student = req.user;
+    const batchId = student.batch && (student.batch._id || student.batch);
+    if (!batchId) return res.status(400).json({ success: false, error: 'No batch assigned.' });
+    const StudentSyllabusProgress = require('../../models/StudentSyllabusProgress');
+    const syl = await Syllabus.findOne({ batch: batchId, subject }).lean();
+    const total = syl ? (syl.totalChapters || 10) : 10;
+    if (Number(chapterNo) < 1 || Number(chapterNo) > total) return res.status(400).json({ success: false, error: 'Invalid chapter for this subject.' });
+    let rec = await StudentSyllabusProgress.findOne({ userRef: student._id, batch: batchId, subject });
+    if (!rec) rec = new StudentSyllabusProgress({ userRef: student._id, studentId: student.studentId, batch: batchId, subject, chapterStatuses: {} });
+    if (!rec.chapterStatuses) rec.chapterStatuses = new Map();
+    rec.chapterStatuses.set(String(chapterNo), status);
+    await rec.save();
+    res.json({ success: true, message: 'Progress updated.' });
+  } catch (err) {
+    console.error('Student API syllabus update error:', err);
+    res.status(500).json({ success: false, error: 'Server error.' });
   }
 });
 

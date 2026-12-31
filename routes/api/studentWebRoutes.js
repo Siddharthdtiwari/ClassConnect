@@ -53,7 +53,7 @@ router.use(async (req, res, next) => {
       return res.json({ success: false, message: msg });
     }
       const sig = signId(String(student._id));
-      if (data && Array.isArray(data.tests)) data.tests = data.tests.map((t) => { const o = t.toObject ? t.toObject() : Object.assign({}, t); o.sig = signId(String(o._id)); return o; });
+      if (data && Array.isArray(data.tests)) data.tests = data.tests.map((t) => { const o = t.toObject ? t.toObject() : Object.assign({}, t); if (!o.locked) o.sig = signId(String(o._id)); return o; });
       const body = Object.assign({ viewingYear: current, currentAcademicYear: current, sig }, data || {}, { _view: view });
       if (typeof cb === 'function') return cb(null, JSON.stringify(body));
       return res.json(body);

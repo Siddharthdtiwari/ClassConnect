@@ -11,6 +11,8 @@
     .bt th.sticky { background:var(--pm); z-index:4; }
     .bt input.mark { width:84px; min-height:40px; padding:6px 8px; border:1px solid var(--b); border-radius:8px; background:var(--bg); color:var(--fg); font-size:16px; }
     .bt tr.changed input.mark { border-color:var(--p); }
+    .bt input.mark.ab { color:var(--rt); font-weight:800; letter-spacing:.08em; background:var(--rg); border-color:transparent; text-align:center; }
+    .bt input.mark.ab:focus { background:var(--bg); }
     .ctl { min-height:44px; padding:8px 10px; border:1px solid var(--b); border-radius:10px; background:var(--bgc); color:var(--fg); font-size:14px; min-width:200px; }
     .lbl { display:block; font:700 .65rem 'Space Mono',monospace; text-transform:uppercase; letter-spacing:.1em; color:var(--fdd); margin-bottom:4px; }
     .tbtn { min-height:40px; padding:8px 14px; border-radius:10px; border:1px solid var(--b); font:700 .7rem 'Space Mono',monospace; text-transform:uppercase; letter-spacing:.06em; color:var(--pt); background:transparent; cursor:pointer; }

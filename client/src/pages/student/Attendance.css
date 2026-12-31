@@ -91,3 +91,6 @@
     }
   
 }
+
+    /* The status is also a letter, not only a colour */
+    .calendar-day[data-mark]::after { content: attr(data-mark); display:block; font:700 9px 'Space Mono',monospace; line-height:1; margin-top:2px; }

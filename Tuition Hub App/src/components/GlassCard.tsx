@@ -3,39 +3,22 @@ import { View, ViewProps, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 
 interface GlassCardProps extends ViewProps {
-  /** kept so existing screens compile; the card no longer blurs what is behind it */
+  /** kept so existing screens compile */
   intensity?: number;
 }
 
-// The Tuition Hub card: solid white (a soft dark surface in the dark theme), a thin border and a gentle purple shadow.
-// (The name is kept so every screen picks up the new look without edits.)
+// The Tuition Hub card, same as the website: a solid surface, a hairline border and square-ish corners (no blur, no glow).
+// The component keeps its old name so every screen picks up the look without edits.
 export default function GlassCard({ children, style, intensity: _intensity, ...props }: GlassCardProps) {
   const { colors, isDark } = useTheme();
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff',
-          borderColor: colors.b,
-          shadowColor: isDark ? '#000000' : '#5d3a9b',
-        },
-        style,
-      ]}
-      {...props}
-    >
+    <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.b }, !isDark && styles.lift, style]} {...props}>
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    borderRadius: 18,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
-  },
+  container: { borderRadius: 16, borderWidth: 1 },
+  lift: { shadowColor: '#2a1a55', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 1 },
 });

@@ -85,7 +85,7 @@
         const dateKey = `${year}-${monthPadded}-${dayPadded}`;
 
         const status = attendanceData[dateKey];
-        if (status) dayEl.classList.add(`day-${status}`);
+        if (status) { dayEl.classList.add(`day-${status}`); dayEl.setAttribute('title', status); dayEl.setAttribute('aria-label', `${dateKey}, ${status}`); dayEl.dataset.mark = status === 'present' ? 'P' : status === 'absent' ? 'A' : 'H'; }
 
         const today = new Date();
         if (day === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {

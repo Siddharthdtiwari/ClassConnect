@@ -85,6 +85,7 @@ function TakeTest(props) {
             
             <div className="flex-shrink-0 w-full sm:w-auto mt-4 sm:mt-0">
               <div className="flex flex-col gap-2 w-full sm:w-auto">
+                {test.locked ? (<div className="text-center text-xs font-mono font-bold uppercase tracking-wider text-theme-fdd border border-theme-bd rounded-xl py-3 px-6" role="status">Paper opens {new Date(test.unlocksAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</div>) : (<>
                 <a href={`/public/test/${test._id}/${test.sig}`} className="btn-primary w-full text-xs py-3 px-6 shadow-lg text-center" target="_blank">
                   <svg className="w-4 h-4 mr-2 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                   View Paper
@@ -93,6 +94,7 @@ function TakeTest(props) {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
                   Copy Link
                 </button>
+                </>)}
               </div>
             </div>
           </div>

@@ -32,4 +32,12 @@ const batchSchema = new mongoose.Schema(
 
 batchSchema.index({ name: 1, academicYear: 1 }, { unique: true });
 
+// Every list of batches comes back in class order (Pre-Primary, Class 1 ... Class 9, Class 10, ...), never 1, 10, 2.
+const { getBatchOrderValue } = require("../utils/sortHelpers");
+const naturalName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+batchSchema.post("find", function (docs) {
+  if (!Array.isArray(docs) || docs.length < 2 || this.getOptions().sort || this._mongooseOptions?.distinct) return;
+  docs.sort((a, b) => (getBatchOrderValue(a.name) - getBatchOrderValue(b.name)) || naturalName.compare(a.name || "", b.name || ""));
+});
+
 module.exports = mongoose.model("Batch", batchSchema);

@@ -43,7 +43,30 @@ window.runEnhance = function () { window.__enhance.forEach(function (f) { try { 
       var f = e.target; var q = f && f.getAttribute && f.getAttribute('data-confirm');
       if (!q || f.__confirmed) return;
       e.preventDefault();
-      window.askConfirm(q, f.getAttribute('data-confirm-ok') || 'Delete').then(function (ok) { if (ok) { f.__confirmed = true; f.submit(); } });
+      window.askConfirm(q, f.getAttribute('data-confirm-ok') || 'Delete').then(function (ok) {
+        if (!ok) return;
+        // Undo: hide the row, wait a few seconds, then really delete. Leaving the page meanwhile deletes at once.
+        var row = f.closest('tr, li, .stat-card, .card') || null;
+        var name = (q.match(/"([^"]+)"/) || [])[1] || (row && row.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)) || 'item';
+        if (row) row.style.display = 'none';
+        var bar = document.createElement('div');
+        bar.setAttribute('role', 'status');
+        bar.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:99px;background:#17171f;color:#fff;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.35)';
+        var msg = document.createElement('span'); msg.textContent = 'Deleted "' + name + '"';
+        var undo = document.createElement('button'); undo.type = 'button'; undo.textContent = 'Undo';
+        undo.style.cssText = 'min-height:36px;padding:0 16px;border:0;border-radius:99px;background:#bde045;color:#111;font:700 13px Inter,system-ui,sans-serif;cursor:pointer';
+        bar.appendChild(msg); bar.appendChild(undo); document.body.appendChild(bar);
+        var finished = false;
+        var commit = function (viaLeave) {
+          if (finished) return; finished = true; window.removeEventListener('pagehide', leave); bar.remove();
+          if (viaLeave) { try { fetch(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f)), keepalive: true, credentials: 'same-origin' }); } catch (e) {} }
+          else { f.__confirmed = true; f.submit(); }
+        };
+        var leave = function () { commit(true); };
+        window.addEventListener('pagehide', leave);
+        var t = setTimeout(function () { commit(false); }, 6000);
+        undo.onclick = function () { finished = true; clearTimeout(t); window.removeEventListener('pagehide', leave); bar.remove(); if (row) row.style.display = ''; };
+      });
     }, true);
     // Give unlabeled form controls an accessible name from their row and column (big grids have thousands).
     window.__enhance.push(function () {

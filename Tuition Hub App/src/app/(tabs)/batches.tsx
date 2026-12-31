@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import client from '../../api/client';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,13 @@ import GlassCard from '../../components/GlassCard';
 import PremiumButton from '../../components/PremiumButton';
 import GlassInput from '../../components/GlassInput';
 import { useTheme } from '../../context/ThemeContext';
-import { ScreenHeader, IconButton, HeaderButton } from '../../components/ui';
+import { ScreenHeader, IconButton, HeaderButton, RowIcon } from '../../components/ui';
+import { ScreenSkeleton } from '../../components/ui';
+import { notify } from '../../utils/notify';
+import { Modal } from '../../components/KModal';
+import { cget } from '../../api/cache';
+import { useStaffRole } from '../../hooks/useStaffRole';
+import { useListView } from '../../components/ListTools';
 
 export default function BatchesScreen() {
   const { user } = useAuth();
@@ -23,12 +29,14 @@ export default function BatchesScreen() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [whatsappLink, setWhatsappLink] = useState('');
+  const staff = useStaffRole();
   const [saving, setSaving] = useState(false);
   const { colors, isDark } = useTheme();
 
   const fetchBatches = async () => {
     try {
-      const response = await client.get('/teacher/batches');
+      const response = await cget('/teacher/batches');
       setBatches(response.data.batches || []);
     } catch (err) {
       console.error('Failed to fetch batches', err);
@@ -39,27 +47,28 @@ export default function BatchesScreen() {
 
   const handleSaveBatch = async () => {
     if (!name) {
-      Alert.alert('Error', 'Batch Name is required.');
+      notify('Error', 'Batch Name is required.');
       return;
     }
 
     setSaving(true);
     try {
       if (isEditing) {
-        await client.put(`/teacher/batches/${editingId}`, { name, description, isActive });
-        Alert.alert('Success', 'Batch updated successfully!');
+        await client.put(`/teacher/batches/${editingId}`, { name, description, isActive, whatsappLink });
+        notify('Success', 'Batch updated successfully!');
       } else {
-        await client.post('/teacher/batches', { name, description });
-        Alert.alert('Success', 'Batch created successfully!');
+        await client.post('/teacher/batches', { name, description, whatsappLink });
+        notify('Success', 'Batch created successfully!');
       }
       setShowModal(false);
       setName('');
       setDescription('');
+      setWhatsappLink('');
       setIsActive(true);
       setRefreshing(true);
       fetchBatches();
     } catch (err: any) {
-      Alert.alert('Error', err.response?.data?.error || 'Failed to save batch');
+      notify('Error', err.response?.data?.error || 'Failed to save batch');
     } finally {
       setSaving(false);
     }
@@ -70,6 +79,7 @@ export default function BatchesScreen() {
     setEditingId(batch._id);
     setName(batch.name);
     setDescription(batch.description || '');
+    setWhatsappLink(batch.whatsappLink || '');
     setIsActive(batch.isActive !== false);
     setShowModal(true);
   };
@@ -79,29 +89,34 @@ export default function BatchesScreen() {
     setEditingId('');
     setName('');
     setDescription('');
+    setWhatsappLink('');
     setIsActive(true);
     setShowModal(true);
   };
 
-  if (loading) return <View style={[styles.center, { backgroundColor: 'transparent' }]}><ActivityIndicator size="large" color={colors.p} /></View>;
+  const list = useListView(batches, { text: (b: any) => `${b.name} ${b.subject || ''}`, name: (b: any) => b.name || '' }, ['name'], 'Search batches');
+
+  if (loading) return <ScreenSkeleton />;
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 100 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[colors.p]} onRefresh={() => { setRefreshing(true); fetchBatches(); }} />}>
         
         {/* Header Banner */}
-        <ScreenHeader eyebrow="Create and view all batches" title="Batches" right={<HeaderButton label="+ Add" onPress={openAddModal} />} />
+        <ScreenHeader eyebrow="Create and view all batches" title="Batches" right={staff.isManager ? <HeaderButton label="+ Add" onPress={openAddModal} /> : undefined} />
 
-        <Text style={[styles.sectionHeader, { color: colors.fg }]}>Active Batches ({batches.length})</Text>
+        {list.tools}
+        <Text style={[styles.sectionHeader, { color: colors.fg }]}>Batches ({batches.length}){batches.some((b: any) => b.isActive === false) ? `  ·  ${batches.filter((b: any) => b.isActive === false).length} inactive` : ''}</Text>
+        {list.none}
 
         {batches.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={{ fontSize: 48 }}>🏫</Text>
+            <Ionicons name="business-outline" size={48} color={colors.pt} />
             <Text style={[styles.emptyText, { color: colors.fdd }]}>No batches found.</Text>
           </View>
         ) : (
-          batches.map((batch: any, index: number) => (
-            <TouchableOpacity key={index} activeOpacity={0.7} onPress={() => openEditModal(batch)}>
+          list.rows.map((batch: any, index: number) => (
+            <TouchableOpacity accessibilityRole="button" key={index} activeOpacity={0.7} onPress={() => staff.isManager ? openEditModal(batch) : undefined} disabled={!staff.isManager}>
               <GlassCard style={[styles.card, batch.isActive === false && { opacity: 0.6 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -124,14 +139,13 @@ export default function BatchesScreen() {
       </ScrollView>
 
       {/* Add Batch Modal */}
-      <Modal visible={showModal} transparent animationType="slide">
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <View style={styles.modalOverlay}>
           <GlassCard style={styles.modalContent} intensity={isDark ? 50 : 30}>
+<ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.fg }]}>{isEditing ? 'Edit Batch' : 'Create New Batch'}</Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Ionicons name="close" size={24} color={colors.fdd} />
-              </TouchableOpacity>
+              <RowIcon name="close" size={24} color={colors.fdd} label="Close" onPress={() => setShowModal(false)} />
             </View>
 
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>BATCH NAME</Text>
@@ -140,8 +154,11 @@ export default function BatchesScreen() {
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>DESCRIPTION (Optional)</Text>
             <GlassInput value={description} onChangeText={setDescription} placeholder="Morning Batch..." />
 
+            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>WHATSAPP GROUP LINK (Optional)</Text>
+            <GlassInput value={whatsappLink} onChangeText={setWhatsappLink} autoCapitalize="none" keyboardType="url" placeholder="https://chat.whatsapp.com/..." />
+
             {isEditing && (
-              <TouchableOpacity 
+              <TouchableOpacity accessibilityRole="button" 
                 style={[styles.statusToggle, !isActive && styles.statusToggleInactive]} 
                 onPress={() => setIsActive(!isActive)}
               >
@@ -158,7 +175,8 @@ export default function BatchesScreen() {
               loading={saving}
               style={{ marginTop: 8 }}
             />
-          </GlassCard>
+          </ScrollView>
+</GlassCard>
         </View>
       </Modal>
     </View>
@@ -175,7 +193,7 @@ const styles = StyleSheet.create({
   emptyContainer: { justifyContent: 'center', alignItems: 'center', paddingTop: 80 },
   emptyText: { fontFamily: 'Inter_400Regular', fontSize: 16, marginTop: 12 },
   card: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 10, padding: 16, borderRadius: 16, alignItems: 'center' },
-  batchName: { fontFamily: 'Inter_600SemiBold', fontSize: 16 },
+  batchName: { flexShrink: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16 },
   batchDesc: { fontFamily: 'SpaceMono_400Regular', fontSize: 11, marginTop: 4 },
   inactivePill: { backgroundColor: 'rgba(220,38,38,0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginLeft: 8 },
   inactiveText: { fontFamily: 'SpaceMono_700Bold', fontSize: 9, color: '#dc2626' },

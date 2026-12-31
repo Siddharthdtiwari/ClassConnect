@@ -27,7 +27,7 @@
     }
 
     function openAddModal() {
-      const today = new Date().toISOString().split('T')[0];
+      const today = new Date(Date.now() + 19800000).toISOString().split('T')[0];
       document.getElementById('add-test-date').value = today;
       document.getElementById('add-test-modal').classList.add('open');
     }

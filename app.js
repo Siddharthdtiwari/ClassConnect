@@ -517,6 +517,10 @@ app.get('/api/cron/exam-reminders', require('./utils/catchAsync')(async (req, re
 // Razorpay -> server payment notification (signature-verified inside the handler; CSRF-exempt like all /api paths)
 app.post('/api/webhooks/razorpay', require('./utils/catchAsync')(require('./controllers/student/feeController').razorpayWebhook));
 
+const appVersionRouter = require('./routes/api/appVersionRoutes');
+// Views can read `appInfo` (latest version, APK link) without each route passing it in.
+Object.defineProperty(app.locals, 'appInfo', { get: () => appVersionRouter.readInfo(), enumerable: true });
+app.use('/api/v1/app-version', appVersionRouter);
 app.use('/api/v1/auth', apiAuthRoutes);
 app.use('/api/v1/student', apiStudentRoutes);
 app.use('/api/v1/teacher', apiTeacherRoutes);

@@ -123,6 +123,7 @@ router.post("/teacher/bulk_create_tests", ensureDBConnection, requireTeacherLogi
 router.post("/teacher/bulk_update_tests", ensureDBConnection, requireTeacherLogin, express.json({ limit: '1mb' }), catchAsync(testController.processBulkUpdateTests));
 router.get("/api/scores/matrix/:batchId", ensureDBConnection, requireTeacherLogin, catchAsync(testController.apiScoreMatrix));
 router.post("/teacher/bulk_delete_tests", ensureDBConnection, requireTeacherLogin, requireAdminOrOwner, express.json({ limit: '1mb' }), catchAsync(testController.processBulkDeleteTests));
+router.post("/teacher/test_lock/:id", ensureDBConnection, requireTeacherLogin, catchAsync(testController.processPaperLock));
 router.post("/teacher/delete_test/:id", ensureDBConnection, requireTeacherLogin, catchAsync(testController.processDeleteTest));
 router.post("/teacher/edit_test/:id", ensureDBConnection, requireTeacherLogin, upload.single("questionPaperFile"), catchAsync(testController.processEditTest));
 

@@ -59,6 +59,9 @@ router.use((req, res, next) => {
     const signById = (arr) => Array.isArray(arr) && arr.forEach((o) => { if (o && o.id) o.sig = require('../../utils/hashUtils').signId(String(o.id)); });
     if (data) {
       sign(data.students); if (data.student) sign([data.student]);
+      // Tests: public paper link signature + the staff signature that opens a locked paper.
+      const signTests = (arr) => Array.isArray(arr) && arr.forEach((o, i) => { if (o && o._id) { const p = o.toObject ? o.toObject() : o; p.sig = require('../../utils/hashUtils').signId(String(p._id)); p.staffSig = require('../../utils/paperLock').staffSig(p._id); arr[i] = p; } });
+      signTests(data.tests); if (data.byClass && typeof data.byClass === 'object') Object.values(data.byClass).forEach(signTests);
       // Fee defaulter rows carry the student id as `id` (fee reminder links to the signed public fee summary).
       signById(data.defaulters);
       // The website sanitised the saved paper HTML in the template; do it here so the app never receives raw HTML.
@@ -158,6 +161,7 @@ router.post('/tests/bulk-update', h(testController.processBulkUpdateTests));
 router.post('/tests/bulk-delete', adminOrOwner, h(testController.processBulkDeleteTests));
 router.post('/tests', upload.single('questionPaperFile'), h(testController.processAddTest));
 router.post('/tests/:id/delete', h(testController.processDeleteTest));
+router.post('/tests/:id/lock', h(testController.processPaperLock));
 router.post('/tests/:id', upload.single('questionPaperFile'), h(testController.processEditTest));
 router.get('/tests-by-batch/:batchId', h(testController.apiGetTests));
 router.get('/scores', h(testController.renderManageScore));
@@ -191,6 +195,12 @@ router.delete('/materials/:id', h(resourceController.processStudyMaterialDelete)
 // Reports, audit trail, money
 router.get('/reports', adminOrOwner, h(reportsController.renderReports));
 router.get('/audit', adminOnly, h(auditController.renderAuditTrail));
+// Notices: any teacher can send one; the controller lets only the sender or an admin delete it.
+const noticeController = require('../../controllers/noticeController');
+router.get('/notices', h(noticeController.listForStaff));
+router.post('/notices', h(noticeController.create));
+router.delete('/notices/:id', h(noticeController.remove));
+
 router.get('/finance', adminOrOwner, h(financeController.renderFinance));
 router.post('/finance', adminOrOwner, h(financeController.addTransaction));
 router.post('/finance/delete/:id', adminOrOwner, h(financeController.deleteTransaction));

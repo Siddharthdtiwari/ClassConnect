@@ -730,3 +730,9 @@ td form[action*="/delete"] button[type="submit"]:hover, td button.text-brand-red
 select { max-width: calc(100vw - 3rem); text-overflow: ellipsis; }
 select:not(.w-full) { max-width: calc(100vw - 8rem); }
 @media (min-width: 769px) { select { max-width: min(28rem, calc(100vw - 11rem)); } }
+
+/* Student and public pages: the light/dark switch sits in the top-right corner of the page (it scrolls away),
+   instead of floating over numbers and buttons while you read. Staff pages have it in the header/sidebar. */
+body:not(:has(.sb-mobile-topbar)) .floating-theme-toggle { position: absolute !important; top: 10px !important; right: 12px !important; bottom: auto !important; transform: none !important; opacity: 1; }
+/* ...and gets a thin strip of its own at the top, so it never sits on a heading. */
+body:has(.floating-theme-toggle):not(:has(.sb-mobile-topbar)) { padding-top: 46px; }

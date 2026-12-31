@@ -13,6 +13,27 @@ import { useLegacyPage } from "../../legacy";
 function Tests(props) {
   const { batches, byClass, tests, userRole, viewingYear, currentAcademicYear, availableYears } = props.data;
   useLegacyPage({ script: legacyScript, data: props.data, reload: props.reload });
+  const { toast } = useDialogs();
+  // Question-paper lock: students cannot open the paper before the chosen time. Marks stay visible.
+  const [lockFor, setLockFor] = useState(null);
+  const [lockDate, setLockDate] = useState('');
+  const [lockTime, setLockTime] = useState('10:00');
+  const [lockBusy, setLockBusy] = useState(false);
+  const istDate = (d) => new Date(new Date(d).getTime() + 19800000).toISOString().slice(0, 10);
+  const istTime = (d) => new Date(new Date(d).getTime() + 19800000).toISOString().slice(11, 16);
+  const lockedNow = (t) => t.paperUnlockAt && new Date(t.paperUnlockAt).getTime() > Date.now();
+  const lockText = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  function openLock(t) { setLockFor(t); setLockDate(lockedNow(t) ? istDate(t.paperUnlockAt) : (t.testDate ? istDate(t.testDate) : '')); setLockTime(lockedNow(t) ? istTime(t.paperUnlockAt) : '10:00'); }
+  async function saveLock(unlock) {
+    if (!unlock && (!lockDate || !lockTime)) { toast('Choose the date and time.', false); return; }
+    setLockBusy(true);
+    try {
+      const unlockAt = unlock ? null : new Date(`${lockDate}T${lockTime}:00+05:30`).toISOString();
+      const r = await api.post(`/staff/tests/${lockFor._id}/lock`, { unlockAt });
+      toast(r.message || (unlock ? 'Paper unlocked' : 'Paper locked'), true); setLockFor(null); props.reload();
+    } catch (err) { toast(err.message, false); }
+    setLockBusy(false);
+  }
   let totalTests = tests.length;
   let batchCount = Object.keys(byClass).length;
   let avgTests = batchCount ? Math.round(totalTests / batchCount) : 0;
@@ -173,13 +194,14 @@ function Tests(props) {
                       </td>
                       <td>
                         {(test.questionPaper) ? (<>
-                        <a href={`/public/test/${test._id}/${test.sig}`} target="_blank" className="text-brand-green hover:opacity-85 font-semibold text-xs flex items-center gap-1 leading-none">
+                        <a href={`/public/test/${test._id}/${test.sig}?s=${test.staffSig}`} target="_blank" className="text-brand-green hover:opacity-85 font-semibold text-xs flex items-center gap-1 leading-none">
                           <svg className="w-3.5 h-3.5 text-brand-green" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                             <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                           </svg>
                           View QP
                         </a>
+                        {lockedNow(test) ? (<div className="text-[10px] font-mono font-bold mt-1" style={{color: "var(--rt)"}}>Locked until {lockText(test.paperUnlockAt)}</div>) : null}
                         </>) : (<>
                         <span className="text-theme-fdd text-xs italic">Not Uploaded</span>
                         </>)}
@@ -198,6 +220,8 @@ function Tests(props) {
                             data-batch-id={String((test.batch ? test.batch._id : '') ?? "")}
                             data-signature={String((test.sig) ?? "")}
                             className="text-theme-pt hover:text-theme-p text-xs font-bold uppercase tracking-wider font-mono">Edit</button>
+                          <span className="text-theme-bd">|</span>
+                          <button type="button" onClick={() => openLock(test)} className="text-theme-pt hover:text-theme-p text-xs font-bold uppercase tracking-wider font-mono">{lockedNow(test) ? 'Unlock' : 'Lock'}</button>
                           <span className="text-theme-bd">|</span>
                           <form action={`/teacher/delete_test/${test._id}`} method="POST" className="inline m-0" data-confirm={`Delete the test "${test.testName}" (${test.subject}) and every mark entered for it? This cannot be undone.`}>
                             
@@ -422,7 +446,23 @@ function Tests(props) {
     </div>
   </div>
 
-  
+  {lockFor ? (
+    <div role="dialog" aria-modal="true" aria-label="Lock question paper" onClick={(e) => { if (e.target === e.currentTarget) setLockFor(null); }} style={{position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px"}}>
+      <div style={{background: "var(--bgc)", border: "1px solid var(--bd)", borderRadius: "18px", padding: "24px", width: "100%", maxWidth: "420px"}}>
+        <h2 className="text-lg font-black" style={{fontFamily: "'Unbounded', sans-serif"}}>{lockedNow(lockFor) ? 'Paper is locked' : 'Lock question paper'}</h2>
+        <p className="text-sm text-theme-fdd mt-1 mb-4">{lockFor.testName} ({lockFor.subject}). Students cannot open the paper until this time. They can still see their marks.</p>
+        <label htmlFor="lock-date" className="block text-[0.62rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Opens on (date)</label>
+        <input id="lock-date" type="date" value={lockDate} onChange={(e) => setLockDate(e.target.value)} className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg" />
+        <label htmlFor="lock-time" className="block text-[0.62rem] font-bold text-theme-fdd mt-4 mb-1.5 font-mono uppercase tracking-widest">Opens at (time, India)</label>
+        <input id="lock-time" type="time" value={lockTime} onChange={(e) => setLockTime(e.target.value)} className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg" />
+        <div className="mt-6 flex justify-end gap-3 flex-wrap">
+          <button type="button" onClick={() => setLockFor(null)} className="px-4 py-2 text-sm font-bold rounded-lg border border-theme-b">Cancel</button>
+          {lockedNow(lockFor) ? (<button type="button" disabled={lockBusy} onClick={() => saveLock(true)} className="px-4 py-2 text-sm font-bold rounded-lg border border-theme-b text-theme-pt">Unlock now</button>) : null}
+          <button type="button" disabled={lockBusy} onClick={() => saveLock(false)} className="px-4 py-2 text-sm font-bold rounded-lg text-white" style={{background: "var(--p)"}}>{lockedNow(lockFor) ? 'Change time' : 'Lock paper'}</button>
+        </div>
+      </div>
+    </div>
+  ) : null}
 
     </div>
   );

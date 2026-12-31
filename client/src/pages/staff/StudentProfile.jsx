@@ -129,7 +129,7 @@ function StudentProfile(props) {
                   <div className="flex justify-between items-center">
                     <span className="text-theme-fdd font-medium font-mono uppercase tracking-wider">Admission Date</span>
                     <span className="font-bold text-theme-fg font-mono text-xs">
-                      {student.admissionDate ? new Date(student.admissionDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'} </span>
+                      {student.admissionDate ? new Date(student.admissionDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'} </span>
                   </div>
                 </div>
               </div>

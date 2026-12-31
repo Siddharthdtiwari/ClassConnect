@@ -152,11 +152,13 @@ router.get('/batches', async (req, res) => {
 router.post('/batches', requireAdminOrOwnerApi, validate(createBatchSchema), async (req, res) => {
   try {
     const { name, description } = req.body;
+    const wa = String(req.body.whatsappLink || '').trim();
+    if (wa && !/^https:\/\/(chat\.whatsapp\.com|wa\.me)\//i.test(wa)) return res.status(400).json({ error: 'WhatsApp link must start with https://chat.whatsapp.com/' });
     const academicYear = req.body.academicYear || calculateCurrentAcademicYear();
     if (!name || name.trim() === '') return res.status(400).json({ error: 'Batch name is required' });
     const existing = await Batch.findOne({ name: name.trim(), academicYear });
     if (existing) return res.status(400).json({ error: 'Batch already exists' });
-    const newBatch = new Batch({ name: name.trim(), academicYear, description: description?.trim() || '', isActive: true });
+    const newBatch = new Batch({ name: name.trim(), academicYear, description: description?.trim() || '', whatsappLink: wa, isActive: true });
     await newBatch.save();
     await logAudit(req, { action: 'CREATE', entityType: 'Batch', entityId: newBatch._id, details: `Created batch: ${newBatch.name}`, academicYear , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
     res.json({ success: true, batch: newBatch });
@@ -168,12 +170,15 @@ router.post('/batches', requireAdminOrOwnerApi, validate(createBatchSchema), asy
 router.put('/batches/:id', requireAdminOrOwnerApi, async (req, res) => {
   try {
     const { name, description, isActive } = req.body;
+    const wa = req.body.whatsappLink === undefined ? undefined : String(req.body.whatsappLink || '').trim();
+    if (wa && !/^https:\/\/(chat\.whatsapp\.com|wa\.me)\//i.test(wa)) return res.status(400).json({ error: 'WhatsApp link must start with https://chat.whatsapp.com/' });
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Batch not found' });
     const batch = await Batch.findById(req.params.id);
     if (!batch) return res.status(404).json({ error: 'Batch not found' });
     if (name) batch.name = name.trim();
     if (description !== undefined) batch.description = description.trim();
     if (isActive !== undefined) batch.isActive = isActive;
+    if (wa !== undefined) batch.whatsappLink = wa;
     await batch.save();
     await logAudit(req, { action: 'UPDATE', entityType: 'Batch', entityId: batch._id, details: `Updated batch: ${batch.name}`, academicYear: batch.academicYear , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
     res.json({ success: true, batch });
@@ -231,8 +236,11 @@ router.get('/student_profile/:id', async (req, res) => {
       studentRank = rankIndex + 1;
     }
 
+    const { password: _pw, ...safeStudent } = student; // never send the stored password hash to the phone
+    const sid = require('../../utils/hashUtils').signId(student._id);
     res.json({
-      student,
+      student: safeStudent,
+      links: { report: `/public/report/${student._id}/${sid}`, feeSummary: `/public/fee-summary/${student._id}/${sid}` },
       recentFees,
       recentScores,
       attendancePercentage,
@@ -576,7 +584,9 @@ router.get('/tests', async (req, res) => {
   try {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
-    const tests = await Test.find({ batch: { $in: batchIds } }).populate('batch').sort({ testDate: -1 }).lean();
+    const rawTests = await Test.find({ batch: { $in: batchIds } }).populate('batch').sort({ testDate: -1 }).lean();
+    // htmlContent can be large: send a flag plus the signed-link token instead of every paper's HTML.
+    const tests = rawTests.map(({ htmlContent, ...t }) => ({ ...t, hasPaper: !!(t.questionPaper || htmlContent), sig: require('../../utils/hashUtils').signId(t._id), staffSig: require('../../utils/paperLock').staffSig(t._id) }));
     res.json({ tests });
   } catch (err) {
     res.status(500).json({ error: 'Error loading tests' });
@@ -1016,6 +1026,9 @@ router.post('/students/:id/toggle-active', requireAdminOrOwnerApi, async (req, r
 });
 
 // Edit/Delete Test
+// Lock / unlock a test's question paper for students (same rules as the website).
+router.post('/tests/:id/lock', require('../../middlewares/batchContext').loadBatches, (req, res, next) => { req.viewingYear = req.viewingYear || calculateCurrentAcademicYear(); next(); }, testController.processPaperLock);
+
 router.put('/tests/:id', async (req, res) => {
   try {
     const { subject, testDate, totalMarks } = req.body;
@@ -1137,6 +1150,7 @@ router.get('/bulk_attendance', async (req, res) => {
       students: students.map(s => ({
         studentId: s.studentId,
         studentName: s.studentName,
+        isActive: s.isActive !== false,
         batch: s.batch?._id || s.batch
       })),
       daysArray,

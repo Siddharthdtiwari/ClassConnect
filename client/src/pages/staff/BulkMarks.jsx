@@ -42,7 +42,7 @@ function BulkMarks(props) {
               <label className="tbtn" style={{cursor: "pointer"}}>Upload CSV<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" /></label>
             </div>
           </div>
-          <p className="text-xs text-theme-fdd mb-4">Every student against every test. Type in any cell, or copy a block from Excel and paste it into a cell (it fills right and down). Write <code>AB</code> for absent. A changed cell is outlined.</p>
+          <p className="text-xs text-theme-fdd mb-4">Every student against every test. Type in any cell, or copy a block from Excel and paste it into a cell (it fills right and down). A blank mark is shown as <code>AB</code> (absent): clear a cell, or type <code>AB</code>, to mark a student absent. A changed cell is outlined.</p>
 
           <div id="msg" className="mb-4 p-3 rounded-lg text-sm font-semibold border" role="status" aria-live="polite"></div>
           <div id="report" className="mb-4 p-3 rounded-lg text-xs font-semibold border border-theme-b" role="status"></div>

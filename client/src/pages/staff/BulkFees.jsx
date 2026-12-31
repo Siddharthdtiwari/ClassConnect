@@ -40,7 +40,7 @@ function BulkFees(props) {
               <div className="flex gap-3 flex-wrap items-center bg-theme-bgc/60 backdrop-blur-md p-3.5 rounded-xl border border-theme-bd">
                 <div className="flex flex-col sm:flex-none">
                   <label className="ctrl-label">Default Date</label>
-                  <input type="date" id="global-date" className="ctrl-input" defaultValue={String((new Date().toISOString().split('T')[0]) ?? "")} />
+                  <input type="date" id="global-date" className="ctrl-input" defaultValue={String((new Date(Date.now() + 19800000).toISOString().split('T')[0]) ?? "")} />
                 </div>
 
                 <div className="flex flex-col sm:flex-none">

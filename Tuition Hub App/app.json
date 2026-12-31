@@ -22,7 +22,10 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
     },
     "web": {
       "output": "static",
@@ -31,11 +34,17 @@
     "plugins": [
       "expo-router",
       [
+        "expo-notifications",
+        {
+          "color": "#7c3aed"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#F5F1FC",
           "android": {
-            "image": "./assets/images/splash-icon.png",
+            "image": "./assets/images/splash-blank.png",
             "imageWidth": 200
           },
           "dark": {
@@ -43,7 +52,8 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/withReleaseSigning.js"
     ],
     "experiments": {
       "typedRoutes": true,

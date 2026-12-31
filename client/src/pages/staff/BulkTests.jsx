@@ -30,12 +30,12 @@ function BulkTests(props) {
             <p className="dash-sub">Every test of the year · edit, add or delete · Academic year {viewingYear}</p>
           </header>
 
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="flex flex-wrap gap-2 mb-4 bt-toolbar">
             <input type="search" id="filter" className="tbtn" style={{color: "var(--fg)", minWidth: "200px", textTransform: "none"}} placeholder="Filter by name, subject or batch" aria-label="Filter tests" />
             <select id="batchFilter" className="tbtn" style={{color: "var(--fg)"}} aria-label="Filter by batch"><option value="">All batches</option></select>
-            <button type="button" className="tbtn" id="add1">+ New test</button>
+            <button type="button" className="tbtn solid" id="add1">+ New test</button>
             <button type="button" className="tbtn" id="add5">+ 5 new</button>
-            <button type="button" className="tbtn" id="dup">Copy last row</button>
+            <button type="button" className="tbtn" id="dup">Duplicate last row</button>
             <button type="button" className="tbtn" id="pasteToggle" aria-expanded="false">Paste from Excel</button>
             
           </div>
@@ -53,7 +53,7 @@ function BulkTests(props) {
 
           <div id="rows"></div>
 
-          <div className="mt-6 flex items-center gap-4 flex-wrap">
+          <div className="mt-6 flex items-center gap-4 flex-wrap bt-savebar">
             <button type="button" className="tbtn solid" id="save">Save changes</button>
             <span className="text-sm text-theme-fdd" id="count"></span>
           </div>

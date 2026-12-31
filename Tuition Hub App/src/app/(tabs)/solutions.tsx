@@ -7,11 +7,14 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { openSafeUrl } from '../../utils/safeLinking';
 import { ScreenHeader, IconButton, HeaderButton } from '../../components/ui';
+import { ScreenSkeleton } from '../../components/ui';
+import { notify } from '../../utils/notify';
 
 export default function SolutionsScreen() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadErr, setLoadErr] = useState(false);
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState<string | null>(null);
   const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
@@ -25,6 +28,7 @@ export default function SolutionsScreen() {
     try {
       const response = await fetch(`${SOLUTIONS_API_URL}/solutions`);
       const result = await response.json();
+      setLoadErr(false);
       if (result.success) {
         setData(result.data);
       } else {
@@ -32,7 +36,7 @@ export default function SolutionsScreen() {
       }
     } catch (err) {
       console.error('Failed to fetch solutions', err);
-      Alert.alert('Error', 'Could not load solutions right now');
+      setLoadErr(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -57,7 +61,7 @@ export default function SolutionsScreen() {
     }
   };
 
-  if (loading) return <View style={[styles.center, { backgroundColor: 'transparent' }]}><ActivityIndicator size="large" color={colors.p} /></View>;
+  if (loading) return <ScreenSkeleton />;
 
   // Filter, then group into playlists the way the web Solutions Hub does.
   const classes = [...new Set(data.map((s: any) => s.classLevel).filter(Boolean))].sort();
@@ -99,7 +103,7 @@ export default function SolutionsScreen() {
         <View style={styles.formatBadge}>
           <Text style={styles.formatText}>{sol.formatType}</Text>
         </View>
-        <TouchableOpacity onPress={() => openSolution(sol)} style={[styles.btn, { backgroundColor: '#822CFA' }]}>
+        <TouchableOpacity accessibilityRole="button" onPress={() => openSolution(sol)} style={[styles.btn, { backgroundColor: '#822CFA' }]}>
           <Text style={styles.btnText}>View Solution</Text>
         </TouchableOpacity>
       </View>
@@ -123,7 +127,7 @@ export default function SolutionsScreen() {
             placeholderTextColor={colors.fdd}
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setSearch('')}>
               <Ionicons name="close-circle" size={18} color={colors.fdd} />
             </TouchableOpacity>
           )}
@@ -132,12 +136,12 @@ export default function SolutionsScreen() {
         {/* Class filter */}
         {classes.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-            <TouchableOpacity onPress={() => setClassFilter(null)}
+            <TouchableOpacity accessibilityRole="button" onPress={() => setClassFilter(null)}
               style={[styles.filterPill, { borderColor: colors.b }, !classFilter && styles.filterPillActive]}>
               <Text style={[styles.filterPillText, { color: colors.fdd }, !classFilter && { color: '#fff' }]}>All Classes</Text>
             </TouchableOpacity>
             {classes.map((c: string) => (
-              <TouchableOpacity key={c} onPress={() => setClassFilter(classFilter === c ? null : c)}
+              <TouchableOpacity accessibilityRole="button" key={c} onPress={() => setClassFilter(classFilter === c ? null : c)}
                 style={[styles.filterPill, { borderColor: colors.b }, classFilter === c && styles.filterPillActive]}>
                 <Text style={[styles.filterPillText, { color: colors.fdd }, classFilter === c && { color: '#fff' }]}>Class {c}</Text>
               </TouchableOpacity>
@@ -148,12 +152,12 @@ export default function SolutionsScreen() {
         {/* Subject filter */}
         {subjects.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
-            <TouchableOpacity onPress={() => setSubjectFilter(null)}
+            <TouchableOpacity accessibilityRole="button" onPress={() => setSubjectFilter(null)}
               style={[styles.filterPill, { borderColor: colors.b }, !subjectFilter && styles.filterPillActive]}>
               <Text style={[styles.filterPillText, { color: colors.fdd }, !subjectFilter && { color: '#fff' }]}>All Subjects</Text>
             </TouchableOpacity>
             {subjects.map((s: string) => (
-              <TouchableOpacity key={s} onPress={() => setSubjectFilter(subjectFilter === s ? null : s)}
+              <TouchableOpacity accessibilityRole="button" key={s} onPress={() => setSubjectFilter(subjectFilter === s ? null : s)}
                 style={[styles.filterPill, { borderColor: colors.b }, subjectFilter === s && styles.filterPillActive]}>
                 <Text style={[styles.filterPillText, { color: colors.fdd }, subjectFilter === s && { color: '#fff' }]}>{s}</Text>
               </TouchableOpacity>
@@ -163,10 +167,10 @@ export default function SolutionsScreen() {
 
         <View style={styles.container}>
           {filtered.length === 0 ? (
-            <View style={{ alignItems: 'center', marginTop: 40, opacity: 0.5 }}>
+            <View style={{ alignItems: 'center', marginTop: 40, opacity: 0.6, paddingHorizontal: 24 }}>
               <Ionicons name="folder-open-outline" size={40} color={colors.fg} style={{ marginBottom: 10 }} />
               <Text style={{ fontFamily: 'SpaceMono_400Regular', color: colors.fg, fontSize: 13 }}>
-                {data.length === 0 ? 'No solutions available.' : 'No solutions match your search.'}
+                {loadErr && data.length === 0 ? 'Could not load solutions. Check your internet and pull down to try again.' : data.length === 0 ? 'No solutions available.' : 'No solutions match your search.'}
               </Text>
             </View>
           ) : (
@@ -197,7 +201,7 @@ const styles = StyleSheet.create({
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginHorizontal: 16, marginBottom: 12 },
   searchInput: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 14, padding: 0 },
   filterRow: { paddingHorizontal: 12, marginBottom: 10, flexGrow: 0 },
-  filterPill: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginHorizontal: 4 },
+  filterPill: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', marginHorizontal: 4 },
   filterPillActive: { backgroundColor: '#822CFA', borderColor: '#822CFA' },
   filterPillText: { fontFamily: 'SpaceMono_400Regular', fontSize: 12 },
   playlistHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginBottom: 10, paddingHorizontal: 4 },
@@ -206,10 +210,10 @@ const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardTitle: { fontFamily: 'Inter_700Bold', fontSize: 16, marginBottom: 4 },
-  cardSub: { fontFamily: 'SpaceMono_400Regular', fontSize: 12 },
+  cardSub: { fontFamily: 'SpaceMono_400Regular', fontSize: 12, flexShrink: 1 },
   chapterText: { fontFamily: 'SpaceMono_400Regular', fontSize: 11, marginTop: 8 },
   formatBadge: { backgroundColor: 'rgba(130, 44, 250, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(130, 44, 250, 0.3)' },
   formatText: { fontFamily: 'SpaceMono_700Bold', fontSize: 10, color: '#822CFA' },
-  btn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  btn: { paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderRadius: 10 },
   btnText: { fontFamily: 'SpaceMono_700Bold', fontSize: 12, color: '#fff' }
 });

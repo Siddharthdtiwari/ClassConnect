@@ -236,6 +236,11 @@ const handlePublicTest = async (req, res) => {
       return renderError(req, res, 404, 'Question paper not found for this test.');
     }
 
+    const lock = require('../utils/paperLock');
+    if (lock.isLocked(test) && !lock.isStaffSig(testId, req.query.s)) {
+      return renderError(req, res, 403, `This question paper opens on ${lock.istText(test.paperUnlockAt)} (IST). Please come back then.`);
+    }
+
     return res.render('teacher/view_paper', { test });
   } catch (err) {
     console.error('Error serving public test:', err);

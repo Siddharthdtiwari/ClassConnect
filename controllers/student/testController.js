@@ -24,7 +24,9 @@ exports.renderTestScore = async (req, res) => {
         percentage: score.percentage,
         subject: score.testId?.subject,
         total: score.testId?.totalMarks || 100,
-        questionPaper: score.testId?.questionPaper || "",
+        questionPaper: require('../../utils/paperLock').isLocked(score.testId) ? "" : (score.testId?.questionPaper || ""),
+        locked: require('../../utils/paperLock').isLocked(score.testId),
+        unlocksAt: score.testId?.paperUnlockAt || null,
       });
     });
     const studentBatchName = req.user.batch ? req.user.batch.name : 'Unknown';
@@ -47,7 +49,7 @@ exports.renderTakeTest = async (req, res) => {
     if (subject !== "overall") {
       query.subject = subject;
     }
-    const tests = await Test.find(query).lean();
+    const tests = (await Test.find(query).lean()).map(require('../../utils/paperLock').maskIfLocked);
     res.render("student/take_test", { tests, studentStandard: studentBatchName, subject });
   } catch (err) {
     console.error(err);
@@ -61,6 +63,9 @@ exports.renderViewPaper = async (req, res) => {
     const test = await Test.findById(req.params.id);
     if (!test || (!test.htmlContent && !test.questionPaper)) {
       return renderError(req, res, 404, "Paper not found");
+    }
+    if (require('../../utils/paperLock').isLocked(test)) {
+      return renderError(req, res, 403, `This question paper opens on ${require('../../utils/paperLock').istText(test.paperUnlockAt)} (IST).`);
     }
     // Reuse teacher's view_paper since it has no teacher-specific layout
     res.render("teacher/view_paper", { test });

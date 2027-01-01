@@ -44,6 +44,23 @@ export default function Notices() {
   }, [allBatches, allStudents, find]);
   const isOpen = (id) => !!find.trim() || openB.includes(id);
   const toggle = (list, set, id) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  // Ticking a whole batch covers all its students. Unticking one of them leaves the other students of that batch ticked.
+  const toggleBatch = (b, all) => {
+    if (batches.includes(b._id)) { setBatches(batches.filter((x) => x !== b._id)); return; }
+    setBatches([...batches, b._id]);
+    setStudents(students.filter((id) => !all.some((s) => s._id === id)));
+  };
+  const toggleStudent = (s, b, all) => {
+    if (batches.includes(b._id)) {
+      setBatches(batches.filter((x) => x !== b._id));
+      setStudents([...students.filter((id) => !all.some((x) => x._id === id)), ...all.filter((x) => x._id !== s._id).map((x) => x._id)]);
+      return;
+    }
+    const on = students.includes(s._id);
+    const next = on ? students.filter((x) => x !== s._id) : [...students, s._id];
+    if (!on && all.every((x) => next.includes(x._id))) { setBatches([...batches, b._id]); setStudents(next.filter((id) => !all.some((x) => x._id === id))); }
+    else setStudents(next);
+  };
 
   const send = async (e) => {
     e.preventDefault();
@@ -108,15 +125,15 @@ export default function Notices() {
                                 <span className="font-semibold break-words">{b.name}</span>
                                 <span className="font-mono text-xs text-theme-fdd">{all.length} student{all.length === 1 ? "" : "s"}{some ? ` · ${all.filter((s) => students.includes(s._id)).length} ticked` : ""}</span>
                               </button>
-                              <input type="checkbox" style={cb} aria-label={`Whole batch ${b.name}`} checked={whole} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => toggle(batches, setBatches, b._id)} />
+                              <input type="checkbox" style={cb} aria-label={`Whole batch ${b.name}`} checked={whole} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => toggleBatch(b, all)} />
                             </div>
                             {open && (
                               <div style={{ background: "var(--bg2)" }}>
                                 {match.length === 0 ? <p className="px-10 py-3 text-sm text-theme-fdd">No students in this batch.</p> : match.map((s) => (
-                                  <label key={s._id} className="flex items-center gap-3 pl-10 pr-3 border-t border-theme-b cursor-pointer" style={{ minHeight: 46, opacity: whole ? 0.55 : 1 }}>
+                                  <label key={s._id} className="flex items-center gap-3 pl-10 pr-3 border-t border-theme-b cursor-pointer" style={{ minHeight: 46 }}>
                                     <span className="flex-1 break-words">{s.studentName}</span>
                                     <span className="font-mono text-xs text-theme-fdd">{s.studentId}</span>
-                                    <input type="checkbox" style={cb} checked={whole || students.includes(s._id)} disabled={whole} onChange={() => toggle(students, setStudents, s._id)} />
+                                    <input type="checkbox" style={cb} checked={whole || students.includes(s._id)} onChange={() => toggleStudent(s, b, all)} />
                                   </label>
                                 ))}
                               </div>

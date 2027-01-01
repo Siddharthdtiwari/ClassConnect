@@ -14,10 +14,14 @@ export function Spinner({ label = "Loading" }) {
 }
 
 export function ErrorBox({ error, onRetry }) {
+  // A permission error will not go away by trying again, so only offer that for other failures.
+  const denied = error?.status === 403;
   return (
-    <div className="card border-[var(--rt)]/40" role="alert">
-      <p className="font-semibold text-theme-rt">{error?.message || "Something went wrong."}</p>
-      {onRetry && <button className="btn mt-3" onClick={onRetry}>Try again</button>}
+    <div role="alert" className="glass-card rounded-2xl p-6 sm:p-8 max-w-xl mx-auto text-center" style={{ border: "1px solid rgba(220,38,38,.3)" }}>
+      <div className="font-unbounded font-bold text-lg mb-2" style={{ color: "var(--rt, #dc2626)" }}>{denied ? "No access" : "Something went wrong"}</div>
+      <p className="text-sm text-theme-fd">{error?.message || "Something went wrong."}</p>
+      {onRetry && !denied && <button type="button" className="btn-solid-purple mt-5 text-xs font-bold uppercase tracking-wider" style={{ minHeight: 44 }} onClick={onRetry}>Try again</button>}
+      {denied && <a href="/staff" className="btn-outline-purple inline-block mt-5 text-xs font-bold uppercase tracking-wider" style={{ minHeight: 44 }}>Back to dashboard</a>}
     </div>
   );
 }

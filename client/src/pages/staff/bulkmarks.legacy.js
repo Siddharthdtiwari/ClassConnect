@@ -23,6 +23,9 @@
       } catch { show('Could not load marks.', false); }
     };
 
+    // Opens on "All batches" (the default choice) without having to pick it first.
+    if ($('batch').value) $('batch').onchange();
+
     // One column per test. In "All batches" mode tests with the same name and subject share a column.
     function buildCols() {
       const all = batchId === 'all', cols = [], idx = {};

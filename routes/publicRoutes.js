@@ -17,6 +17,37 @@ const { verifySignature } = require('../utils/hashUtils');
 const { renderError } = require("../utils/renderError");
 const { ensureDBConnection } = require("../middlewares/auth");
 
+// Link previews. When someone shares one of these links in WhatsApp, Telegram, Facebook and so on, the app that
+// builds the preview card fetches it first. A receipt or report is a PDF, so there is no page to read a title or
+// picture from. Those preview bots get a tiny page with generic Tuition Hub text and the logo image instead.
+// It holds no student, fee or marks details, and a real person opening the link gets the normal PDF or page.
+const PREVIEW_BOT = /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|Applebot|Googlebot|bingbot|Pinterest|vkShare|Signal/i;
+const PREVIEW_COPY = [
+  [/^\/public\/receipt\//, "Fee receipt", "Fee payment receipt from Tuition Hub, Marol, Andheri East. Tap to open the PDF."],
+  [/^\/public\/fee-summary\//, "Fee summary", "Fee summary from Tuition Hub, Marol, Andheri East. Tap to open the PDF."],
+  [/^\/public\/report\//, "Student report card", "Progress report from Tuition Hub, Marol, Andheri East. Tap to open the PDF."],
+  [/^\/public\/test\//, "Question paper", "Class test question paper from Tuition Hub, Marol, Andheri East."],
+];
+const escAttr = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[ch]));
+router.use((req, res, next) => {
+  if (req.method !== "GET" || !PREVIEW_BOT.test(req.get("user-agent") || "")) return next();
+  const hit = PREVIEW_COPY.find(([re]) => re.test(req.path));
+  if (!hit) return next();
+  const base = "https://tuitionhub.vercel.app";
+  const title = hit[1] + " | Tuition Hub";
+  const url = base + req.originalUrl.split("?")[0];
+  const image = base + "/images/og/home.jpg";
+  res.set("Cache-Control", "public, max-age=3600");
+  res.type("html").send("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + escAttr(title) + "</title>" +
+    "<meta name=\"robots\" content=\"noindex\">" +
+    "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Tuition Hub\">" +
+    "<meta property=\"og:title\" content=\"" + escAttr(title) + "\"><meta property=\"og:description\" content=\"" + escAttr(hit[2]) + "\">" +
+    "<meta property=\"og:url\" content=\"" + escAttr(url) + "\"><meta property=\"og:image\" content=\"" + image + "\">" +
+    "<meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\">" +
+    "<meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\"" + escAttr(title) + "\">" +
+    "<meta name=\"twitter:image\" content=\"" + image + "\"></head><body><p>" + escAttr(hit[2]) + "</p></body></html>");
+});
+
 // Every other route file in this app guards against a cold/dropped MongoDB
 // connection on Vercel's serverless deployment -- this one, being the only
 // unauthenticated/external-facing set of routes (WhatsApp/email links clicked

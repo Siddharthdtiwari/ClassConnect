@@ -13,7 +13,7 @@ const TASK = 'tuition-hub-check-updates';
 export const DEFAULT_HOURS = [12, 21]; // 12 noon and 9 pm, phone's local time; the student can change them in More > Notifications
 const OPEN_THROTTLE_MS = 15 * 60 * 1000; // opening the app checks too, but not more than every 15 minutes
 
-const K = { since: 'upd_since', slot: 'upd_slot', last: 'upd_last', ids: 'upd_ids', hours: 'upd_hours' };
+const K = { diag: 'upd_diag', since: 'upd_since', slot: 'upd_slot', last: 'upd_last', ids: 'upd_ids', hours: 'upd_hours' };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -70,22 +70,35 @@ export function formatHour(h: number) {
   return `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+// What the last check did, shown in More > Notifications, so a quiet background run can be explained.
+async function diag(reason: string, outcome: string) {
+  console.log('[updates]', reason, outcome);
+  let list: any[] = [];
+  try { const old = JSON.parse((await get(K.diag)) || '[]'); list = Array.isArray(old) ? old : [old]; } catch { /* start fresh */ }
+  await set(K.diag, JSON.stringify([{ at: Date.now(), reason, outcome }, ...list].slice(0, 8)));
+}
+export async function getDiag(): Promise<{ at: number; reason: string; outcome: string }[]> {
+  try { const d = JSON.parse((await get(K.diag)) || '[]'); return Array.isArray(d) ? d : [d]; } catch { return []; }
+}
+
 export async function checkUpdates(reason: 'background' | 'open' | 'now') {
+  if (reason !== 'background') await diag(reason, 'started');
   try {
     const role = await roleOf();
-    if (Platform.OS === 'web' || !role) return;
+    if (Platform.OS === 'web' || !role) { if (reason !== 'background') await diag(reason, 'skipped: not signed in'); return; }
     const now = Date.now();
     const slot = currentSlot(await getHours());
     if (reason === 'background') {
-      if (!slot || (await get(K.slot)) === slot) return; // nothing due: no network call at all
+      if (!slot || (await get(K.slot)) === slot) { return; } // nothing due: no network call at all
     } else if (reason === 'open') {
       const last = Number((await get(K.last)) || 0);
-      if (now - last < OPEN_THROTTLE_MS) return;
+      if (now - last < OPEN_THROTTLE_MS) { await diag(reason, 'skipped: checked less than 15 minutes ago'); return; }
     }
     let apiItems: any[] = [];
-    if (role === 'student') {
+    {
+      // Students: fees received, attendance, new tests and materials, notices. Staff: fees paid online and the attendance reminder.
       const since = await get(K.since);
-      const res = await client.get('/student/updates', { params: since ? { since } : {}, timeout: 20000 });
+      const res = await client.get(role === 'student' ? '/student/updates' : '/teacher/updates', { params: since ? { since } : {}, timeout: 20000 });
       if (res.data?.now) await set(K.since, String(res.data.now));
       apiItems = res.data?.items || [];
     }
@@ -97,15 +110,17 @@ export async function checkUpdates(reason: 'background' | 'open' | 'now') {
     let seen: string[] = [];
     try { seen = JSON.parse((await get(K.ids)) || '[]'); } catch { /* ignore */ }
     const fresh = apiItems.filter((i: any) => !seen.includes(i.id));
-    if (!fresh.length) return;
+    if (!fresh.length) { await diag(reason, 'checked: nothing new'); return; }
     const perm = await Notifications.getPermissionsAsync();
-    if (perm.status === 'granted') {
-      for (const i of fresh) {
-        await Notifications.scheduleNotificationAsync({ content: { title: i.title, body: i.body, data: { screen: i.screen } }, trigger: null });
-      }
+    // Notifications switched off: keep the items unseen so they show as soon as they are switched on again.
+    if (perm.status !== 'granted') { await diag(reason, 'found ' + fresh.length + ' new, but notifications are switched off for the app'); return; }
+    for (const i of fresh) {
+      await Notifications.scheduleNotificationAsync({ content: { title: i.title, body: i.body, data: { screen: i.screen } }, trigger: null });
     }
     await set(K.ids, JSON.stringify([...fresh.map((i: any) => i.id), ...seen].slice(0, 40)));
-  } catch {
+    await diag(reason, 'showed ' + fresh.length + ' notification' + (fresh.length === 1 ? '' : 's'));
+  } catch (e: any) {
+    await diag(reason, 'error: ' + String(e?.message || e).slice(0, 120));
     // offline or server error: try again at the next wake-up
   }
 }

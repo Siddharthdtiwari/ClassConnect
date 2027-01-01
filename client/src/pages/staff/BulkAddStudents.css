@@ -92,3 +92,9 @@
     }
   
 }
+
+/* Phone: keep the CSV box and the buttons inside their card */
+.stat-card, .stat-card > *, #csv-file, #preview-btn { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) {
+  #csv-file { width: 100%; }
+}

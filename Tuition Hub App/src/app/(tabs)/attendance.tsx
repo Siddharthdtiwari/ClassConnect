@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sortStudentsByBatchAndId } from '../../utils/sortStudents';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
@@ -92,9 +93,21 @@ export default function AttendanceScreen() {
 
   useEffect(() => { fetchAttendance(); }, []);
 
+  // The day being marked. Starts on today; the arrows above the list step to earlier / later days (same as the website).
+  const [markDate, setMarkDate] = useState(localDateKey(new Date()));
+  const todayKeyNow = localDateKey(new Date());
+  const shiftMarkDate = (delta: number) => {
+    const [y, m, d] = markDate.split('-').map(Number);
+    setMarkDate(localDateKey(new Date(y, m - 1, d + delta)));
+  };
+  const markDateLabel = (() => {
+    const [y, m, d] = markDate.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  })();
+
   useEffect(() => {
     if (user?.role === 'teacher' && selectedBatch) {
-      const today = localDateKey(new Date());
+      const today = markDate;
       const todayAttendance = existingAttendance[today] || {};
       const marks: Record<string, 'P' | 'A' | 'H' | null> = {};
       // Same as the website: everyone starts as Present, so only absentees need a tap.
@@ -103,7 +116,7 @@ export default function AttendanceScreen() {
       });
       setAttendanceMarks(marks);
     }
-  }, [selectedBatch, existingAttendance]);
+  }, [selectedBatch, existingAttendance, markDate]);
 
   const inBatch = (s: any) => selectedBatch === 'ALL' || (typeof s.batch === 'object' ? s.batch?._id : s.batch) === selectedBatch;
   const inSelected = (s: any) => inBatch(s) && (sessionFilter === 'All' || (s.session || 'NA') === sessionFilter);
@@ -126,7 +139,7 @@ export default function AttendanceScreen() {
     const records: { studentId: string; status: any }[] = Object.entries(attendanceMarks)
       .filter(([_, status]) => status !== null)
       .map(([studentId, status]) => ({ studentId, status }));
-    const todayKey = localDateKey(new Date());
+    const todayKey = markDate;
     const already = existingAttendance[todayKey] || {};
     const realCount = records.length;
     inactive.filter(inSelected).forEach((s: any) => { if (!already[s.studentId]) records.push({ studentId: s.studentId, status: 'A' }); });
@@ -138,7 +151,7 @@ export default function AttendanceScreen() {
 
     setSaving(true);
     try {
-      const today = localDateKey(new Date());
+      const today = markDate;
       await client.post('/teacher/attendance', {
         date: today,
         records,
@@ -251,7 +264,8 @@ export default function AttendanceScreen() {
     );
   }
 
-  const batchStudents = students.filter(inSelected);
+  // Batch by batch (5th, 6th ... 10th), then students by ID: same order as the website.
+  const batchStudents = students.filter(inSelected).sort(sortStudentsByBatchAndId);
   const shownIds = new Set(batchStudents.map((s: any) => s.studentId));
   const shownMarks = Object.entries(attendanceMarks).filter(([id]) => shownIds.has(id)).map(([, v]) => v);
   const presentCount = shownMarks.filter(v => v === 'P').length;
@@ -278,6 +292,19 @@ export default function AttendanceScreen() {
           </View>}
         />
         <ActionRow items={[{ icon: 'grid-outline', label: 'Bulk entry', onPress: () => router.push('/bulk_attendance' as any) }, { icon: 'calendar-outline', label: 'Full grid', onPress: () => setShowGrid(true) }, { icon: 'mail-outline', label: emailing ? 'Sending...' : 'Email report', onPress: () => { if (!emailing) sendAttendanceEmails(); } }]} />
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginBottom: 12, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.b, backgroundColor: colors.bgc }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous day" onPress={() => shiftMarkDate(-1)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="chevron-back" size={22} color={colors.pt} />
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go to today" disabled={markDate === todayKeyNow} onPress={() => setMarkDate(todayKeyNow)} style={{ flex: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 13, color: colors.fg }} numberOfLines={1}>{markDateLabel}</Text>
+            <Text style={{ fontFamily: 'SpaceMono_400Regular', fontSize: 10, letterSpacing: 1, color: markDate === todayKeyNow ? colors.gt : colors.pt }}>{markDate === todayKeyNow ? 'TODAY' : markDate > todayKeyNow ? 'UPCOMING · TAP FOR TODAY' : 'EARLIER DAY · TAP FOR TODAY'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Next day" onPress={() => shiftMarkDate(1)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="chevron-forward" size={22} color={colors.pt} />
+          </TouchableOpacity>
+        </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ paddingHorizontal: 12, marginBottom: 16 }}>
           <TouchableOpacity accessibilityRole="button"
@@ -330,8 +357,11 @@ export default function AttendanceScreen() {
         ) : (
           batchStudents.map((student, index) => {
             const mark = attendanceMarks[student.studentId];
+            const showBatchHead = selectedBatch === 'ALL' && (index === 0 || batchStudents[index - 1]?.batch?.name !== student.batch?.name);
             return (
-              <GlassCard key={index} style={styles.studentCard}>
+              <React.Fragment key={index}>
+              {showBatchHead ? <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 12, letterSpacing: 1.5, color: colors.pt, marginHorizontal: 20, marginTop: index === 0 ? 0 : 14, marginBottom: 6 }}>{String(student.batch?.name || 'NO BATCH').toUpperCase()}</Text> : null}
+              <GlassCard style={styles.studentCard}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.studentName, { color: colors.fg }]} numberOfLines={2}>{student.studentName}</Text>
                   <Text style={[styles.studentMeta, { color: colors.fdd }]}>{student.studentId}{selectedBatch === 'ALL' && student.batch?.name ? `  ·  ${student.batch.name}` : ''}</Text>
@@ -363,6 +393,7 @@ export default function AttendanceScreen() {
                   </TouchableOpacity>
                 </View>
               </GlassCard>
+              </React.Fragment>
             );
           })
         )}

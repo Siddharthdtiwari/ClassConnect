@@ -46,6 +46,7 @@ export default function MoreScreen() {
     { icon: 'calendar-number-outline' as const, title: 'Detailed Attendance', subtitle: 'Days present per student', route: '/(tabs)/attendance_detail' },
     { icon: 'documents-outline' as const, title: 'Bulk Tests', subtitle: 'Create many tests at once', route: '/(tabs)/bulk_tests' },
     { icon: 'people-circle-outline' as const, title: 'Bulk Add Students', subtitle: 'Add many students at once', route: '/(tabs)/bulk_students' },
+    { icon: 'notifications-outline' as const, title: 'Notifications', subtitle: `Checked at ${formatHour(nh.hours[0])} and ${formatHour(nh.hours[1])}`, route: 'action:notification-times' },
   ];
 
   const { isManager } = useStaffRole();

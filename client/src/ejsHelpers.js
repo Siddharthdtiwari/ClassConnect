@@ -6,8 +6,11 @@ export const safeHref = (v) => { const t = String(v ?? "").trim(); return /^http
 export const inr = (n) => Number(n || 0).toLocaleString("en-IN");
 
 export function copyToClipboard(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => alert('Link copied'));
-  window.prompt('Copy this link', text);
+  const manual = () => window.prompt('Copy this link', text);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => alert('Link copied'), manual);
+  }
+  manual();
 }
 
 // Razorpay's checkout script, loaded the first time someone pays.

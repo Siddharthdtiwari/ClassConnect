@@ -34,7 +34,7 @@ function BulkAttendance(props) {
                 </Link>
                 <h1 className="dash-greeting m-0" style={{marginBottom: "0"}}>Bulk <span style={{color: "var(--pt)"}}>Attendance</span></h1>
               </div>
-              <p className="dash-sub">Double-click cells to cycle status: <span className="text-brand-green font-bold">P</span> &rarr; <span className="text-brand-red font-bold">A</span> &rarr; <span className="text-brand-purple font-bold">H</span></p>
+              <p className="dash-sub">Tap a cell to cycle status: <span className="text-brand-green font-bold">P</span> &rarr; <span className="text-brand-red font-bold">A</span> &rarr; <span className="text-brand-purple font-bold">H</span></p>
             </div>
 
             
@@ -102,7 +102,7 @@ function BulkAttendance(props) {
                     </td>
 
                     {daysArray.map((date, _i) => { const cellKey = `${student.studentId}|${student.batch ? student.batch._id : student.batch}`; const status = (attendanceMap[date] && attendanceMap[date][cellKey]) ? attendanceMap[date][cellKey] : ''; let statusClass = 'status-empty'; if(status === 'P') statusClass = 'status-P'; if(status === 'A') statusClass = 'status-A'; if(status === 'H') statusClass = 'status-H'; return (<Fragment key={_i}>
-                    <td className={`status-cell ${statusClass} border-r border-theme-bd`} data-date={String((date) ?? "")} data-student={String((student.studentId) ?? "")} data-batch={String((student.batch._id || student.batch) ?? "")} data-status={String((status) ?? "")} ondblclick="cycleStatus(this)">
+                    <td className={`status-cell ${statusClass} border-r border-theme-bd`} data-date={String((date) ?? "")} data-student={String((student.studentId) ?? "")} data-batch={String((student.batch._id || student.batch) ?? "")} data-status={String((status) ?? "")} onClick={(event) => { cycleStatus(event.currentTarget) }}>
                       {status || '-'}
                     </td>
                     </Fragment>); })}

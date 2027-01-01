@@ -82,6 +82,23 @@ export default function NoticesScreen() {
     }).filter((g) => !q || g.match.length > 0);
   }, [batches, students, find]);
   const flip = (arr: string[], set: (v: string[]) => void, id: string) => set(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
+  // Ticking a whole batch covers all its students; unticking one of them leaves the rest of that batch ticked.
+  const flipBatch = (bid: string, all: any[]) => {
+    if (pickB.includes(bid)) { setPickB(pickB.filter((x) => x !== bid)); return; }
+    setPickB([...pickB, bid]);
+    setPickS(pickS.filter((id) => !all.some((x) => x._id === id)));
+  };
+  const flipStudent = (sid: string, bid: string, all: any[]) => {
+    if (pickB.includes(bid)) {
+      setPickB(pickB.filter((x) => x !== bid));
+      setPickS([...pickS.filter((id) => !all.some((x) => x._id === id)), ...all.filter((x) => x._id !== sid).map((x) => x._id)]);
+      return;
+    }
+    const on = pickS.includes(sid);
+    const next = on ? pickS.filter((x) => x !== sid) : [...pickS, sid];
+    if (!on && all.every((x) => next.includes(x._id))) { setPickB([...pickB, bid]); setPickS(next.filter((id) => !all.some((x) => x._id === id))); }
+    else setPickS(next);
+  };
 
   const open = () => { setTitle(''); setMessage(''); setToAll(true); setPickB([]); setPickS([]); setFind(''); setDays(14); setShow(true); };
   const ready = title.trim() && message.trim() && (toAll || pickB.length || pickS.length);
@@ -166,10 +183,10 @@ export default function NoticesScreen() {
                 return (
                   <View key={b._id}>
                     <PickRow label={b.name} sub={`${all.length} student${all.length === 1 ? '' : 's'}${ticked && !whole ? ` · ${ticked} ticked` : ''}`} strong on={whole} partial={!whole && ticked > 0}
-                      expanded={open} onExpand={() => setOpenB(openB.includes(b._id) ? openB.filter((x) => x !== b._id) : [...openB, b._id])} onToggle={() => flip(pickB, setPickB, b._id)}
+                      expanded={open} onExpand={() => setOpenB(openB.includes(b._id) ? openB.filter((x) => x !== b._id) : [...openB, b._id])} onToggle={() => flipBatch(b._id, all)}
                       last={gi === groups.length - 1 && !open} />
                     {open ? match.map((x, i) => (
-                      <PickRow key={x._id} indent label={x.studentName} sub={x.studentId} on={whole || pickS.includes(x._id)} disabled={whole} onToggle={() => flip(pickS, setPickS, x._id)} last={gi === groups.length - 1 && i === match.length - 1} />
+                      <PickRow key={x._id} indent label={x.studentName} sub={x.studentId} on={whole || pickS.includes(x._id)} onToggle={() => flipStudent(x._id, b._id, all)} last={gi === groups.length - 1 && i === match.length - 1} />
                     )) : null}
                   </View>
                 );

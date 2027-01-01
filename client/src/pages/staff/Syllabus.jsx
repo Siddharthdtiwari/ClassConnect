@@ -62,7 +62,7 @@ function Syllabus(props) {
             
             <div className="mb-6 flex gap-4 text-xs font-mono font-bold text-theme-fdd uppercase">
               <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-theme-bg2 border border-theme-bd"></div> Incomplete (Default)</div>
-              <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-emerald-500"></div> Completed (Double Click)</div>
+              <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-emerald-500"></div> Completed (double-click, or tap on a phone)</div>
             </div>
 
             

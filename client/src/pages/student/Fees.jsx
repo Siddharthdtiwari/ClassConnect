@@ -17,21 +17,23 @@ function Fees(props) {
   const payableCount = dueMonthsCount + aheadMonthsCount;
   const [amount, setAmount] = useState(dueMonthsCount > 0 ? totalDue : monthlyFee);
   const [paying, setPaying] = useState(false);
-  async function pay(e) {
+  // forAmount: pay exactly this many rupees (the Pay now button on a month card); otherwise the amount chosen in the box on the left.
+  async function pay(e, forAmount) {
     e.preventDefault();
+    const amt = forAmount != null ? forAmount : amount;
     setPaying(true);
     const done = () => setPaying(false);
     try {
       await loadRazorpay();
       let order;
-      try { order = await api.post('/student-web/fees/create-order', { amount: String(amount) }); }
+      try { order = await api.post('/student-web/fees/create-order', { amount: String(amt) }); }
       catch (err) { alert(err.message || 'Failed to create payment order. Please try again.'); return done(); }
       const rzp = new window.Razorpay({
         key: razorpayKeyId, amount: order.amount, currency: order.currency, name: 'TUITION HUB Education Center',
         description: 'Monthly Fee Payment', image: '/images/logo.png', order_id: order.id,
         handler: async (r) => {
           try {
-            const result = await api.post('/student-web/fees/verify-payment', { razorpay_order_id: r.razorpay_order_id, razorpay_payment_id: r.razorpay_payment_id, razorpay_signature: r.razorpay_signature, amount: String(amount) });
+            const result = await api.post('/student-web/fees/verify-payment', { razorpay_order_id: r.razorpay_order_id, razorpay_payment_id: r.razorpay_payment_id, razorpay_signature: r.razorpay_signature, amount: String(amt) });
             if (result.status === 'success') { alert('Payment successful!'); nav('/student'); }
             else if (result.status === 'pending') { alert(result.message || 'Your payment was received and is being recorded. Please check your fee page shortly.'); props.reload(); done(); }
             else { alert('Payment verification failed. Please contact support.'); done(); }
@@ -218,6 +220,19 @@ function Fees(props) {
                 <span className={`px-3 py-1 text-[10px] font-mono uppercase tracking-widest font-bold rounded-full ${f.status === 'Paid' ? 'status-paid' : f.status === 'Due' ? 'status-due' : 'status-upcoming'}`}>
                   {f.status}
                 </span>
+                {((f.status === "Due" || f.status === "Not Yet Due") && monthlyFee > 0) ? (() => {
+                  // The centre records months earliest-first, so paying this card also settles the unpaid months before it.
+                  const k = feesByMonth.slice(0, _i + 1).filter((x) => x.status === "Due" || x.status === "Not Yet Due").length;
+                  const total = k * monthlyFee;
+                  return (
+                    <div className="flex flex-col items-end gap-1">
+                      <button type="button" className="receipt-btn" disabled={paying} onClick={(e) => pay(e, total)} aria-label={`Pay ₹${total} now for ${f.month}`}>
+                        {paying ? "Processing..." : `Pay ₹${total.toLocaleString("en-IN")} now`}
+                      </button>
+                      {k > 1 ? <span className="text-[10px] font-mono uppercase tracking-widest text-theme-fdd text-right">Covers {k} months, up to {f.month}</span> : null}
+                    </div>
+                  );
+                })() : null}
               </div>
             </div>
             </Fragment>); })}

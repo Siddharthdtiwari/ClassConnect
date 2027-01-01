@@ -104,13 +104,13 @@ function Attendance(props) {
         
         <div className="lg:col-span-2">
           
-          <div className="flex items-center justify-between mb-8 bg-theme-bgc border border-theme-b px-6 py-4 rounded-2xl">
+          <div className="flex items-center justify-between mb-8 bg-theme-bgc border border-theme-b px-3 sm:px-6 py-4 rounded-2xl gap-2">
             <button id="prev-month" className="month-nav-btn">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path>
               </svg>
             </button>
-            <h2 id="month-year" className="text-base whitespace-nowrap sm:text-2xl font-unbounded font-extrabold text-theme-fg uppercase tracking-wide"></h2>
+            <h2 id="month-year" className="text-sm min-w-0 whitespace-nowrap sm:text-2xl font-unbounded font-extrabold text-theme-fg uppercase tracking-wide"></h2>
             <button id="next-month" className="month-nav-btn">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"></path>

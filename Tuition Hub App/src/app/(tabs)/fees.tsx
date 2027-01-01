@@ -11,6 +11,7 @@ import PremiumButton from '../../components/PremiumButton';
 import GlassInput from '../../components/GlassInput';
 import { useTheme } from '../../context/ThemeContext';
 import { openSafeUrl } from '../../utils/safeLinking';
+import { sortStudentsByBatchAndId } from '../../utils/sortStudents';
 import { ScreenHeader, Hero, Pill, IconButton, ActionRow, RowIcon, EmptyState } from '../../components/ui';
 import { swrGet } from '../../api/cache';
 import { ScreenSkeleton } from '../../components/ui';
@@ -37,9 +38,15 @@ export default function FeesScreen() {
   const [feeYear, setFeeYear] = useState(String(new Date().getFullYear()));
   const [feeAmount, setFeeAmount] = useState('');
   const [feeMethod, setFeeMethod] = useState('Cash');
+  // The centre's year runs May to April: May-December belong to the year it started in, January-April to the next.
+  const yearForMonth = (m: string) => { const n = new Date(); const start = n.getMonth() >= 4 ? n.getFullYear() : n.getFullYear() - 1; return months.indexOf(m) < 8 ? start : start + 1; };
+  const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const [feeDate, setFeeDate] = useState(isoDay(new Date())); // date the money was received (YYYY-MM-DD)
+  const [feeNA, setFeeNA] = useState(false); // record the month as "not applicable" instead of a payment
   const [saving, setSaving] = useState(false);
   const [batches, setBatches] = useState<any[]>([]);
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
+  const [feeFilter, setFeeFilter] = useState<'all' | 'due' | 'clear'>('all');
 
   // Defaulters & PDF state
   const [showDefaulters, setShowDefaulters] = useState(false);
@@ -82,12 +89,33 @@ export default function FeesScreen() {
     setFeeMonth(months.includes(thisMonth) ? thisMonth : '');
     setFeeYear(String(new Date().getFullYear()));
     setFeeMethod('Cash');
+    setFeeDate(isoDay(new Date()));
+    setFeeNA(false); setNaReason('');
+    if (!naReasons.length) client.get('/staff/fees').then((r: any) => setNaReasons(r.data?.naReasons || [])).catch(() => {});
     setShowModal(true);
   };
 
   const recordPayment = async () => {
-    if (!feeMonth || !feeAmount || !feeYear) {
+    if (feeNA) {
+      if (!feeMonth) { notify('Error', 'Pick the month.'); return; }
+      if (!naReason.trim()) { notify('Reason needed', 'Pick or type why this month is not applicable.'); return; }
+      setSaving(true);
+      try {
+        await client.post('/staff/fees/month-na', { studentId: selectedStudent._id, month: feeMonth, action: 'mark', reason: naReason.trim() });
+        notify('Done', `${feeMonth} marked not applicable for ${selectedStudent.studentName}.`);
+        setShowModal(false); setRefreshing(true); fetchFees();
+      } catch (err: any) {
+        notify('Error', err.response?.data?.error || 'Could not mark the month.');
+      } finally { setSaving(false); }
+      return;
+    }
+    if (!feeMonth || !feeAmount) {
       notify('Error', 'Please fill in all fields.');
+      return;
+    }
+    const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(feeDate) ? new Date(feeDate + 'T12:00:00') : null;
+    if (!paidOn || isNaN(paidOn.getTime()) || paidOn.getTime() > Date.now() + 86400000) {
+      notify('Check the date', 'Type the date paid as YYYY-MM-DD (not in the future), or tap Today.');
       return;
     }
 
@@ -98,9 +126,9 @@ export default function FeesScreen() {
         studentId: selectedStudent._id,
         amount: Number(feeAmount),
         month: feeMonth,
-        year: Number(feeYear),
+        year: yearForMonth(feeMonth),
         method: feeMethod,
-        datePaid: new Date().toISOString(),
+        datePaid: paidOn.toISOString(),
       });
       notify('Success', `Fee recorded for ${selectedStudent.studentName}!`);
       setShowModal(false);
@@ -295,6 +323,19 @@ export default function FeesScreen() {
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[styles.feeAmount, { color: colors.pm }]}>₹{fee.amount?.toLocaleString('en-IN')}</Text>
                 <Pill text={String(fee.status)} tone={fee.status === 'Paid' ? 'ok' : fee.status === 'Due' ? 'due' : 'neutral'} />
+                {(fee.status === 'Due' || fee.status === 'Not Yet Due') && Number(fee.amount) > 0 ? (() => {
+                  // The centre records months earliest-first, so paying a month also settles the unpaid months before it.
+                  const k = feesByMonth.slice(0, index + 1).filter((x: any) => x.status === 'Due' || x.status === 'Not Yet Due').length;
+                  const total = k * Number(fee.amount);
+                  return (
+                    <View style={{ alignItems: 'flex-end', marginTop: 8 }}>
+                      <Tap onPress={() => { if (!paying) startOnlinePayment(total); }} label={`Pay ₹${total} now for ${fee.month}`} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.p, justifyContent: 'center' }}>
+                        <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 11, letterSpacing: 0.8, color: '#fff', textTransform: 'uppercase' }}>{paying ? 'Opening...' : `Pay ₹${total.toLocaleString('en-IN')} now`}</Text>
+                      </Tap>
+                      {k > 1 ? <Text style={{ fontFamily: 'SpaceMono_400Regular', fontSize: 9, color: colors.fdd, marginTop: 4, textTransform: 'uppercase' }}>Covers {k} months, up to {fee.month}</Text> : null}
+                    </View>
+                  );
+                })() : null}
               </View>
             </View>
           ))}
@@ -332,6 +373,16 @@ export default function FeesScreen() {
   );
   const report = data?.report || [];
   const selectedBatchName = batches.find(b => b._id === selectedBatch)?.name;
+  // Students grouped under a heading per batch, in class order; the search and sort chips still apply inside each batch.
+  const money = (n: number) => '₹' + Number(n || 0).toLocaleString('en-IN');
+  const allRows: any[] = feeList.rows;
+  const dueCount = allRows.filter((r: any) => Number(r.balance) > 0).length;
+  const totalCollected = allRows.reduce((t: number, r: any) => t + Number(r.totalPaid || 0), 0);
+  const totalOutstanding = allRows.reduce((t: number, r: any) => t + Math.max(0, Number(r.balance || 0)), 0);
+  const visibleRows = allRows.filter((r: any) => feeFilter === 'all' || (feeFilter === 'due' ? Number(r.balance) > 0 : !(Number(r.balance) > 0)));
+  const batchTotals: Record<string, { n: number; due: number }> = {};
+  visibleRows.forEach((r: any) => { const k = String(r.standard || ''); const t = (batchTotals[k] = batchTotals[k] || { n: 0, due: 0 }); t.n += 1; t.due += Math.max(0, Number(r.balance || 0)); });
+  const groupedRows = [...visibleRows].sort((x: any, y: any) => sortStudentsByBatchAndId({ batch: x.standard }, { batch: y.standard }));
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
@@ -345,26 +396,61 @@ export default function FeesScreen() {
           </View>}
         />
         <ActionRow items={[{ icon: 'grid-outline', label: 'Bulk entry', onPress: () => router.push('/bulk_fees' as any) }]} />
+        <GlassCard style={{ marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 16 }}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 10, letterSpacing: 1.2, color: colors.fdd }}>COLLECTED</Text>
+              <Text style={{ fontFamily: 'Unbounded_700Bold', fontSize: 18, color: colors.gt, marginTop: 4 }}>{money(totalCollected)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 10, letterSpacing: 1.2, color: colors.fdd }}>STILL TO COLLECT</Text>
+              <Text style={{ fontFamily: 'Unbounded_700Bold', fontSize: 18, color: totalOutstanding > 0 ? colors.rt : colors.gt, marginTop: 4 }}>{money(totalOutstanding)}</Text>
+            </View>
+          </View>
+          <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 12, color: colors.fdd, marginTop: 10 }}>{allRows.length - dueCount} of {allRows.length} students fully paid</Text>
+        </GlassCard>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 12 }}>
+          {([['all', `All (${allRows.length})`], ['due', `Has dues (${dueCount})`], ['clear', `Fully paid (${allRows.length - dueCount})`]] as const).map(([key, label]) => (
+            <Tap key={key} onPress={() => setFeeFilter(key)} label={label} style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', backgroundColor: feeFilter === key ? colors.pm : (isDark ? 'rgba(255,255,255,0.08)' : '#fff'), borderWidth: 1, borderColor: feeFilter === key ? colors.pm : (isDark ? 'rgba(255,255,255,0.15)' : '#E5E0F0') }}>
+              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13, color: feeFilter === key ? '#fff' : colors.fg }}>{label}</Text>
+            </Tap>
+          ))}
+        </ScrollView>
         {feeList.tools}
         {feeList.none}
-        {feeList.rows.map((student: any, index: number) => (
-          <GlassCard key={index} style={styles.teacherRow}>
-            <Tap onPress={() => openLedger(student)} label={`Open fee ledger for ${student.studentName}`} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={[styles.teacherName, { color: colors.fg }]}>{student.studentName}</Text>
-              <Text style={[styles.teacherMeta, { color: colors.fdd }]}>{student.studentId} • {student.standard} • tap for ledger</Text>
+        {groupedRows.map((student: any, index: number) => (
+          <React.Fragment key={index}>
+          {index === 0 || String(groupedRows[index - 1].standard || '') !== String(student.standard || '') ? (
+            <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 12, letterSpacing: 1.5, color: colors.pt, marginHorizontal: 20, marginTop: index === 0 ? 0 : 14, marginBottom: 6 }}>{String(student.standard || 'NO BATCH').toUpperCase()}  ·  {batchTotals[String(student.standard || '')]?.n} STUDENTS{batchTotals[String(student.standard || '')]?.due ? `  ·  ${money(batchTotals[String(student.standard || '')].due)} DUE` : '  ·  ALL PAID'}</Text>
+          ) : null}
+          <GlassCard style={[styles.teacherRow, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
+            <Tap onPress={() => openLedger(student)} label={`Open fee ledger for ${student.studentName}`} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[styles.teacherName, { color: colors.fg, flex: 1 }]} numberOfLines={2}>{student.studentName}</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.fdd} />
+              </View>
+              <Text style={[styles.teacherMeta, { color: colors.fdd }]}>{student.studentId}</Text>
             </Tap>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={[styles.paidText, { color: colors.gt }]}>Paid: ₹{Number(student.totalPaid || 0).toLocaleString('en-IN')}</Text>
-              <Text style={[styles.balanceText, { color: student.balance > 0 ? colors.rt : colors.gt }]}>
-                {student.balance > 0 ? `Due: ₹${Number(student.balance).toLocaleString('en-IN')}` : 'Clear'}
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 18, flex: 1, flexWrap: 'wrap' }}>
+                <View>
+                  <Text style={{ fontFamily: 'SpaceMono_400Regular', fontSize: 10, color: colors.fdd }}>PAID</Text>
+                  <Text style={[styles.paidText, { color: colors.gt }]}>{money(student.totalPaid)}</Text>
+                </View>
+                <View>
+                  <Text style={{ fontFamily: 'SpaceMono_400Regular', fontSize: 10, color: colors.fdd }}>{student.balance > 0 ? 'DUE' : 'STATUS'}</Text>
+                  <Text style={[styles.balanceText, { color: student.balance > 0 ? colors.rt : colors.gt }]}>{student.balance > 0 ? money(student.balance) : 'Fully paid'}</Text>
+                </View>
+              </View>
+              {student.balance > 0 && (
+                <Tap onPress={() => openPaymentModal(student)} label={`Add a payment for ${student.studentName}`} style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.pm, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <Ionicons name="add" size={18} color="#fff" />
+                  <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 11, letterSpacing: 0.8, color: '#fff' }}>ADD PAYMENT</Text>
+                </Tap>
+              )}
             </View>
-            {student.balance > 0 && (
-              <TouchableOpacity accessibilityRole="button" style={styles.addPayBtn} onPress={() => openPaymentModal(student)}>
-                <Ionicons name="add-circle" size={28} color={colors.pm} />
-              </TouchableOpacity>
-            )}
           </GlassCard>
+          </React.Fragment>
         ))}
       </ScrollView>
 
@@ -408,7 +494,8 @@ export default function FeesScreen() {
       {/* Payment Modal */}
       <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <View style={styles.modalOverlay}>
-          <GlassCard style={styles.modalContent} intensity={isDark ? 50 : 30}>
+          <GlassCard style={[styles.modalContent, { maxHeight: '92%' }]} intensity={isDark ? 50 : 30}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.fg }]}>Record Payment</Text>
               <RowIcon name="close" size={24} color={colors.fdd} label="Close" onPress={() => setShowModal(false)} />
@@ -427,11 +514,47 @@ export default function FeesScreen() {
               ))}
             </ScrollView>
 
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>YEAR</Text>
-            <GlassInput value={feeYear} onChangeText={setFeeYear} keyboardType="number-pad" />
+            {!feeNA ? (<View>
+            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>DATE PAID</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              {[['Today', 0], ['Yesterday', 1]].map(([label, back]: any) => {
+                const d = new Date(); d.setDate(d.getDate() - back); const v = isoDay(d);
+                return (
+                  <TouchableOpacity key={label} accessibilityRole="button" onPress={() => setFeeDate(v)}
+                    style={[styles.methodPill, { backgroundColor: colors.bgc, borderColor: colors.b }, feeDate === v && { backgroundColor: colors.pm, borderColor: colors.pm }]}>
+                    <Text style={[styles.methodPillText, { color: colors.fdd }, feeDate === v && { color: '#fff' }]}>{label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <GlassInput value={feeDate} onChangeText={setFeeDate} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
+            </View>) : null}
 
+            <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: feeNA }} onPress={() => setFeeNA(!feeNA)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 12 }}>
+              <Ionicons name={feeNA ? 'checkbox' : 'square-outline'} size={24} color={colors.pm} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 14, color: colors.fg }}>Mark as N/A instead</Text>
+                <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: colors.fdd }}>Student was not enrolled this month, so no fee is owed.</Text>
+              </View>
+            </TouchableOpacity>
+
+            {feeNA ? (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={[styles.fieldLabel, { color: colors.fdd }]}>REASON</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  {naReasons.map((x) => (
+                    <TouchableOpacity key={x} accessibilityRole="button" onPress={() => setNaReason(x)} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: naReason === x ? colors.pm : colors.b, backgroundColor: naReason === x ? colors.pm : colors.bgc, justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13, color: naReason === x ? '#fff' : colors.fg }}>{x}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <GlassInput value={naReason} onChangeText={(t: string) => setNaReason(t.slice(0, 120))} placeholder="Or type a reason" />
+              </View>
+            ) : (<>
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>AMOUNT (₹)</Text>
             <GlassInput value={feeAmount} onChangeText={setFeeAmount} keyboardType="number-pad" placeholder="Enter amount" />
+
 
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>PAYMENT METHOD</Text>
             <View style={styles.methodRow}>
@@ -442,13 +565,15 @@ export default function FeesScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+            </>)}
 
             <PremiumButton
-              title="RECORD PAYMENT"
+              title={feeNA ? 'MARK AS N/A' : 'RECORD PAYMENT'}
               onPress={recordPayment}
               loading={saving}
               style={{ marginTop: 8 }}
             />
+            </ScrollView>
           </GlassCard>
         </View>
       </Modal>

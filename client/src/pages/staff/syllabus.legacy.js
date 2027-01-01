@@ -55,7 +55,8 @@
                         data-subject="${escapeHtml(subject)}" 
                         data-chapter="${i}" 
                         data-status="${status}"
-                        ondblclick="toggleStatus(this)"
+                        ondblclick="if(!window.matchMedia('(pointer: coarse)').matches)toggleStatus(this)"
+                        onclick="if(window.matchMedia('(pointer: coarse)').matches)toggleStatus(this)"
                         title="Chapter ${i}"
                       >
                         ${displayContent}

@@ -24,6 +24,7 @@ import { notify } from '../../utils/notify';
 import { Modal } from '../../components/KModal';
 import { deleteWithUndo } from '../../utils/deleteUndo';
 import { useLocalSearchParams } from 'expo-router';
+import { sortStudentsByBatchAndId } from '../../utils/sortStudents';
 
 export default function TestsScreen() {
   const { user } = useAuth();
@@ -454,7 +455,11 @@ export default function TestsScreen() {
   const allTests = data?.tests || [];
   const tests = sortItems(selectedBatch && selectedBatch !== 'ALL'
     ? allTests.filter((t: any) => (typeof t.batch === 'object' ? t.batch._id === selectedBatch : t.batch === selectedBatch))
-    : allTests, sortMode === 'score' ? 'name' : sortMode, { name: (t: any) => t.testName || t.subject || '', date: (t: any) => t.testDate });
+    : allTests, sortMode === 'score' ? 'name' : sortMode, { name: (t: any) => t.testName || t.subject || '', date: (t: any) => t.testDate, tie: (x: any, y: any) => sortStudentsByBatchAndId({ batch: batches.find((b: any) => b._id === (typeof x.batch === 'object' ? x.batch?._id : x.batch))?.name }, { batch: batches.find((b: any) => b._id === (typeof y.batch === 'object' ? y.batch?._id : y.batch))?.name }) });
+
+  // All-batches view: tests grouped under a heading per batch, in class order (Pre Primary, 1st ... 10th). The chosen sort still applies inside each batch.
+  const batchNameOfTest = (t: any) => (typeof t.batch === 'object' ? t.batch?.name : batches.find((b: any) => b._id === t.batch)?.name) || '';
+  const shown = selectedBatch === 'ALL' ? [...tests].sort((x: any, y: any) => sortStudentsByBatchAndId({ batch: batchNameOfTest(x) }, { batch: batchNameOfTest(y) })) : tests;
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
@@ -494,13 +499,17 @@ export default function TestsScreen() {
         {tests.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.fdd }]}>No tests found.</Text>
         ) : (
-          tests.map((test: any, index: number) => (
-            <GlassCard key={index} style={[styles.scoreCard, { marginHorizontal: 16 }]}>
+          shown.map((test: any, index: number) => (
+            <React.Fragment key={index}>
+            {selectedBatch === 'ALL' && (index === 0 || batchNameOfTest(shown[index - 1]) !== batchNameOfTest(test)) ? (
+              <Text style={{ fontFamily: 'SpaceMono_700Bold', fontSize: 12, letterSpacing: 1.5, color: colors.pt, marginHorizontal: 20, marginTop: index === 0 ? 0 : 14, marginBottom: 8 }}>{String(batchNameOfTest(test) || 'NO BATCH').toUpperCase()}</Text>
+            ) : null}
+            <GlassCard style={[styles.scoreCard, { marginHorizontal: 16 }]}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.testName, { color: colors.fg }]} numberOfLines={2}>{test.testName || test.subject}</Text>
                 <Text style={[styles.testTopic, { color: colors.fdd }]}>{[test.testName ? test.subject : '', selectedBatch === 'ALL' ? (batches.find((b: any) => b._id === (typeof test.batch === 'object' ? test.batch?._id : test.batch))?.name || '') : '', new Date(test.testDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join('  ·  ')}</Text>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 6 }}>
                 <View style={[styles.marksBadge, { backgroundColor: isDark ? 'rgba(124,58,237,0.1)' : '#EDE8F5' }]}>
                   <Text style={[styles.marksText, { color: colors.p }]}>{test.totalMarks} marks</Text>
                 </View>
@@ -522,6 +531,7 @@ export default function TestsScreen() {
                 </>)}
               </View>
             </GlassCard>
+            </React.Fragment>
           ))
         )}
       </ScrollView>

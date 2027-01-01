@@ -128,28 +128,28 @@ function Leaderboard(props) {
             <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
               
               {(distinctDates.length > 0) ? (<>
-              <label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono">Date:</label>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap"><label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono">Date:</label>
               <select id="dateSelect" onChange={(event) => { filterTestsByDate() }} className="bg-theme-bgc border border-theme-bd text-theme-fg text-sm rounded-lg focus:ring-theme-p focus:border-theme-p block p-2.5 font-unbounded font-semibold">
                 <option value="">All Dates</option>
                 {distinctDates.map((ymd, _i) => { const [y, m, day] = ymd.split('-'); return (<Fragment key={_i}>
                   <option value={String((ymd) ?? "")}>{parseInt(day)} {monthLabels[m]} {y}</option>
                 </Fragment>); })}
-              </select>
+              </select></span>
               </>) : null}
-              <label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono ml-2">Test:</label>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap"><label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono">Test:</label>
               <select id="testSelect" onChange={(event) => { switchLeaderboardTab() }} className="bg-theme-bgc border border-theme-bd text-theme-fg text-sm rounded-lg focus:ring-theme-p focus:border-theme-p block p-2.5 font-unbounded font-semibold">
                 <option value="overall">Overall Points</option>
                 {Object.keys(testLeaderboards).map((testName, _i) => {  return (<Fragment key={_i}>
                   <option value={String((testName.replace(/\s+/g, '_')) ?? "")} data-date={String((testDates[testName] || '') ?? "")}>{testName} (Percentage)</option>
                 </Fragment>); })}
-              </select>
-              <label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono ml-2">Batch:</label>
+              </select></span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap"><label className="text-[10px] font-bold text-theme-fdd uppercase tracking-widest font-mono">Batch:</label>
               <select id="batchSelect" onChange={(event) => { switchLeaderboardTab() }} className="bg-theme-bgc border border-theme-bd text-theme-fg text-sm rounded-lg focus:ring-theme-p focus:border-theme-p block p-2.5 font-unbounded font-semibold">
                 <option value="global">Overall (All Batches)</option>
                 {batches.map((batch, _i) => {  return (<Fragment key={_i}>
                   <option value={String((batch._id) ?? "")}>{batch.name}</option>
                 </Fragment>); })}
-              </select>
+              </select></span>
             </div>
           </header>
 

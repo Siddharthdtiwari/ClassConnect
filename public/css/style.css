@@ -674,9 +674,15 @@ td form[action*="/delete"] button[type="submit"]:hover, td button.text-brand-red
 @media (max-width: 640px) {
   td.col-actions { padding-left: .5rem !important; padding-right: .5rem !important; width: auto !important; }
   td.col-actions > div, td.col-actions { white-space: nowrap; }
-  td.col-actions a, td.col-actions button { font-size: 0 !important; gap: 0 !important; padding: .4rem !important; }
+  /* only icon buttons lose their label; buttons that are words (Edit / Lock / Delete) stay readable */
+  td.col-actions a:has(svg), td.col-actions button:has(svg) { font-size: 0 !important; gap: 0 !important; padding: .4rem !important; }
   td.col-actions a svg, td.col-actions button svg { width: 20px; height: 20px; font-size: 1rem; }
   td.col-actions form button[type="submit"], td.col-actions button.text-brand-red { font-size: 11px !important; padding: .35rem .5rem !important; }
+  /* a cell of word buttons stacks into one narrow column instead of a 380px strip that covers the table */
+  td.col-actions > div:not(:has(svg)) { flex-direction: column; align-items: stretch; gap: 0 !important; }
+  td.col-actions > div:not(:has(svg)) > span { display: none; }
+  td.col-actions > div:not(:has(svg)) button, td.col-actions > div:not(:has(svg)) a { justify-content: center; }
+  th.col-actions { width: auto !important; min-width: 0 !important; }
 }
 
 /* ─── Phone: short labels stay on one line ───────────────────────────────────────────────────────────
@@ -736,3 +742,45 @@ select:not(.w-full) { max-width: calc(100vw - 8rem); }
 body:not(:has(.sb-mobile-topbar)) .floating-theme-toggle { position: absolute !important; top: 10px !important; right: 12px !important; bottom: auto !important; transform: none !important; opacity: 1; }
 /* ...and gets a thin strip of its own at the top, so it never sits on a heading. */
 body:has(.floating-theme-toggle):not(:has(.sb-mobile-topbar)) { padding-top: 46px; }
+
+/* Phones: the pinned name column of the wide grids (bulk attendance, bulk fees, bulk marks, detailed attendance, bulk tests)
+   grew to the longest student name and covered the whole table. Cap it so the day / month / mark columns stay reachable. */
+@media (max-width: 640px) {
+  .sticky-col-left, .bt td.sticky, .bt th.sticky { min-width: 104px !important; max-width: 38vw !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .sticky-col-left .cell-content > div, .sticky-col-left .header-content { white-space: normal !important; overflow-wrap: anywhere; }
+}
+
+/* The pinned Actions column header had white text on the pale cell colour (invisible "ACTIONS"): keep it purple like the rest of the heading row. */
+@media (max-width: 1023px) {
+  table thead .col-actions, table th.col-actions {
+    background: linear-gradient(135deg, rgba(124,58,237,0.97) 0%, rgba(93,58,155,0.98) 100%) !important;
+    color: #fff !important;
+    box-shadow: -8px 0 12px -8px rgba(0,0,0,.35);
+  }
+}
+
+/* Phones: a row that shows an avatar + the student's name may wrap its name instead of sliding under the pinned Actions column. */
+@media (max-width: 768px) {
+  .overflow-x-auto table td:has(img.rounded-full) { white-space: normal !important; min-width: 170px; max-width: 230px; overflow-wrap: anywhere; }
+  .overflow-x-auto table td:has(img.rounded-full) > div, .overflow-x-auto table td:has(img.rounded-full) > a { white-space: normal !important; }
+}
+
+/* Touch screens: small buttons, checkboxes and toggles get a finger-sized hit area */
+@media (pointer: coarse) {
+  button.btn-icon-sm, button[type="submit"].btn-icon-sm { min-width: 44px; min-height: 44px; font-size: 10px !important; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+  table input[type="checkbox"] { margin: 11px; }
+  button.btn-icon-sm svg { width: 16px; height: 16px; }
+  .grid-active-toggle { min-height: 36px; min-width: 56px; }
+  .sb-mobile-close { min-width: 44px; min-height: 44px; }
+}
+
+/* Bulk Tests on a phone: leave room for the whole test name ("Class Test 12") */
+@media (max-width: 640px) {
+  .bt input[data-f="testName"] { min-width: 150px; }
+}
+
+/* Finance month table: the Filter button scrolls with the row instead of covering the amounts */
+@media (max-width: 1023px) {
+  .fin-table .col-actions, .fin-table th.col-actions { position: static !important; box-shadow: none !important; }
+}

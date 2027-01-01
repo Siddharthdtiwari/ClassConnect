@@ -32,7 +32,7 @@ function BulkMarks(props) {
 
           <div className="flex flex-wrap gap-4 mb-5 items-end">
             <div><label className="lbl" htmlFor="batch">Batch</label>
-              <select id="batch" className="ctl"><option value="">Select batch</option>
+              <select id="batch" className="ctl" defaultValue="all"><option value="">Select batch</option>
                 <option value="all">All batches</option>
                 {batches.map((b, _i) => {  return (<Fragment key={_i}><option value={String((b._id) ?? "")}>{b.name}</option></Fragment>); })}
               </select></div>

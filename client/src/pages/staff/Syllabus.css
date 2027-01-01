@@ -45,7 +45,7 @@
     
     .status-incomplete {
       background-color: var(--bg2);
-      color: var(--fdd);
+      color: var(--fg);
       border-color: var(--bd);
     }
     

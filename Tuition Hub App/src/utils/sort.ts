@@ -18,9 +18,9 @@ const firstNumber = (s: string) => { const m = String(s ?? '').match(/\d+(\.\d+)
 const time = (d: any) => { const t = new Date(d).getTime(); return Number.isFinite(t) ? t : 0; };
 
 /** Sorts a copy of `items`. `get.name` is the label ("Class Test 4"); `get.date` and `get.score` are optional. */
-export function sortItems<T>(items: T[], mode: SortMode, get: { name: (t: T) => string; date?: (t: T) => any; score?: (t: T) => number }): T[] {
+export function sortItems<T>(items: T[], mode: SortMode, get: { name: (t: T) => string; date?: (t: T) => any; score?: (t: T) => number; tie?: (a: T, b: T) => number }): T[] {
   const out = [...items];
-  const byName = (a: T, b: T) => naturalCompare(get.name(a), get.name(b));
+  const byName = (a: T, b: T) => naturalCompare(get.name(a), get.name(b)) || (get.tie ? get.tie(a, b) : 0);
   switch (mode) {
     case 'number': return out.sort((a, b) => (firstNumber(get.name(a)) - firstNumber(get.name(b))) || byName(a, b));
     case 'newest': return out.sort((a, b) => (get.date ? time(get.date(b)) - time(get.date(a)) : 0) || byName(a, b));

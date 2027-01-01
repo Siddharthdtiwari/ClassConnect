@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt');
 const { requireTeacherApiLogin, requireAdminOrOwnerApi, requireAdminOnlyApi } = require('../../middlewares/apiAuth');
 const User = require('../../models/User');
 const Batch = require('../../models/Batch');
+const { sortStudentsByBatchAndId, sortBatches } = require('../../utils/sortHelpers');
 const Teacher = require('../../models/Teacher');
 const Test = require('../../models/Test');
 const Fee = require('../../models/Fee');
@@ -37,6 +38,46 @@ const testController = require('../../controllers/teacher/testController');
 const resourceController = require('../../controllers/teacher/resourceController');
 
 router.use(requireTeacherApiLogin);
+
+// ========== "ANYTHING NEW FOR ME?" (phone notifications for staff) ==========
+// The app asks this twice a day and when opened, and shows phone notifications for the answer:
+//  - owner/admin: fees a student paid online since the last check;
+//  - everyone: a reminder when attendance has not been marked today for a batch that has students.
+// No "since" = first run: just returns the time so nothing old is announced.
+router.get("/updates", async (req, res) => {
+  try {
+    const now = new Date();
+    const since = req.query.since ? new Date(String(req.query.since)) : null;
+    if (!since || isNaN(since.getTime())) return res.json({ now, items: [] });
+    const floor = new Date(Date.now() - 3 * 86400000); // never announce anything older than 3 days
+    const from = since < floor ? floor : since;
+    const items = [];
+
+    if (["owner", "admin"].includes(req.teacher.role)) {
+      const paid = await Fee.find({ method: "Razorpay", status: "Paid", amount: { $gt: 0 }, updatedAt: { $gt: from } }).sort({ updatedAt: -1 }).limit(6).lean();
+      paid.slice(0, 5).forEach((f) => items.push({ id: "fee-" + f._id + "-" + f.amount, title: "Fees received", body: "Rs. " + f.amount + " from " + String(f.studentName || "a student").slice(0, 40) + (f.month ? " for " + f.month : "") + ".", screen: "fees" }));
+      if (paid.length > 5) items.push({ id: "fee-more-" + paid[0]._id, title: "More fees received", body: "Several more students paid online. Open Fees to see them.", screen: "fees" });
+    }
+
+    // Attendance reminder: one per day (the id carries the date), only when some batch with students has no record today.
+    const istDay = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    const today = new Date(istDay + "T00:00:00.000Z");
+    const batches = await Batch.find({ academicYear: calculateCurrentAcademicYear(), isActive: { $ne: false } }).select("name").lean();
+    const withStudents = batches.length ? await User.aggregate([{ $match: { batch: { $in: batches.map((b) => b._id) }, isActive: { $ne: false } } }, { $group: { _id: "$batch" } }]) : [];
+    const have = new Set(withStudents.map((b) => String(b._id)));
+    const marked = new Set((await Attendance.find({ date: today, batch: { $in: batches.map((b) => b._id) } }).select("batch").lean()).map((a) => String(a.batch)));
+    const missing = batches.filter((b) => have.has(String(b._id)) && !marked.has(String(b._id)));
+    if (missing.length) {
+      const names = [...missing].sort(sortBatches).map((b) => b.name);
+      items.push({ id: "attrem-" + istDay, title: "Attendance not marked today", body: names.length <= 4 ? "Still to mark: " + names.join(", ") + "." : names.length + " batches still need attendance today.", screen: "attendance" });
+    }
+
+    res.json({ now, items });
+  } catch (err) {
+    console.error("Staff updates failed:", err);
+    res.status(500).json({ error: "Could not load updates" });
+  }
+});
 
 // ========== DASHBOARD ==========
 router.get('/dashboard', async (req, res) => {
@@ -138,6 +179,7 @@ router.get('/batches', async (req, res) => {
   try {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
     const batches = await Batch.find({ academicYear }).lean();
+    batches.sort(sortBatches);
     const batchesWithCounts = await Promise.all(batches.map(async (batch) => {
       const studentCount = await User.countDocuments({ batch: batch._id });
       return { ...batch, studentCount };
@@ -260,6 +302,7 @@ router.get('/students', async (req, res) => {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
     const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
+    students.sort(sortStudentsByBatchAndId);
     res.json({ students });
   } catch (err) {
     res.status(500).json({ error: 'Error loading students' });
@@ -447,6 +490,7 @@ router.get('/attendance', async (req, res) => {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
     const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
+    students.sort(sortStudentsByBatchAndId);
     const attendanceRecords = await Attendance.find({ batch: { $in: batchIds } }).lean();
 
     const attendanceMap = {};
@@ -517,8 +561,10 @@ router.get('/fees', requireAdminOrOwnerApi, async (req, res) => {
     const academicYear = req.query.year || calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
     const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
+    students.sort(sortStudentsByBatchAndId);
     const allFees = await Fee.find({ batch: { $in: batchIds } }).populate('batch').lean();
     const batches = await Batch.find({ academicYear }).lean();
+    batches.sort(sortBatches);
 
     const months = ['May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March', 'April'];
 
@@ -624,6 +670,7 @@ router.get('/scores/:batchId/:testId', async (req, res) => {
   try {
     if (!require('mongoose').Types.ObjectId.isValid(req.params.batchId)) return res.status(404).json({ error: "Invalid batch ID" });
     const students = await User.find({ batch: req.params.batchId }).lean();
+    students.sort(sortStudentsByBatchAndId);
     const scores = await Score.find({ batch: req.params.batchId, testId: req.params.testId }).lean();
     const test = await Test.findById(req.params.testId).lean();
     res.json({ students, scores, test });
@@ -1122,6 +1169,7 @@ router.get('/bulk_attendance', async (req, res) => {
     const selectedYear = req.query.year ? parseInt(req.query.year) : today.getFullYear();
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
+    students.sort(sortStudentsByBatchAndId);
     
     const numDays = new Date(selectedYear, selectedMonth, 0).getDate();
     const daysArray = [];

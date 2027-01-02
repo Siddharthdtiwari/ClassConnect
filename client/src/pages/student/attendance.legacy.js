@@ -11,7 +11,17 @@
     const attendedClassesEl = document.getElementById("attended-classes");
     const absentClassesEl = document.getElementById("absent-classes");
 
-    let currentDate = new Date();
+    // The calendar only covers the student's academic year (May to April): it opens on this month (or the nearest month of the year) and the arrows stop at both ends.
+    const ayStart = parseInt(String(attendanceEl.dataset.ay || "").split("-")[0], 10);
+    const nowIst = new Date(Date.now() + 19800000);
+    let firstIdx = null, lastIdx = null; // month numbers as year*12 + month(0-11)
+    if (Number.isFinite(ayStart)) { firstIdx = ayStart * 12 + 4; lastIdx = (ayStart + 1) * 12 + 3; }
+    let currentDate = new Date(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), 1);
+    if (firstIdx !== null) {
+      const idx = Math.min(Math.max(currentDate.getFullYear() * 12 + currentDate.getMonth(), firstIdx), lastIdx);
+      currentDate = new Date(Math.floor(idx / 12), idx % 12, 1);
+    }
+    const monthIdxNow = () => currentDate.getFullYear() * 12 + currentDate.getMonth();
 
     function updateStats() {
       const statuses = Object.values(attendanceData);
@@ -95,15 +105,21 @@
         calendarBody.appendChild(dayEl);
       }
 
+      if (firstIdx !== null) {
+        const setEnd = (btn, off) => { btn.disabled = off; btn.style.opacity = off ? "0.35" : ""; btn.style.pointerEvents = off ? "none" : ""; };
+        setEnd(prevMonthBtn, monthIdxNow() <= firstIdx); setEnd(nextMonthBtn, monthIdxNow() >= lastIdx);
+      }
       updateStats();
     }
 
     prevMonthBtn.addEventListener("click", () => {
+      if (firstIdx !== null && monthIdxNow() <= firstIdx) return;
       currentDate.setMonth(currentDate.getMonth() - 1);
       renderCalendar();
     });
 
     nextMonthBtn.addEventListener("click", () => {
+      if (lastIdx !== null && monthIdxNow() >= lastIdx) return;
       currentDate.setMonth(currentDate.getMonth() + 1);
       renderCalendar();
     });

@@ -334,7 +334,7 @@ function Tests(props) {
                   </div>
                   <div>
                     <label htmlFor="add-test-date" className="block text-[0.75rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Test Date</label>
-                    <input type="date" id="add-test-date" name="testDate" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:border-theme-p focus:ring-2 focus:ring-theme-pm/20 transition-all font-medium text-sm" required />
+                    <input type="date" id="add-test-date" data-ay="1" name="testDate" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:border-theme-p focus:ring-2 focus:ring-theme-pm/20 transition-all font-medium text-sm" required />
                   </div>
                 </div>
 
@@ -415,7 +415,7 @@ function Tests(props) {
                   </div>
                   <div>
                     <label htmlFor="edit-test-date" className="block text-[0.75rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Test Date</label>
-                    <input type="date" id="edit-test-date" name="testDate" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:border-theme-p focus:ring-2 focus:ring-theme-pm/20 transition-all font-medium text-sm" required />
+                    <input type="date" id="edit-test-date" data-ay="1" name="testDate" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:border-theme-p focus:ring-2 focus:ring-theme-pm/20 transition-all font-medium text-sm" required />
                   </div>
                 </div>
 

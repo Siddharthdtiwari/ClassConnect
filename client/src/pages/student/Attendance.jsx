@@ -129,7 +129,7 @@ function Attendance(props) {
     </div>
   </div>
 
-  <div id="attendance" data-attendance={`${JSON.stringify(attendanceData.overall || {})}`} hidden></div>
+  <div id="attendance" data-ay={(student && student.batch && student.batch.academicYear) || ""} data-attendance={`${JSON.stringify(attendanceData.overall || {})}`} hidden></div>
 
   
 

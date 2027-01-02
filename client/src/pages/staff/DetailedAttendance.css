@@ -74,11 +74,12 @@
       position: sticky;
       left: 0;
       z-index: 10;
-      background: var(--bgc) !important;
+      background: linear-gradient(var(--bgc), var(--bgc)), var(--bg2) !important; /* solid: cells scrolling underneath must not show through */
       text-align: left !important;
       border-right: 2px solid var(--b) !important;
       min-width: 200px;
     }
+    .report-table tr:hover td.sticky-col-left, .report-table tr:hover td.sticky-col-right-overall { background: linear-gradient(var(--bgch), var(--bgch)), var(--bg2) !important; }
     .report-table th.sticky-col-left {
       z-index: 20;
       background: linear-gradient(135deg, var(--p) 0%, var(--pm) 100%) !important;
@@ -91,7 +92,7 @@
       border-left: 2px solid var(--b) !important;
       border-right: none !important;
       min-width: 100px;
-      background: var(--bgc) !important;
+      background: linear-gradient(var(--bgc), var(--bgc)), var(--bg2) !important; /* solid: cells scrolling underneath must not show through */
     }
     .report-table th.sticky-col-right-overall {
       z-index: 20;

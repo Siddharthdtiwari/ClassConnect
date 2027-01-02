@@ -399,7 +399,7 @@ function Timetable(props) {
 
           <div>
             <label className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-2 font-mono">Exam Date</label>
-            <input type="date" name="examDate" id="edit-examDate" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p focus:outline-none font-semibold text-sm" required />
+            <input type="date" data-ay="1" name="examDate" id="edit-examDate" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p focus:outline-none font-semibold text-sm" required />
           </div>
 
           <div>

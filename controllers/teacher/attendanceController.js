@@ -47,6 +47,15 @@ exports.renderManageAttendance = async (req, res) => {
 exports.processManageAttendance = async (req, res) => {
   try {
     const { date, records, batchId } = req.body;
+    // A day that is not in the academic year of the batch would file the marks under the wrong year.
+    {
+      const { dateInAcademicYear } = require("../../utils/academicYear");
+      const ids = batchId ? [String(batchId)] : [...new Set((records || []).map((r) => r && r.batch && String(r.batch)).filter(Boolean))];
+      const batches = ids.length ? await require("../../models/Batch").find({ _id: { $in: ids } }).select("academicYear").lean() : [];
+      if (batches.some((b) => !dateInAcademicYear(String(date).slice(0, 10), b.academicYear))) {
+        return res.status(400).json({ success: false, message: "That day is outside this batch's academic year (May to April)." });
+      }
+    }
     if (batchId) {
       let attendance = await Attendance.findOne({ date, batch: batchId });
       if (attendance) {
@@ -140,12 +149,17 @@ exports.renderDetailedAttendance = async (req, res) => {
       });
     });
 
-    const sortedDates = Array.from(allAttendanceDates).sort();
+    // One month of the academic year at a time (every day of it), with ‹ › to step; the OVERALL column still covers the whole year.
+    const { resolveAcademicMonth } = require("../../utils/academicYear");
+    const cur = resolveAcademicMonth(req.viewingYear, req.query.month);
+    const numDays = new Date(Date.UTC(cur.year, cur.month, 0)).getUTCDate();
+    const sortedDates = Array.from({ length: numDays }, (_, i) => `${cur.year}-${String(cur.month).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`);
     const reportArray = Object.values(detailedReport);
 
     res.render("teacher/detailed_attendance", {
       report: reportArray,
       allDates: sortedDates,
+      monthNav: { label: `${cur.name} ${cur.year}`, prev: cur.prev && cur.prev.month, next: cur.next && cur.next.month },
     });
   } catch (err) {
     console.error("Error generating detailed attendance report:", err);
@@ -387,17 +401,13 @@ exports.downloadAttendanceLedger = async (req, res) => {
 
 exports.renderBulkAttendance = async (req, res) => {
   try {
-    // "Today" in India (the server clock is UTC), so the page opens on the right month around midnight and New Year.
-    const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
-    // Ignore a month or year that is not a real value instead of crashing on it.
-    const qMonth = parseInt(req.query.month), qYear = parseInt(req.query.year);
-    const selectedMonth = qMonth >= 1 && qMonth <= 12 ? qMonth : ist.getUTCMonth() + 1;
-    const selectedYear = qYear >= 2000 && qYear <= 2100 ? qYear : ist.getUTCFullYear();
-
-    const { getAvailableAcademicYears } = require("../../utils/academicYear");
-    // An academic year starts in May and runs into the next calendar year, so list that next year too (and the chosen one).
-    const startYears = getAvailableAcademicYears(5).map(y => parseInt(y.split("-")[0]));
-    const years = [...new Set([...startYears, Math.max(...startYears) + 1, selectedYear])].sort((x, y) => y - x);
+    // Only the months of the academic year being viewed (May to April). The calendar year comes from the academic year,
+    // so a month is all the page needs to be told.
+    const { resolveAcademicMonth } = require("../../utils/academicYear");
+    const cur = resolveAcademicMonth(req.viewingYear, req.query.month);
+    const selectedMonth = cur.month;
+    const selectedYear = cur.year;
+    const monthNav = { label: `${cur.name} ${cur.year}`, prev: cur.prev && cur.prev.month, next: cur.next && cur.next.month };
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
     students.sort(sortStudentsByBatchAndId);
@@ -443,7 +453,7 @@ exports.renderBulkAttendance = async (req, res) => {
       attendanceMap,
       selectedMonth,
       selectedYear,
-      years
+      monthNav
     });
   } catch (err) {
     console.error("Error rendering bulk attendance:", err);
@@ -456,6 +466,21 @@ exports.processBulkSaveAttendance = async (req, res) => {
     const { attendanceData } = req.body;
     if (!attendanceData) {
       return res.status(400).json({ success: false, message: "Missing attendance data" });
+    }
+
+    const { dateInAcademicYear } = require("../../utils/academicYear");
+    const Batch = require("../../models/Batch");
+    const batchYear = {};
+    const yearOfBatch = async (id) => { const k = String(id); if (!(k in batchYear)) { const b = /^[a-f\d]{24}$/i.test(k) ? await Batch.findById(k).select("academicYear").lean() : null; batchYear[k] = b ? b.academicYear : null; } return batchYear[k]; };
+
+    // Check every day first, so a bad one saves nothing at all.
+    for (const [dateStr, records] of Object.entries(attendanceData)) {
+      for (const r of records) {
+        const ay = r && r.batch ? await yearOfBatch(r.batch) : null;
+        if (ay && !dateInAcademicYear(dateStr, ay)) {
+          return res.status(400).json({ success: false, message: `${dateStr} is outside this batch's academic year (May to April). Nothing was saved for it.` });
+        }
+      }
     }
 
     for (const [dateStr, records] of Object.entries(attendanceData)) {

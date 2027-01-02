@@ -8,10 +8,13 @@ import { imp, formatDate, formatTime, formatDateTime, safeHref, cssObj, safeJson
 import "./DetailedAttendance.css";
 import legacyScript from "./detailedattendance.legacy.js?raw";
 import { useLegacyPage } from "../../legacy";
+import MonthNav from "../../components/MonthNav";
+import { academicMonthList, currentMonthIndex } from "../../utils/academicMonths";
 
 function DetailedAttendance(props) {
-  const { allDates, report, userRole, viewingYear, currentAcademicYear, availableYears } = props.data;
+  const { allDates, report, monthNav, userRole, viewingYear, currentAcademicYear, availableYears } = props.data;
   useLegacyPage({ script: legacyScript, data: props.data, reload: props.reload });
+  const ayMonths = academicMonthList(viewingYear);
   const dateKeys = {};
   allDates.forEach(date => { const monthYear = date.substring(0, 7); if (!dateKeys[monthYear]) { dateKeys[monthYear] = []; } dateKeys[monthYear].push(date); });
   const sortedMonthYears = Object.keys(dateKeys).sort();
@@ -39,6 +42,7 @@ function DetailedAttendance(props) {
               <p className="dash-sub">Teacher area · Full attendance sheet</p>
             </div>
             <div className="flex gap-3 flex-wrap items-center">
+              <MonthNav label={monthNav.label} prevTo={monthNav.prev ? `/staff/attendance/detailed?month=${monthNav.prev}` : null} nextTo={monthNav.next ? `/staff/attendance/detailed?month=${monthNav.next}` : null} />
               <button onClick={(event) => { openModal('download-ledger-modal') }} className="btn-solid-purple flex items-center gap-2 shadow-lg hover:scale-105 transition-transform text-[12px] font-bold uppercase tracking-wider font-mono">
                 ⬇ Download PDF
               </button>
@@ -92,8 +96,8 @@ function DetailedAttendance(props) {
                       </div>
                     </td>
 
-                    {sortedMonthYears.map((monthYear, _i) => { let monthlyPresent = 0; let monthlyRecorded = 0; const monthlyPercentage = monthlyRecorded > 0 ? ((monthlyPresent / monthlyRecorded) * 100).toFixed(1) : 'N/A'; return (<Fragment key={_i}>
-                    {dateKeys[monthYear].map((date, _i) => { const status = student.records[date] || '-'; if (status === 'P') monthlyPresent++; if (status === 'P' || status === 'A') monthlyRecorded++; return (<Fragment key={_i}>
+                    {sortedMonthYears.map((monthYear, _i) => { let monthlyPresent = 0; let monthlyRecorded = 0; dateKeys[monthYear].forEach((d) => { const st = student.records[d]; if (st === 'P') monthlyPresent++; if (st === 'P' || st === 'A') monthlyRecorded++; }); const monthlyPercentage = monthlyRecorded > 0 ? ((monthlyPresent / monthlyRecorded) * 100).toFixed(1) : 'N/A'; return (<Fragment key={_i}>
+                    {dateKeys[monthYear].map((date, _i) => { const status = student.records[date] || '-'; return (<Fragment key={_i}>
                      <td className={String(((status === 'P') ? 'text-xs font-bold border-r border-theme-bd status-P' : (status === 'A') ? 'text-xs font-bold border-r border-theme-bd status-A' : (status === 'H') ? 'text-xs font-bold border-r border-theme-bd status-H' : 'text-xs font-bold border-r border-theme-bd status-N') ?? "")}>
                        <div className="cell-content">{status}</div>
                      </td>
@@ -158,25 +162,24 @@ function DetailedAttendance(props) {
             </select>
           </div>
 
-          <div id="ledger-month-fields" className="grid grid-cols-2 gap-4">
+          <div id="ledger-month-fields" className="grid grid-cols-1 gap-4">
             <div>
               <label className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-1.5 font-mono">Month</label>
-              <select id="ledger-month" aria-label="Month" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer"></select>
-            </div>
-            <div>
-              <label className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-1.5 font-mono">Year</label>
-              <select id="ledger-year" aria-label="Year" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer"></select>
+              <select id="ledger-month" aria-label="Month" defaultValue={ayMonths[currentMonthIndex(ayMonths)] ? ayMonths[currentMonthIndex(ayMonths)].month : undefined} className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer">
+                {ayMonths.map((m) => <option key={m.month} value={m.month} data-year={m.year}>{m.name} {m.year}</option>)}
+              </select>
+              <input type="hidden" id="ledger-year" value={(ayMonths[0] || {}).year || ""} readOnly />
             </div>
           </div>
 
           <div id="ledger-range-fields" className="grid grid-cols-2 gap-4 hidden">
             <div>
               <label className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-1.5 font-mono">Start Date</label>
-              <input type="date" id="ledger-start" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs font-mono" />
+              <input type="date" id="ledger-start" data-ay="1" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs font-mono" />
             </div>
             <div>
               <label className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-1.5 font-mono">End Date</label>
-              <input type="date" id="ledger-end" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs font-mono" />
+              <input type="date" id="ledger-end" data-ay="1" className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs font-mono" />
             </div>
           </div>
 

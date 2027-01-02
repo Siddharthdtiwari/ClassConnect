@@ -6,12 +6,14 @@ import { api } from "../../api";
 import { useDialogs } from "../../components/dialogs";
 import { imp, formatDate, formatTime, formatDateTime, safeHref, cssObj, safeJson } from "../../ejsHelpers";
 import "./BulkAttendance.css";
+import MonthNav from "../../components/MonthNav";
 import legacyScript from "./bulkattendance.legacy.js?raw";
 import { useLegacyPage } from "../../legacy";
 
 function BulkAttendance(props) {
-  const { attendanceMap, daysArray, selectedMonth, selectedYear, students, years, userRole, viewingYear, currentAcademicYear, availableYears } = props.data;
+  const { attendanceMap, daysArray, selectedMonth, selectedYear, monthNav, students, userRole, viewingYear, currentAcademicYear, availableYears } = props.data;
   useLegacyPage({ script: legacyScript, data: props.data, reload: props.reload });
+  const { confirm } = useDialogs();
   const mNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const monthName = new Date(selectedYear, selectedMonth - 1).toLocaleString('default', { month: 'long' });
   return (
@@ -38,23 +40,7 @@ function BulkAttendance(props) {
 
             
             <div className="stat-card p-4 flex flex-wrap gap-4 items-center w-full xl:w-auto">
-              <form id="filter-form" action="/teacher/bulk_attendance" method="GET" className="flex gap-3 items-center">
-                <div>
-                  <select name="month" className="px-3 py-1.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer" onChange={(event) => { document.getElementById('filter-form').submit() }}>
-                    
-                    {mNames.map((m, index) => {  return (<Fragment key={index}>
-                    <option value={String((index + 1) ?? "")} selected={!!((index + 1) === selectedMonth)}>{m}</option>
-                    </Fragment>); })}
-                  </select>
-                </div>
-                <div>
-                  <select name="year" className="px-3 py-1.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-xs cursor-pointer" onChange={(event) => { document.getElementById('filter-form').submit() }}>
-                    {years.map((y, _i) => {  return (<Fragment key={_i}>
-                    <option value={String((y) ?? "")} selected={!!(y === selectedYear)}>{y}</option>
-                    </Fragment>); })}
-                  </select>
-                </div>
-              </form>
+              <MonthNav guard={async () => !document.querySelector('.status-cell.is-modified') || confirm('You have changes that are not saved. Leave this month without saving?', 'Leave', true)} label={monthNav.label} prevTo={monthNav.prev ? `/staff/attendance/bulk?month=${monthNav.prev}` : null} nextTo={monthNav.next ? `/staff/attendance/bulk?month=${monthNav.next}` : null} />
 
               <div className="h-6 w-px bg-theme-bd hidden sm:block"></div>
 

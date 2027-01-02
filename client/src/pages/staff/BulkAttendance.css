@@ -74,7 +74,7 @@
       position: sticky;
       left: 0;
       z-index: 10;
-      background: var(--bgc) !important;
+      background: linear-gradient(var(--bgc), var(--bgc)), var(--bg2) !important; /* solid: cells scrolling underneath must not show through */
       text-align: left !important;
       border-right: 2px solid var(--b) !important;
       min-width: 200px;

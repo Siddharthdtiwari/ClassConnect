@@ -8,6 +8,8 @@ import { formatDate, formatTime, formatDateTime, safeHref, cssObj, safeJson } fr
 import "./Finance.css";
 import legacyScript from "./finance.legacy.js?raw";
 import { useLegacyPage } from "../../legacy";
+import MonthNav from "../../components/MonthNav";
+import { academicMonthList } from "../../utils/academicMonths";
 
 function Finance(props) {
   const { academicMonths, currentAcademicYear, grossProfit, manualIncome, monthlyBreakdown, selectedMonth, studentFeeRevenue, teachers, totalExpense, totalIncome, transactions, userRole, viewingYear, availableYears } = props.data;
@@ -31,17 +33,19 @@ function Finance(props) {
             </div>
             <div className="flex gap-3 flex-wrap items-center">
               
-              <form method="GET" action="/teacher/finance" id="month-filter-form">
-                <select name="month" onChange={(event) => { document.getElementById('month-filter-form').submit() }} 
-                  className="px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-bold text-xs cursor-pointer shadow-sm">
-                  <option value="">🗓️ All Months (Annual)</option>
-                  {(typeof academicMonths !== 'undefined') ? (<>
-                    {academicMonths.map((m, _i) => {  return (<Fragment key={_i}>
-                      <option value={String((m) ?? "")} selected={!!(typeof selectedMonth !== 'undefined' && selectedMonth === m)}>📅 {m}</option>
-                    </Fragment>); })}
-                  </>) : null}
-                </select>
-              </form>
+              {(() => {
+                const list = typeof academicMonths !== 'undefined' ? academicMonths : [];
+                const idx = selectedMonth ? list.indexOf(selectedMonth) : -1;
+                const to = (m) => `/staff/finance?month=${encodeURIComponent(m)}`;
+                return (
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <Link to="/staff/finance" className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${idx < 0 ? 'border-theme-p bg-theme-pm/10 text-theme-pt' : 'border-theme-b bg-theme-bgc text-theme-fg'}`}>Whole year</Link>
+                    <MonthNav label={idx < 0 ? 'Pick a month' : `${selectedMonth} ${(academicMonthList(viewingYear)[idx] || {}).year || ''}`}
+                      prevTo={idx > 0 ? to(list[idx - 1]) : null}
+                      nextTo={idx < 0 ? (list.length ? to(list[0]) : null) : (idx < list.length - 1 ? to(list[idx + 1]) : null)} />
+                  </div>
+                );
+              })()}
 
               <Link to="/staff/salaries" className="flex items-center gap-2 px-4 py-2.5 bg-theme-bgc border border-theme-b rounded-xl text-sm font-bold hover:border-purple-400 transition-colors">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>

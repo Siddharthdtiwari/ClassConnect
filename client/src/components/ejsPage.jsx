@@ -4,6 +4,7 @@ import { api } from "../api";
 import { ErrorBox, PageSkeleton, useLoad } from "./ui";
 import Deactivated from "../pages/student/Deactivated";
 import TeacherSidebar from "./TeacherSidebar";
+import { limitDatesToYear } from "../utils/academicMonths";
 
 // Staff pages: while the next page loads, keep the sidebar on screen (same layout the pages use) so only the content area changes.
 export const StaffShell = ({ children }) => (
@@ -72,6 +73,9 @@ export function studentPage(Comp, endpoint) {
 
 // After a page mounts, give it the same shared behaviour the old pages got on load (pinned Actions column, modal accessibility...).
 function Enhanced({ Comp, data, reload }) {
-  useEffect(() => { const t = setTimeout(() => window.runEnhance && window.runEnhance(), 50); return () => clearTimeout(t); }, [data]);
+  useEffect(() => {
+    const t = setTimeout(() => { window.runEnhance && window.runEnhance(); limitDatesToYear(data && data.viewingYear); }, 50);
+    return () => clearTimeout(t);
+  }, [data]);
   return <Comp data={data} reload={reload} />;
 }

@@ -7,7 +7,7 @@
     .bt th { background:linear-gradient(135deg,var(--p),var(--pm)); color:#fff; padding:10px; font:700 .7rem 'Space Mono',monospace; text-transform:uppercase; letter-spacing:.08em; text-align:left; }
     .bt td { padding:6px 10px; border-top:1px solid var(--b); }
     .bt thead th { position:sticky; top:0; z-index:3; white-space:nowrap; }
-    .bt td.sticky, .bt th.sticky { position:sticky; left:0; background:var(--bgc); z-index:2; }
+    .bt td.sticky, .bt th.sticky { position:sticky; left:0; background:linear-gradient(var(--bgc),var(--bgc)), var(--bg2); z-index:2; }
     .bt th.sticky { background:var(--pm); z-index:4; }
     .bt input.mark { width:84px; min-height:40px; padding:6px 8px; border:1px solid var(--b); border-radius:8px; background:var(--bg); color:var(--fg); font-size:16px; }
     .bt tr.changed input.mark { border-color:var(--p); }

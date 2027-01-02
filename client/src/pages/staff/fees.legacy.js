@@ -88,7 +88,7 @@
             const monthSel = document.getElementById("month");
             const months = Array.from(monthSel.options).filter((o) => o.value).map((o) => o.value);
             for (let i = 0; i < cells.length && i < months.length; i++) {
-              if (cells[i].querySelector(".unpaid")) { monthSel.value = months[i]; break; }
+              if (cells[i].querySelector(".unpaid")) { monthSel.value = months[i]; monthSel.dispatchEvent(new Event("change")); break; }
             }
           }
         } catch (e) { /* keep the month that was already chosen */ }
@@ -97,6 +97,14 @@
         const lastMethod = localStorage.getItem("th_last_fee_method");
         const methodSel = document.getElementById("method");
         if (lastMethod && methodSel && !methodSel.value) methodSel.value = lastMethod;
+      });
+
+      // The calendar year is never typed: it follows from the month and the academic year being viewed.
+      [["month", "year"], ["sheet-month", "sheet-year"]].forEach(([mid, yid]) => {
+        const sel = document.getElementById(mid), yr = document.getElementById(yid), disp = document.getElementById("year-display");
+        if (!sel || !yr) return;
+        const sync = () => { const o = sel.options[sel.selectedIndex]; if (o && o.dataset.year) { yr.value = o.dataset.year; if (yid === "year" && disp) disp.textContent = o.dataset.year; } };
+        sel.addEventListener("change", sync); sync();
       });
 
       // "Mark as N/A" swaps the payment fields for a reason — nothing is collected.

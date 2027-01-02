@@ -8,52 +8,6 @@
       document.getElementById('ledger-range-fields').classList.toggle('hidden', !isRange);
     });
 
-    const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-
-    // Only months that actually have a recorded attendance date should be
-    // selectable here — otherwise picking an empty month produces a blank PDF.
-    let recordedDates = [];
-    try {
-      recordedDates = JSON.parse(document.getElementById('ledger-dates-data').textContent);
-    } catch (err) {
-      console.error("Failed to parse recorded attendance dates:", err);
-    }
-    const availableByYear = {}; // { year: Set(monthIndex 1-12) }
-    recordedDates.forEach((dateStr) => {
-      const [y, m] = dateStr.split('-').map(Number);
-      if (!availableByYear[y]) availableByYear[y] = new Set();
-      availableByYear[y].add(m);
-    });
-    const availableYears = Object.keys(availableByYear).map(Number).sort((a, b) => b - a);
-
-    function populateLedgerYearAndMonth() {
-      const yearSelect = document.getElementById('ledger-year');
-      const monthSelect = document.getElementById('ledger-month');
-
-      if (availableYears.length === 0) {
-        yearSelect.innerHTML = '<option value="">No records</option>';
-        monthSelect.innerHTML = '<option value="">No records</option>';
-        return;
-      }
-
-      yearSelect.innerHTML = availableYears.map((y) => `<option value="${y}">${y}</option>`).join('');
-      yearSelect.value = availableYears[0];
-      populateLedgerMonths();
-    }
-
-    function populateLedgerMonths() {
-      const yearSelect = document.getElementById('ledger-year');
-      const monthSelect = document.getElementById('ledger-month');
-      const selectedYear = parseInt(yearSelect.value, 10);
-      const months = Array.from(availableByYear[selectedYear] || []).sort((a, b) => a - b);
-
-      monthSelect.innerHTML = months.map((m) => `<option value="${m}">${MONTH_NAMES[m - 1]}</option>`).join('');
-      if (months.length > 0) monthSelect.value = String(months[months.length - 1]);
-    }
-
-    document.getElementById('ledger-year').addEventListener('change', populateLedgerMonths);
-    populateLedgerYearAndMonth();
-
     document.getElementById('download-ledger-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const mode = document.getElementById('ledger-mode').value;
@@ -68,7 +22,8 @@
         params.set('end', end);
       } else {
         params.set('month', document.getElementById('ledger-month').value);
-        params.set('year', document.getElementById('ledger-year').value);
+        const opt = document.getElementById('ledger-month').selectedOptions[0];
+        params.set('year', opt ? opt.dataset.year : '');
       }
       const studentToggle = document.getElementById('ledger-student-only');
       if (!studentToggle.closest('#ledger-student-toggle').classList.contains('hidden') && studentToggle.checked) {

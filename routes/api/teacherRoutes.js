@@ -536,6 +536,14 @@ router.post('/attendance', validate(saveAttendanceSchema), async (req, res) => {
     const { date, records, batchId } = req.body;
     const academicYear = req.body.academicYear || calculateCurrentAcademicYear();
     if (batchId && !mongoose.Types.ObjectId.isValid(batchId)) return res.status(400).json({ success: false, message: 'Invalid batch.' });
+    {
+      // The day has to fall inside the academic year of the batch (May to April), or the marks land in the wrong year.
+      let ayCheck = academicYear;
+      if (batchId) { const bt = await Batch.findById(batchId).select('academicYear').lean(); if (!bt) return res.status(404).json({ success: false, message: 'Batch not found.' }); ayCheck = bt.academicYear; }
+      if (!require('../../utils/academicYear').dateInAcademicYear(String(date).slice(0, 10), ayCheck)) {
+        return res.status(400).json({ success: false, message: `That day is outside the academic year ${ayCheck} (May to April).` });
+      }
+    }
     if (batchId) {
       let attendance = await Attendance.findOne({ date, batch: batchId });
       if (attendance) {
@@ -1235,13 +1243,10 @@ router.delete('/materials/:id', async (req, res) => {
 // ========== BULK ATTENDANCE ==========
 router.get('/bulk_attendance', async (req, res) => {
   try {
-    // The centre's calendar is Indian time, the server's is UTC: around midnight they are on different days.
-    const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const selectedMonth = req.query.month ? parseInt(req.query.month) : ist.getUTCMonth() + 1;
-    const selectedYear = req.query.year ? parseInt(req.query.year) : ist.getUTCFullYear();
-    if (!(selectedMonth >= 1 && selectedMonth <= 12) || !(selectedYear >= 2000 && selectedYear <= 2100)) {
-      return res.status(400).json({ error: 'Choose a month between 1 and 12 and a valid year.' });
-    }
+    // Months of the academic year only (May to April); the calendar year follows from the academic year, not from the request.
+    const cur = require('../../utils/academicYear').resolveAcademicMonth(req.viewingYear, req.query.month);
+    const selectedMonth = cur.month;
+    const selectedYear = cur.year;
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
     students.sort(sortStudentsByBatchAndId);
@@ -1285,7 +1290,9 @@ router.get('/bulk_attendance', async (req, res) => {
       daysArray,
       attendanceMap,
       selectedMonth,
-      selectedYear
+      selectedYear,
+      prev: cur.prev ? { month: cur.prev.month, year: cur.prev.year } : null,
+      next: cur.next ? { month: cur.next.month, year: cur.next.year } : null
     });
   } catch (err) {
     console.error('Bulk attendance error:', err);

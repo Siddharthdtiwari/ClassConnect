@@ -8,6 +8,7 @@ import { imp, formatDate, formatTime, formatDateTime, safeHref, cssObj, safeJson
 import "./Fees.css";
 import legacyScript from "./fees.legacy.js?raw";
 import { useLegacyPage } from "../../legacy";
+import { academicMonthList, currentMonthIndex } from "../../utils/academicMonths";
 import { placeholderAvatar } from '../../utils/placeholderAvatar';
 
 function Fees(props) {
@@ -17,6 +18,9 @@ function Fees(props) {
   let totalCollected = 0;
   let totalPending = 0;
   report.forEach(student => { totalDueSum += student.totalDue; totalCollected += student.totalPaid; totalPending += student.balance > 0 ? student.balance : 0; });
+  const ayMonthsList = academicMonthList(viewingYear);
+  const yearOfMonth = Object.fromEntries(ayMonthsList.map((m) => [m.name, m.year]));
+  const defaultMonthName = (ayMonthsList[currentMonthIndex(ayMonthsList)] || { name: "May" }).name;
   const allMonths = ["May","June","July","August","September","October","November","December","January","February","March","April"];
   const sheetMonths = ["May","June","July","August","September","October","November","December","January","February","March","April"];
   return (
@@ -292,13 +296,14 @@ function Fees(props) {
                       <option value="" disabled selected>Select Month...</option>
                       
                       {allMonths.map((m, _i) => {  return (<Fragment key={_i}>
-                      <option value={String((m) ?? "")} selected={!!(new Date().toLocaleString('en-US', {month: 'long'}) === m)}>{m}</option>
+                      <option value={String((m) ?? "")} data-year={yearOfMonth[m]} selected={defaultMonthName === m}>{m}</option>
                       </Fragment>); })}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="year" className="block text-[0.75rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Year</label>
-                    <input type="number" id="year" name="year" defaultValue={String((new Date().getFullYear()) ?? "")} className="w-full px-4 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:border-theme-p focus:ring-2 focus:ring-theme-pm/20 transition-all text-sm font-medium" required />
+                    <span className="block text-[0.75rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Year</span>
+                    <div id="year-display" className="px-4 py-2.5 text-sm font-semibold text-theme-fg" aria-live="polite">{yearOfMonth[defaultMonthName]}</div>
+                    <input type="hidden" id="year" name="year" defaultValue={String(yearOfMonth[defaultMonthName])} />
                   </div>
                 </div>
 
@@ -381,14 +386,11 @@ function Fees(props) {
                     <option value="" disabled>Select Month...</option>
                     
                     {sheetMonths.map((m, _i) => {  return (<Fragment key={_i}>
-                    <option value={String((m) ?? "")} selected={!!(new Date().toLocaleString('en-US', {month: 'long'}) === m)}>{m}</option>
+                    <option value={String((m) ?? "")} data-year={yearOfMonth[m]} selected={defaultMonthName === m}>{m}</option>
                     </Fragment>); })}
                   </select>
                 </div>
-                <div>
-                  <label htmlFor="sheet-year" className="block text-[0.75rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Year</label>
-                  <input type="number" id="sheet-year" name="calendarYear" defaultValue={String((new Date().getFullYear()) ?? "")} className="w-full px-4 py-2.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:border-theme-p focus:ring-2 focus:ring-theme-pm/20 transition-all text-sm font-medium" required />
-                </div>
+                <input type="hidden" id="sheet-year" name="calendarYear" defaultValue={String(yearOfMonth[defaultMonthName])} />
               </div>
 
               <button type="submit" onClick={(event) => { closeModal('generate-sheet-modal') }} className="w-full py-3.5 btn-solid-purple flex items-center justify-center gap-2 shadow-lg">

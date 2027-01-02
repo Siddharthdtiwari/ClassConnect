@@ -1,3 +1,5 @@
+import { academicMonths, currentMonthIndex } from '../../utils/academicYear';
+import MonthStepper from '../../components/MonthStepper';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert, Linking, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -37,7 +39,6 @@ export default function FeesScreen() {
   const [showModal, setShowModal] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [feeMonth, setFeeMonth] = useState('');
-  const [feeYear, setFeeYear] = useState(String(new Date().getFullYear()));
   const [feeAmount, setFeeAmount] = useState('');
   const [feeMethod, setFeeMethod] = useState('Cash');
   // The centre's year runs May to April: May-December belong to the year it started in, January-April to the next.
@@ -53,7 +54,8 @@ export default function FeesScreen() {
   // Defaulters & PDF state
   const [showDefaulters, setShowDefaulters] = useState(false);
   const [defaulters, setDefaulters] = useState<any[]>([]);
-  const [defaultersMonth, setDefaultersMonth] = useState('January');
+  // Opens on this month (the current year always contains today); the arrows stay inside May to April.
+  const [defaultersMonth, setDefaultersMonth] = useState(() => academicMonths()[currentMonthIndex()].name);
   const [loadingDefaulters, setLoadingDefaulters] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -89,7 +91,6 @@ export default function FeesScreen() {
     setFeeAmount(usual ? String(Math.min(usual, Number(student.balance) || usual)) : '');
     const thisMonth = new Date().toLocaleString('en-US', { month: 'long' });
     setFeeMonth(months.includes(thisMonth) ? thisMonth : '');
-    setFeeYear(String(new Date().getFullYear()));
     setFeeMethod('Cash');
     setFeeDate(todayIST());
     setFeeNA(false); setNaReason('');
@@ -599,14 +600,7 @@ export default function FeesScreen() {
               <RowIcon name="close" size={24} color={colors.fdd} label="Close" onPress={() => setShowDefaulters(false)} />
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16, flexGrow: 0, minHeight: 45 }}>
-              {months.map(m => (
-                <TouchableOpacity accessibilityRole="button" key={m} onPress={() => setDefaultersMonth(m)}
-                  style={[styles.monthPill, { backgroundColor: colors.bgc, borderColor: colors.b }, defaultersMonth === m && { backgroundColor: colors.pm, borderColor: colors.pm }]}>
-                  <Text style={[styles.monthPillText, { color: colors.fdd }, defaultersMonth === m && { color: '#fff' }]}>{m.slice(0, 3)}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <MonthStepper months={academicMonths()} index={Math.max(0, months.indexOf(defaultersMonth))} onChange={(i) => setDefaultersMonth(months[i])} />
 
             <View style={{ flex: 1, backgroundColor: isDark ? colors.bg2 : '#ffffff', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.b }}>
               {loadingDefaulters ? (

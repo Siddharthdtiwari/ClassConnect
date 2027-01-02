@@ -18,8 +18,9 @@ import { ScreenSkeleton } from '../../components/ui';
 import { notify } from '../../utils/notify';
 import { isOnline } from '../../api/network';
 import { downloadPdf } from '../../utils/pdfDownload';
-// The centre's year runs May to April: January to April belong to the calendar year after the one that started it.
-const calendarYearFor = (month: number) => { const n = new Date(); const start = n.getMonth() >= 4 ? n.getFullYear() : n.getFullYear() - 1; return month >= 5 ? start : start + 1; };
+import { academicMonths, calendarYearFor, currentMonthIndex } from '../../utils/academicYear';
+import MonthStepper from '../../components/MonthStepper';
+// The centre's year runs May to April: only those months are offered (see utils/academicYear.ts).
 import { Modal } from '../../components/KModal';
 
 // toISOString() converts to UTC first, so "today" near midnight can land on
@@ -27,6 +28,8 @@ import { Modal } from '../../components/KModal';
 // matching how the web dashboard computes "today" for the same attendance record.
 const localDateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const AY_MONTHS = academicMonths();
 
 export default function AttendanceScreen() {
   const { user } = useAuth();
@@ -227,17 +230,7 @@ export default function AttendanceScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} refreshControl={<RefreshControl refreshing={refreshing} colors={[colors.p]} onRefresh={() => { setRefreshing(true); fetchAttendance(); }} />}>
         <ScreenHeader eyebrow="Your record" title="Attendance" />
         <GlassCard style={[styles.glassCard, { margin: 16, marginTop: 16 }]}>
-          <View style={styles.monthNav}>
-            <TouchableOpacity accessibilityRole="button" onPress={() => {
-              if (selectedMonth === 0) { setSelectedMonth(11); setSelectedYear(y => y - 1); }
-              else setSelectedMonth(m => m - 1);
-            }}><Text style={[styles.navArrow, { color: colors.pt }]}>◀</Text></TouchableOpacity>
-            <Text style={[styles.monthTitle, { color: colors.fg }]}>{monthNames[selectedMonth]} {selectedYear}</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={() => {
-              if (selectedMonth === 11) { setSelectedMonth(0); setSelectedYear(y => y + 1); }
-              else setSelectedMonth(m => m + 1);
-            }}><Text style={[styles.navArrow, { color: colors.pt }]}>▶</Text></TouchableOpacity>
-          </View>
+          <MonthStepper months={AY_MONTHS} index={Math.max(0, AY_MONTHS.findIndex((m) => m.month - 1 === selectedMonth && m.year === selectedYear))} onChange={(i) => { setSelectedMonth(AY_MONTHS[i].month - 1); setSelectedYear(AY_MONTHS[i].year); }} />
         </GlassCard>
 
         <View style={styles.statsRow}>
@@ -437,18 +430,7 @@ export default function AttendanceScreen() {
               <RowIcon name="close" size={24} color={colors.fdd} label="Close" onPress={() => setShowDefaulters(false)} />
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16, flexGrow: 0, minHeight: 45 }}>
-              {Array.from({ length: 12 }).map((_, i) => {
-                const monthNum = (i + 1).toString();
-                const monthName = new Date(2000, i, 1).toLocaleString('default', { month: 'short' });
-                return (
-                  <TouchableOpacity accessibilityRole="button" key={monthNum} onPress={() => setDefaultersMonth(monthNum)}
-                    style={[styles.monthPill, { backgroundColor: colors.bgc, borderColor: colors.b }, defaultersMonth === monthNum && { backgroundColor: colors.pm, borderColor: colors.pm }]}>
-                    <Text style={[styles.monthPillText, { color: colors.fdd }, defaultersMonth === monthNum && { color: '#fff' }]}>{monthName}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <MonthStepper months={AY_MONTHS} index={Math.max(0, AY_MONTHS.findIndex((m) => String(m.month) === defaultersMonth))} onChange={(i) => setDefaultersMonth(String(AY_MONTHS[i].month))} />
 
             <View style={{ flex: 1, backgroundColor: isDark ? colors.bg2 : '#ffffff', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.b }}>
               {loadingDefaulters ? (
@@ -494,17 +476,7 @@ export default function AttendanceScreen() {
               <RowIcon name="close" size={24} color={colors.fdd} label="Close" onPress={() => setShowGrid(false)} />
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0, minHeight: 45 }}>
-              {Array.from({ length: 12 }).map((_, i) => {
-                const monthName = new Date(2000, i, 1).toLocaleString('default', { month: 'short' });
-                return (
-                  <TouchableOpacity accessibilityRole="button" key={i} onPress={() => setGridMonth(i)}
-                    style={[styles.monthPill, { backgroundColor: colors.bgc, borderColor: colors.b }, gridMonth === i && { backgroundColor: colors.pm, borderColor: colors.pm }]}>
-                    <Text style={[styles.monthPillText, { color: colors.fdd }, gridMonth === i && { color: '#fff' }]}>{monthName}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <MonthStepper months={AY_MONTHS} index={Math.max(0, AY_MONTHS.findIndex((m) => m.month - 1 === gridMonth))} onChange={(i) => setGridMonth(AY_MONTHS[i].month - 1)} />
 
             {(() => {
               // Parse the "YYYY-MM-DD" key directly instead of via `new Date(d)` — that

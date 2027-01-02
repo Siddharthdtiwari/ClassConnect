@@ -16,8 +16,10 @@ export default function BulkAttendanceScreen() {
   const [saving, setSaving] = useState(false);
   const [data, setData] = useState<any>(null);
   
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  // Only the months of the academic year (May to April). The first load lets the server pick the month (this month, or the
+  // nearest end of the year); after that the arrows follow the server's previous/next month.
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   
   // local matrix state: dateStr -> studentId -> status (P, A, H, '')
   const [attendanceMatrix, setAttendanceMatrix] = useState<Record<string, Record<string, string>>>({});
@@ -27,8 +29,9 @@ export default function BulkAttendanceScreen() {
   const fetchBulkAttendance = async () => {
     try {
       setLoading(true);
-      const res = await cget(`/teacher/bulk_attendance?month=${selectedMonth}&year=${selectedYear}`);
+      const res = await cget(selectedMonth ? `/teacher/bulk_attendance?month=${selectedMonth}` : '/teacher/bulk_attendance');
       setData(res.data);
+      if (!selectedMonth) { setSelectedMonth(res.data.selectedMonth); setSelectedYear(res.data.selectedYear); }
       setAttendanceMatrix(res.data.attendanceMap || {});
       setHasChanges(false);
     } catch (err) {
@@ -109,8 +112,9 @@ export default function BulkAttendanceScreen() {
     shift(delta);
   };
   const shift = (delta: number) => {
-    const d = new Date(selectedYear, selectedMonth - 1 + delta, 1);
-    setSelectedMonth(d.getMonth() + 1); setSelectedYear(d.getFullYear());
+    const t = delta < 0 ? data?.prev : data?.next;
+    if (!t) return;
+    setSelectedMonth(t.month); setSelectedYear(t.year);
   };
   const CELL = 44, ROW = 48, NAME = 118;
 
@@ -123,11 +127,11 @@ export default function BulkAttendanceScreen() {
       <ScreenHeader eyebrow="Matrix spreadsheet entry" title="Bulk Attendance" right={<HeaderButton label={saving ? 'Saving' : 'Save'} onPress={() => { if (hasChanges && !saving) handleSave(); }} />} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginBottom: 8 }}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => moveMonth(-1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous month" disabled={!data?.prev} onPress={() => moveMonth(-1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: data?.prev ? 1 : 0.3 }}>
           <Ionicons name="chevron-back" size={22} color={colors.fg} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.fg, fontSize: 15 }]}>{MONTHS[selectedMonth - 1]} {selectedYear}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Next month" onPress={() => moveMonth(1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={[styles.title, { color: colors.fg, fontSize: 15 }]}>{data ? `${MONTHS[(data.selectedMonth || 1) - 1]} ${data.selectedYear}` : ''}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Next month" disabled={!data?.next} onPress={() => moveMonth(1)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: data?.next ? 1 : 0.3 }}>
           <Ionicons name="chevron-forward" size={22} color={colors.fg} />
         </TouchableOpacity>
       </View>

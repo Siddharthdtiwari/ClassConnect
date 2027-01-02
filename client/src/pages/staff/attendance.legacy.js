@@ -13,8 +13,15 @@
       const markAllABtn = document.getElementById("mark-all-a");
       const markAllHBtn = document.getElementById("mark-all-h");
 
-      let currentDate = new Date();
-      let selectedDate = new Date();
+      // Only the days of the academic year being viewed (May to April): the page opens on today when it is inside the year,
+      // otherwise on the nearest end, and the month and day buttons stop at the edges.
+      const ayEl = document.getElementById("ay-range");
+      const AY_START = ayEl ? new Date(ayEl.dataset.start + "T00:00:00") : null;
+      const AY_END = ayEl ? new Date(ayEl.dataset.end + "T00:00:00") : null;
+      const clampDay = (d) => { if (!AY_START) return d; if (d < AY_START) return new Date(AY_START); if (d > AY_END) return new Date(AY_END); return d; };
+      const monthIndex = (d) => d.getFullYear() * 12 + d.getMonth();
+      let currentDate = clampDay(new Date());
+      let selectedDate = clampDay(new Date());
 
       let allStudents, attendanceFromServer;
       try {
@@ -57,6 +64,12 @@
       }
 
       function renderCalendar() {
+        if (AY_START) {
+          prevMonthBtn.disabled = monthIndex(currentDate) <= monthIndex(AY_START);
+          nextMonthBtn.disabled = monthIndex(currentDate) >= monthIndex(AY_END);
+          prevMonthBtn.style.opacity = prevMonthBtn.disabled ? "0.35" : "";
+          nextMonthBtn.style.opacity = nextMonthBtn.disabled ? "0.35" : "";
+        }
         const year = currentDate.getFullYear();
         const month = currentDate.getMonth();
         monthYearEl.textContent = `${currentDate.toLocaleString("default", {
@@ -210,20 +223,26 @@
       populateFilterOptions();
 
       prevMonthBtn.addEventListener("click", () => {
+        if (AY_START && monthIndex(currentDate) <= monthIndex(AY_START)) return;
+        currentDate.setDate(1);
         currentDate.setMonth(currentDate.getMonth() - 1);
         renderCalendar();
       });
       nextMonthBtn.addEventListener("click", () => {
+        if (AY_START && monthIndex(currentDate) >= monthIndex(AY_END)) return;
+        currentDate.setDate(1);
         currentDate.setMonth(currentDate.getMonth() + 1);
         renderCalendar();
       });
       prevDayBtn.addEventListener("click", () => {
+        if (AY_START && selectedDate <= AY_START) return;
         selectedDate.setDate(selectedDate.getDate() - 1);
         currentDate = new Date(selectedDate);
         renderCalendar();
         renderAttendanceTable();
       });
       nextDayBtn.addEventListener("click", () => {
+        if (AY_END && selectedDate >= AY_END) return;
         selectedDate.setDate(selectedDate.getDate() + 1);
         currentDate = new Date(selectedDate);
         renderCalendar();
@@ -386,7 +405,7 @@
     document.getElementById('send-attendance-emails-btn').addEventListener('click', async function() {
       const btn = this;
       const monthSelect = document.getElementById("month");
-      const monthName = monthSelect.options[monthSelect.selectedIndex].text;
+      const monthName = monthSelect.dataset.name;
       const year = document.getElementById("year").value;
       if (!(await askConfirm(`Email the attendance report for ${monthName} ${year} to all students?`, 'Send emails'))) return;
       

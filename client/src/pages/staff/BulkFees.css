@@ -65,11 +65,12 @@
       border-right: none;
     }
     .premium-table tbody tr:hover td { background: var(--bgch) !important; }
+    .premium-table tbody tr:hover td.sticky-col-left { background: linear-gradient(var(--bgch), var(--bgch)), var(--bg2) !important; }
     
     .sticky-col-left {
       position: sticky;
       left: 0;
-      background: var(--bgc) !important;
+      background: linear-gradient(var(--bgc), var(--bgc)), var(--bg2) !important; /* solid: cells scrolling underneath must not show through */
       z-index: 15;
       border-right: 2px solid var(--bd) !important;
       box-shadow: 2px 0 10px rgba(0,0,0,0.02);

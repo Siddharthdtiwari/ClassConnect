@@ -229,7 +229,7 @@ function GeneratePaper(props) {
 
                     <div>
                       <label htmlFor="record-test-date" className="block text-[0.75rem] font-bold text-theme-fdd mb-1.5 font-mono uppercase tracking-widest">Test Conduct Date</label>
-                      <input type="date" id="record-test-date" name="testDate" className="w-full px-3 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:outline-none focus:border-theme-p text-sm font-semibold" defaultValue={String((typeof editTest !== 'undefined' && editTest && editTest.testDate ? new Date(editTest.testDate).toISOString().split('T')[0] : '') ?? "")} required />
+                      <input type="date" data-ay="1" id="record-test-date" name="testDate" className="w-full px-3 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:outline-none focus:border-theme-p text-sm font-semibold" defaultValue={String((typeof editTest !== 'undefined' && editTest && editTest.testDate ? new Date(editTest.testDate).toISOString().split('T')[0] : '') ?? "")} required />
                     </div>
 
                     

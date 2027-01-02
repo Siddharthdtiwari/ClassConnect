@@ -8,6 +8,8 @@ import { formatDate, formatTime, formatDateTime, safeHref, cssObj, safeJson } fr
 import "./Attendance.css";
 import legacyScript from "./attendance.legacy.js?raw";
 import { useLegacyPage } from "../../legacy";
+import { MonthStepper } from "../../components/MonthNav";
+import { academicMonthList, currentMonthIndex } from "../../utils/academicMonths";
 
 function Attendance(props) {
   const { attendance, students, userRole, viewingYear, currentAcademicYear, availableYears } = props.data;
@@ -15,7 +17,10 @@ function Attendance(props) {
   const batchNames = new Set();
   students.forEach(s => { if (s.batch && s.batch.name) { batchNames.add(s.batch.name); } });
   const months = [ "January" , "February" , "March" , "April" , "May" , "June" , "July" , "August" , "September" , "October" , "November" , "December" ];
-  const currentYear = new Date().getFullYear();
+  const ayMonths = academicMonthList(viewingYear);
+  const [monthIdx, setMonthIdx] = useState(() => currentMonthIndex(ayMonths));
+  const ayStart = ayMonths[0], ayEnd = ayMonths[11];
+  const ayRange = ayStart ? { start: `${ayStart.year}-05-01`, end: `${ayEnd.year}-04-30` } : null;
   return (
     <div className={`pg-attendance text-theme-fg m-0 p-0 overflow-hidden`} style={{background: "var(--bg)"}}>
 
@@ -138,22 +143,9 @@ function Attendance(props) {
                 </h3>
 
                 <form id="defaulterForm" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="month" className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-2 font-mono">Select Month</label>
-                    <select id="month" name="month" className="w-full px-4 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-sm cursor-pointer">
-                      {(() => { const __r = []; for (let m = 1; m <= 12; m++) __r.push(m); return __r; })().map((m, _i) => { const val = m.toString().padStart(2, "0"); const name = months[m - 1]; return (<Fragment key={_i}>
-                      <option value={String((val) ?? "")}>{name}</option>
-                      </Fragment>); })}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label htmlFor="year" className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest mb-2 font-mono">Select Year</label>
-                    <select id="year" name="year" className="w-full px-4 py-2 bg-theme-bgc text-theme-fg border border-theme-b rounded-xl focus:border-theme-p outline-none font-semibold text-sm cursor-pointer">
-                      {(() => { const __r = []; for (let y = currentYear; y >= currentYear - 5; y--) __r.push(y); return __r; })().map((y, _i) => {  return (<Fragment key={_i}>
-                      <option value={String((y) ?? "")}>{y}</option>
-                      </Fragment>); })}
-                    </select>
+                  <div className="sm:col-span-2 flex flex-col gap-2">
+                    <span className="block text-[12px] font-bold text-theme-fdd uppercase tracking-widest font-mono">Month</span>
+                    <MonthStepper months={ayMonths} index={monthIdx} onChange={setMonthIdx} />
                   </div>
 
                   <div className="sm:col-span-2 mt-2">
@@ -243,6 +235,7 @@ function Attendance(props) {
 
   <div id="message-box" className="fixed bottom-10 right-10 z-[100] p-4 rounded-lg shadow-xl text-center font-bold max-w-sm transition-all duration-300 hidden"></div>
 
+  {ayRange ? <div id="ay-range" data-start={ayRange.start} data-end={ayRange.end} style={{display: "none"}}></div> : null}
   <div id="students-data"  style={{display: "none"}}>
     <span dangerouslySetInnerHTML={{__html: safeJson(students || [])}} />
   </div>

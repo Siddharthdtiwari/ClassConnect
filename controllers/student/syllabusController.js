@@ -48,6 +48,9 @@ exports.updateChapterStatus = async (req, res) => {
       return res.status(400).json({ success: false, message: "Missing required fields." });
     }
 
+    if (typeof subject !== "string" || subject.length > 80 || !["completed", "incomplete"].includes(String(status)) || !/^\d{1,3}$/.test(String(chapterNo))) {
+      return res.status(400).json({ success: false, message: "Invalid request." });
+    }
     const student = await User.findById(req.session.userId).lean();
     if (!student || !student.batch) {
       return res.status(400).json({ success: false, message: "No batch assigned." });

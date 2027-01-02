@@ -39,19 +39,20 @@ router.get("/teacher/sso", ensureDBConnection, catchAsync(async (req, res) => {
   const jwt = require("jsonwebtoken");
   const Teacher = require("../models/Teacher");
   let payload;
-  try { payload = jwt.verify(String(req.query.t || ""), process.env.SESSION_SECRET); } catch (e) { return res.status(401).send("This link has expired. Go back and try again."); }
+  try { payload = require("../utils/jwtSecret").verify(String(req.query.t || "")); } catch (e) { return res.status(401).send("This link has expired. Go back and try again."); }
   if (payload.purpose !== "sso") return res.status(401).send("Invalid link.");
   // A link works once: a second use (a replay from browser history or a log) is refused. Older links without an id still work.
   if (payload.jti) {
     try { await require("../models/SsoUse").create({ jti: String(payload.jti) }); } catch (e) { return res.status(401).send("This link has already been used. Go back and try again."); }
   }
-  const teacher = await Teacher.findById(payload.id);
+  const teacher = await Teacher.findById(payload.id).select("+password");
   if (!teacher || teacher.isActive === false) return res.status(401).send("Invalid link.");
   const next = /^\/teacher\/[A-Za-z0-9_\-\/.?=&%]*$/.test(payload.next || "") ? payload.next : "/teacher/dashboard";
   // A brand-new session (never reuse one that may belong to someone else), kept short: this is only for printing and downloads.
   req.session.regenerate((err) => {
     if (err) return res.status(500).send("Could not open this page. Try again.");
     req.session.userId = teacher._id;
+    req.session.pv = require("../utils/tokenVersion").pwVersion(teacher);
     req.session.userName = teacher.teacherName;
     req.session.userIdString = teacher.teacherId;
     req.session.role = teacher.role || "teacher";

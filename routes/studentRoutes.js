@@ -33,18 +33,19 @@ router.get("/student/sso", ensureDBConnection, catchAsync(async (req, res) => {
   const jwt = require("jsonwebtoken");
   const User = require("../models/User");
   let payload;
-  try { payload = jwt.verify(String(req.query.t || ""), process.env.SESSION_SECRET); } catch (e) { return res.status(401).send("This link has expired. Go back and try again."); }
+  try { payload = require("../utils/jwtSecret").verify(String(req.query.t || "")); } catch (e) { return res.status(401).send("This link has expired. Go back and try again."); }
   if (payload.purpose !== "sso-student") return res.status(401).send("Invalid link.");
   // A link works once: a second use (a replay from browser history or a log) is refused. Older links without an id still work.
   if (payload.jti) {
     try { await require("../models/SsoUse").create({ jti: String(payload.jti) }); } catch (e) { return res.status(401).send("This link has already been used. Go back and try again."); }
   }
-  const student = await User.findById(payload.id);
+  const student = await User.findById(payload.id).select("+password");
   if (!student) return res.status(401).send("Invalid link.");
   const next = /^\/student\/[A-Za-z0-9_\-\/.?=&%]*$/.test(payload.next || "") ? payload.next : "/student/dashboard";
   req.session.regenerate((err) => {
     if (err) return res.status(500).send("Could not open this page. Try again.");
     req.session.userId = student._id;
+    req.session.pv = require("../utils/tokenVersion").pwVersion(student);
     req.session.userName = student.studentName;
     req.session.userIdString = student.studentId;
     req.session.role = "student";

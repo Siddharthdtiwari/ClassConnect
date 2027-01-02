@@ -56,7 +56,7 @@
           currentPercent = percentage;
         }
         circle.style.strokeDashoffset = currentOffset;
-        pctSpan.textContent = `${Math.round(currentPercent)}%`;
+        pctSpan.textContent = `${Math.round(percentage)}%`; // the real number shows at once; only the circle animates
         if (currentPercent < percentage) requestAnimationFrame(animate);
       }
       animate();

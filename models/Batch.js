@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanText } = require("../utils/inputClean");
 
 const batchSchema = new mongoose.Schema(
   {
@@ -6,6 +7,7 @@ const batchSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      set: cleanText(100), // no markup in names that pages print
     },
     academicYear: {
       type: String,

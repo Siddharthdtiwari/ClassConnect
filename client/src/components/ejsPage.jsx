@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { api } from "../api";
-import { ErrorBox, Spinner, useLoad } from "./ui";
+import { ErrorBox, PageSkeleton, useLoad } from "./ui";
 import Deactivated from "../pages/student/Deactivated";
 import TeacherSidebar from "./TeacherSidebar";
 
@@ -13,6 +13,32 @@ export const StaffShell = ({ children }) => (
   </div>
 );
 
+// After a save the page is refreshed in place: the old page stays on screen with a thin bar at the top, and the scroll position
+// (the window and each scrolling column) is put back once the fresh page is drawn.
+function useKeepScroll(refreshing, version) {
+  const saved = useRef(null);
+  if (refreshing && !saved.current) {
+    saved.current = { y: window.scrollY, mains: Array.from(document.querySelectorAll("main")).map((m) => m.scrollTop) };
+  }
+  useEffect(() => {
+    const s = saved.current;
+    if (!s) return;
+    saved.current = null;
+    const apply = () => {
+      window.scrollTo(0, s.y);
+      document.querySelectorAll("main").forEach((m, i) => { if (s.mains[i] != null) m.scrollTop = s.mains[i]; });
+    };
+    apply();
+    const t1 = setTimeout(apply, 120), t2 = setTimeout(apply, 400);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [version]);
+}
+const RefreshBar = () => (
+  <div aria-hidden="true" style={{ position: "fixed", top: 0, left: 0, right: 0, height: 3, zIndex: 9999, background: "linear-gradient(90deg, transparent, var(--pt, #7c3aed), transparent)", backgroundSize: "40% 100%", backgroundRepeat: "no-repeat", animation: "thRefresh 1s linear infinite" }}>
+    <style>{"@keyframes thRefresh { from { background-position: -40% 0 } to { background-position: 140% 0 } }"}</style>
+  </div>
+);
+
 const Blank = ({ children }) => <div className="min-h-screen" style={{ background: "var(--bg)" }}>{children}</div>;
 
 // Wraps a page ported from EJS: loads the same data the template used to receive (same query string too), then renders it.
@@ -21,10 +47,11 @@ export function staffPage(Comp, endpoint) {
     const params = useParams();
     const loc = useLocation();
     const path = (typeof endpoint === "function" ? endpoint(params) : endpoint) + loc.search;
-    const { loading, data, error, reload } = useLoad(() => api.get(path), [path]);
-    if (loading) return <StaffShell><Spinner /></StaffShell>;
+    const { loading, refreshing, version, data, error, reload } = useLoad(() => api.get(path), [path]);
+    useKeepScroll(refreshing, version);
+    if (loading) return <StaffShell><PageSkeleton /></StaffShell>;
     if (error) return <StaffShell><div className="p-8"><ErrorBox error={error} onRetry={reload} /></div></StaffShell>;
-    return <Enhanced key={path} Comp={Comp} data={data} reload={reload} />;
+    return <>{refreshing ? <RefreshBar /> : null}<Enhanced key={path + ":" + version} Comp={Comp} data={data} reload={reload} /></>;
   };
 }
 
@@ -34,11 +61,12 @@ export function studentPage(Comp, endpoint) {
     const params = useParams();
     const loc = useLocation();
     const path = (typeof endpoint === "function" ? endpoint(params) : endpoint) + loc.search;
-    const { loading, data, error, reload } = useLoad(() => api.get(path), [path]);
-    if (loading) return <Blank><Spinner /></Blank>;
+    const { loading, refreshing, version, data, error, reload } = useLoad(() => api.get(path), [path]);
+    useKeepScroll(refreshing, version);
+    if (loading) return <Blank><PageSkeleton /></Blank>;
     if (error) return <div className="p-8"><ErrorBox error={error} onRetry={reload} /></div>;
     if (data && data.deactivated) return <Deactivated name={data.studentName} />;
-    return <Enhanced key={path} Comp={Comp} data={data} reload={reload} />;
+    return <>{refreshing ? <RefreshBar /> : null}<Enhanced key={path + ":" + version} Comp={Comp} data={data} reload={reload} /></>;
   };
 }
 

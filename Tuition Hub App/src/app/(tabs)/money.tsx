@@ -16,7 +16,8 @@ const inr = (n: any) => { const v = Number(n || 0); return (v < 0 ? '-â‚¹' : 'â‚
 type Tab = 'finance' | 'salaries' | 'mine';
 const CATEGORIES = ['Salary', 'Rent', 'Utilities', 'Marketing', 'Software/IT', 'Supplies', 'Other'];
 const MONTHS = ['May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March', 'April'];
-const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+import { todayIST } from '../../utils/ist';
+const today = () => todayIST();
 
 // Finance, Salaries and My Salary, the same numbers as the website pages (owner/admin see all three, other teachers see their own salary).
 export default function MoneyScreen() {

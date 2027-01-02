@@ -80,12 +80,14 @@ export default function BulkAttendanceScreen() {
       data.daysArray.forEach((dateStr: string) => {
         visibleStudents.forEach((student: any) => {
           const status = attendanceMatrix[dateStr]?.[student.studentId];
-          if (status) {
+          const before = data?.attendanceMap?.[dateStr]?.[student.studentId];
+          // A cell that had a saved mark and is now blank is sent as "" so the server removes that mark.
+          if (status || before) {
             if (!payload[dateStr]) payload[dateStr] = [];
             payload[dateStr].push({
               studentId: student.studentId,
               batch: student.batch,
-              status
+              status: status || ''
             });
           }
         });

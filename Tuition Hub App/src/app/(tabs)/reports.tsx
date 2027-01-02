@@ -23,17 +23,21 @@ export default function ReportsScreen() {
   const [scoresBatch, setScoresBatch] = useState<string | null>(null);
   const { colors, isDark } = useTheme();
   const staff = useStaffRole();
+  // Which lists could not be loaded (a permission refusal is not a failure: that part is simply not for this role).
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
 
   const fetchReports = async () => {
     try {
       // One failing request (for example the audit log, which only admins may open) must not blank the whole screen.
-      const safe = (path: string) => cget(path).catch((e: any) => { console.warn('Reports: ' + path + ' failed', e?.response?.status); return { data: {} as any }; });
+      const bad: Record<string, boolean> = {};
+      const safe = (path: string) => cget(path).catch((e: any) => { console.warn('Reports: ' + path + ' failed', e?.response?.status); if (e?.response?.status !== 403) bad[path] = true; return { data: {} as any }; });
       const [revRes, auditRes, commRes, scoresRes] = await Promise.all([
         safe('/teacher/reports/revenue'),
         safe('/teacher/reports/audit'),
         safe('/teacher/reports/communications'),
         safe('/teacher/scores/consolidated')
       ]);
+      setFailed({ revenue: !!bad['/teacher/reports/revenue'], audit: !!bad['/teacher/reports/audit'], comms: !!bad['/teacher/reports/communications'] });
       setRevenue(revRes.data);
       setAuditLogs(auditRes.data.logs || []);
       setCommLogs(commRes.data.logs || []);
@@ -83,7 +87,12 @@ export default function ReportsScreen() {
           </TouchableOpacity>
         </View>
 
-        {activeTab === 'Revenue' ? (
+        {(activeTab === 'Revenue' && failed.revenue) || (activeTab === 'Audit' && failed.audit) || (activeTab === 'Communications' && failed.comms) ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="cloud-offline-outline" size={40} color={colors.pt} />
+            <Text style={[styles.emptyText, { color: colors.fdd }]}>Could not load this. Pull down to try again.</Text>
+          </View>
+        ) : activeTab === 'Revenue' ? (
           <View>
             <GlassCard style={styles.revenueCard}>
               <Text style={[styles.cardTitle, { color: colors.fg }]}>Total Revenue</Text>

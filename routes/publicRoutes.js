@@ -122,11 +122,9 @@ router.get('/public/fee-summary/:studentId/:signature', async (req, res) => {
     // the PDF generator (utils/pdf/feeSummaryGenerator.js) renders 'Due' in red and
     // anything else as a neutral "UPCOMING" badge, so this has to match its due-date
     // cutoff exactly or overdue months quietly show as upcoming instead of red.
-    const calendarToAcademic = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
-    const FEE_DUE_DAY = 10;
     const now = istNow();
-    const currentAcademicIndex = calendarToAcademic[now.getMonth()];
-    const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
+    const monthsElapsed = require('../utils/feeHelpers').monthsElapsedFor(academicYear, now);
+    const { feeYearForMonth } = require('../utils/feeHelpers');
 
     let totalDue = 0;
     const feesByMonth = [];
@@ -134,16 +132,14 @@ router.get('/public/fee-summary/:studentId/:signature', async (req, res) => {
 
     for (let idx = 0; idx < ACADEMIC_MONTHS.length; idx++) {
       const month = ACADEMIC_MONTHS[idx];
-      if (naMonths.has(month)) {
-        feesByMonth.push({ month, amount: 0, status: 'N/A', reason: NA_STATUS });
+      // Rows are matched on month AND year, exactly like the student's own fee page.
+      const feeYear = feeYearForMonth(month, academicYear);
+      const feeRecord = studentFees.find(f => f.month === month && Number(f.year) === feeYear);
+      if (feeRecord && feeRecord.status === NA_STATUS) {
+        feesByMonth.push({ month, amount: 0, status: 'N/A', reason: feeRecord.naReason || '', year: feeYear });
         continue;
       }
-
-      const feeRecord = studentFees.find(f => f.month === month);
       if (feeRecord) {
-        if (feeRecord.status === 'Unpaid') {
-          totalDue += Number(feeRecord.amount || monthlyFee);
-        }
         feesByMonth.push({
           month,
           amount: Number(feeRecord.amount || monthlyFee),
@@ -157,7 +153,8 @@ router.get('/public/fee-summary/:studentId/:signature', async (req, res) => {
         feesByMonth.push({
           month,
           amount: monthlyFee,
-          status: 'Due'
+          status: 'Due',
+          year: feeYear
         });
       } else {
         feesByMonth.push({

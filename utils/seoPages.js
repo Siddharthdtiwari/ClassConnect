@@ -155,7 +155,7 @@ const PAGES = [
   {
     slug: 'class-8-to-10-tuition-andheri-east',
     crumb: 'Class 8 to 10 tuition',
-    title: 'Class 10 Tuition in Marol Naka, Andheri East (Class 8–10)',
+    title: 'Class 8 to 10 Tuition in Marol, Andheri East | Tuition Hub',
     description: 'Class 8, 9 and 10 tuition near Marol Naka, Andheri East: small batches, weekly tests, doubt solving, parent portal. ₹800–₹1,000 per month.',
     h1: 'Class 8 to 10 tuition in Marol Naka, Andheri East',
     intro: `Classes 8 to 10 need steady practice, not last-minute cramming. Our secondary batches near Marol Naka combine weekly tests, dedicated doubt-solving and a clear view of progress for parents, in ${MEDIUMS} mediums.`,

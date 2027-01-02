@@ -74,7 +74,7 @@
                 notes: { bg: 'bg-green-500/10', text: 'text-green-500', border: 'border-green-500/30', label: 'Notes' } 
               };
               const t = typeLabels[item.type] || { bg: 'bg-theme-p/10', text: 'text-theme-pt', border: 'border-theme-p/30', label: item.type };
-              typeBadge = `<span class="text-[10px] font-mono font-bold px-3 py-1 rounded-full ${t.bg} ${t.text} border ${t.border} uppercase tracking-widest">${t.label}</span>`;
+              typeBadge = `<span class="text-[12px] font-mono font-bold px-3 py-1 rounded-full ${t.bg} ${t.text} border ${t.border} uppercase tracking-widest">${t.label}</span>`;
             }
 
             return `

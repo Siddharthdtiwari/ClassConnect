@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tuition Hub",
     "slug": "tuition-hub",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tuitionhub",
@@ -23,6 +23,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "allowBackup": false,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]

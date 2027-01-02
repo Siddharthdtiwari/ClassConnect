@@ -10,7 +10,7 @@
     }
     .dash-sub {
       font-family: 'Space Mono', monospace;
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -45,7 +45,7 @@
       padding: 12px 14px;
       font-family: 'Space Mono', monospace;
       text-transform: uppercase;
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       letter-spacing: 0.08em;
       color: white;
       font-weight: 700;
@@ -99,7 +99,7 @@
       text-overflow: ellipsis;
     }
     .student-id {
-      font-size: 0.6rem;
+      font-size: 0.75rem;
       color: var(--pt);
       background: rgba(124,58,237,0.1);
       padding: 1px 6px;
@@ -177,7 +177,7 @@
     .meta-select, .meta-date {
       background: transparent !important;
       border: none !important;
-      font-size: 0.62rem !important;
+      font-size: 0.75rem !important;
       padding: 0 !important;
       color: var(--fdd) !important;
       outline: none !important;
@@ -214,7 +214,7 @@
       background: var(--bgch);
       color: var(--fdd);
       font-family: 'Space Mono', monospace;
-      font-size: 0.6rem;
+      font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.1em;
       text-align: center;
@@ -226,7 +226,7 @@
     .na-reason-text {
       display: block;
       margin-top: 4px;
-      font-size: 0.5rem;
+      font-size: 0.75rem;
       font-weight: 400;
       letter-spacing: 0;
       text-transform: none;
@@ -251,7 +251,7 @@
       background: var(--bgc);
       color: var(--fdd);
       font-family: 'Space Mono', monospace;
-      font-size: 0.5rem;
+      font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       opacity: 0;
@@ -335,7 +335,7 @@
     
     .ctrl-label {
       font-family: 'Space Mono', monospace;
-      font-size: 0.58rem;
+      font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.12em;
       color: var(--fdd);
@@ -363,12 +363,12 @@
 
     @media (max-width: 768px) {
       .student-cell { min-width: 110px; max-width: 130px; padding: 4px; }
-      .student-name { font-size: 0.65rem; }
+      .student-name { font-size: 0.75rem; }
       .student-id { display: none; }
       .fee-cell { min-width: 110px; }
       .amount-input { padding: 2px 4px 2px 14px !important; font-size: 0.75rem !important; }
-      .currency-symbol { font-size: 0.65rem; left: 4px; }
-      .premium-table th { padding: 8px; font-size: 0.6rem; }
+      .currency-symbol { font-size: 0.75rem; left: 4px; }
+      .premium-table th { padding: 8px; font-size: 0.75rem; }
       .premium-table td { padding: 4px; }
     }
   

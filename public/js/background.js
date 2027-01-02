@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const poweredBy = document.createElement('div');
     poweredBy.id = 'global-powered-by';
     poweredBy.innerHTML = `Powered by <a href="https://classconnect.madebygrads.me" target="_blank" style="color:var(--pt);text-decoration:none;font-weight:700;">ClassConnect</a>`;
-    poweredBy.style.cssText = "position:fixed;bottom:6px;left:50%;transform:translateX(-50%);font-family:'Space Mono',monospace;font-size:0.55rem;opacity:.85;color:var(--fdd);z-index:9999;letter-spacing:0.05em;pointer-events:auto;transition:color 0.3s;backdrop-filter:blur(4px);padding:1px 6px;border-radius:4px;";
+    poweredBy.style.cssText = "position:static;text-align:center;clear:both;font-family:'Space Mono',monospace;font-size:0.75rem;opacity:.85;color:var(--fdd);letter-spacing:0.05em;padding:14px 6px 16px;";
     document.body.appendChild(poweredBy);
   }
 

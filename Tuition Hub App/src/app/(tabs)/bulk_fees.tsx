@@ -10,6 +10,7 @@ import { notify } from '../../utils/notify';
 import { cget } from '../../api/cache';
 import { ScrollHint, ScreenHeader, HeaderButton, ScreenSkeleton } from '../../components/ui';
 import DateField from '../../components/DateField';
+import { todayIST } from '../../utils/ist';
 
 export default function BulkFeesScreen() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function BulkFeesScreen() {
   const [feeMatrix, setFeeMatrix] = useState<Record<string, Record<string, any>>>({});
   const [hasChanges, setHasChanges] = useState(false);
   const [globalMethod, setGlobalMethod] = useState('UPI');
-  const [globalDate, setGlobalDate] = useState(new Date(Date.now() + 19800000).toISOString().split('T')[0]);
+  const [globalDate, setGlobalDate] = useState(todayIST());
   const { colors, isDark } = useTheme();
 
   const fetchBulkFees = async () => {
@@ -103,6 +104,17 @@ export default function BulkFeesScreen() {
       });
 
       if (updates.length > 0) {
+        // Emptying a box removes a real payment and its receipt, so ask first and say how many.
+        const removals = updates.filter((u: any) => u.deleteAction).length;
+        if (removals > 0) {
+          const ok = await new Promise<boolean>((resolve) => Alert.alert(
+            'Delete payments?',
+            `This will delete ${removals} payment${removals === 1 ? '' : 's'} and ${removals === 1 ? 'its receipt' : 'their receipts'}.`,
+            [{ text: 'Cancel', style: 'cancel', onPress: () => resolve(false) }, { text: 'Delete', style: 'destructive', onPress: () => resolve(true) }],
+            { cancelable: true, onDismiss: () => resolve(false) },
+          ));
+          if (!ok) { setSaving(false); return; }
+        }
         await client.post('/teacher/bulk_save', { updates });
         notify('Success', 'Bulk fees saved!');
         fetchBulkFees();

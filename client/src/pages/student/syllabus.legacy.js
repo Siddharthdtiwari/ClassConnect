@@ -40,11 +40,11 @@
                 <span class="text-xs font-mono font-bold text-theme-pt whitespace-nowrap">Your progress: ${myCompleted}/${totalChapters} • ${pct}%</span>
               </div>
               <div class="mb-4">
-                <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Taught in Class</div>
+                <div class="text-[12px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Taught in Class</div>
                 <div class="flex flex-wrap gap-3">${renderRow(subject, totalChapters, teacherStatuses, false)}</div>
               </div>
               <div>
-                <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Your Progress</div>
+                <div class="text-[12px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Your Progress</div>
                 <div class="flex flex-wrap gap-3">${renderRow(subject, totalChapters, studentStatuses, true)}</div>
               </div>
             </div>

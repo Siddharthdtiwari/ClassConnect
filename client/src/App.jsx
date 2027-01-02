@@ -25,6 +25,11 @@ function RequireStaff({ children }) {
   const loc = useLocation();
   if (!session) return <Navigate to="/login/staff" replace state={{ from: loc.pathname + loc.search }} />;
   if (session.role !== "teacher") return <Navigate to="/student" replace state={{ notice: "That page is for staff. You are signed in as a student." }} />;
+  // A plain teacher typing the address of an admin or owner page goes back to the dashboard (the server refuses the data anyway).
+  const plain = (session.staffRole || "teacher") === "teacher";
+  if (plain && /^\/staff\/(fees|batches|reports|finance|salaries|teachers|audit)(\/|$)|^\/staff\/students\/[^/]+\/edit\/?$/.test(loc.pathname)) {
+    return <Navigate to="/staff" replace state={{ notice: "That page is for the admin or owner." }} />;
+  }
   return children;
 }
 

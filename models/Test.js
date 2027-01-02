@@ -67,15 +67,4 @@ testSchema.post("save", async function () {
   }
 });
 
-testSchema.pre("save", function () { this.$locals.pushNew = this.isNew; });
-testSchema.post("save", function (doc) {
-  if (!doc.$locals.pushNew) return;
-  const when = doc.testDate ? new Date(doc.testDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "";
-  require("../services/pushService").sendToBatch(doc.batch, {
-    title: "New test",
-    body: `${doc.testName} (${doc.subject})${when ? " on " + when : ""}.`,
-    data: { screen: "scores" },
-  });
-});
-
 module.exports = mongoose.model("Test", testSchema);

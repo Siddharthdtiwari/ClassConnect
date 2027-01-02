@@ -5,18 +5,22 @@ import { AppState } from 'react-native';
 import { onNetwork, isOnline } from './network';
 import { toast } from '../utils/toast';
 
-export interface OutboxItem { id: string; method: string; url: string; body: string; at: number; label: string; form?: [string, any][]; tempId?: string }
+export interface OutboxItem { userId?: string; id: string; method: string; url: string; body: string; at: number; label: string; form?: [string, any][]; tempId?: string }
 const KEY = 'outbox:v1';
 let items: OutboxItem[] = [];
 let loaded = false;
 let flushing = false;
+let activeUser = '';
 let sender: ((it: OutboxItem) => Promise<any>) | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
 export const registerSender = (fn: (it: OutboxItem) => Promise<any>) => { sender = fn; };
 export const subscribeOutbox = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-export const pendingCount = () => items.length;
+/** Who is signed in. Waiting changes belong to the person who made them and are only ever sent while that person is signed in. */
+export const setOutboxUser = (id: string) => { activeUser = id || ''; emit(); };
+const mine = (it: OutboxItem) => !!activeUser && (!it.userId || it.userId === activeUser);
+export const pendingCount = () => items.filter(mine).length;
 export const isSyncing = () => flushing;
 
 async function load() {
@@ -34,11 +38,11 @@ const labelFor = (url: string, method = '') => {
 
 export async function enqueue(method: string, url: string, body: any, extra: { form?: [string, any][]; tempId?: string } = {}) {
   await load();
-  items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, method, url, body: typeof body === 'string' ? body : JSON.stringify(body ?? {}), at: Date.now(), label: labelFor(url, method), ...extra });
+  items.push({ userId: activeUser, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, method, url, body: typeof body === 'string' ? body : JSON.stringify(body ?? {}), at: Date.now(), label: labelFor(url, method), ...extra });
   await save(); emit();
 }
 
-export async function listOutbox() { await load(); return [...items]; }
+export async function listOutbox() { await load(); return items.filter(mine); }
 export async function discardOutboxItem(id: string) { await load(); items = items.filter((i) => i.id !== id); await save(); emit(); }
 
 /** Changing or deleting something that was only created offline: change the waiting "create" instead of asking the server about an id it has never seen. */
@@ -61,15 +65,15 @@ function findId(d: any): string | undefined {
 
 export async function flushOutbox() {
   await load();
-  if (flushing || !sender || items.length === 0 || !isOnline()) return;
+  if (flushing || !sender || !items.some(mine) || !isOnline()) return;
   flushing = true; emit();
   let sent = 0;
   try {
-    while (items.length) {
-      const it = items[0];
+    while (items.some(mine)) {
+      const it = items.find(mine)!;
       try {
         const res = await sender(it);
-        items.shift(); sent++;
+        items = items.filter((x) => x !== it); sent++;
         // The server gave the new item its real id: use it in the changes still waiting that mention the temporary one.
         if (it.tempId) {
           const real = findId(res?.data);
@@ -78,8 +82,8 @@ export async function flushOutbox() {
         await save(); emit();
       }
       catch (e: any) {
-        if (!e?.response) break;                                   // still no connection: try again later
-        items.shift(); await save(); emit();                       // the server refused it: drop it and say so
+        if (!e?.response || e.response.status === 401) break;      // no connection, or signed out: keep it and try again later
+        items = items.filter((x) => x !== it); await save(); emit(); // the server refused it: drop it and say so
         toast.show({ kind: 'error', title: `${it.label} could not be saved`, message: e.response?.data?.error || e.response?.data?.message || 'The server refused this change.' });
       }
     }

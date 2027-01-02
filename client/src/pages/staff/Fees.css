@@ -10,7 +10,7 @@
     }
     .dash-sub {
       font-family: 'Space Mono', monospace;
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -51,7 +51,7 @@
     }
     .stat-label {
       font-family: 'Space Mono', monospace;
-      font-size: 0.58rem;
+      font-size: 0.75rem;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -77,7 +77,7 @@
     .na-chip {
       display: inline-block;
       font-family: 'Space Mono', monospace;
-      font-size: 0.55rem;
+      font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       line-height: 1;
@@ -93,7 +93,7 @@
       max-width: 100px;
       margin-top: 4px;
       font-family: 'Space Mono', monospace;
-      font-size: 8px;
+      font-size: 12px;
       line-height: 1.1;
       color: var(--fdd);
       opacity: 0.75;
@@ -123,7 +123,7 @@
 .fee-actions > button { flex: 0 1 auto; min-width: 0; white-space: nowrap; padding: 8px 12px !important; }
 @media (max-width: 767px) { .fee-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } }
 @media (max-width: 560px) {
-  .fee-actions > button { padding: 8px 10px !important; font-size: 11px !important; }
+  .fee-actions > button { padding: 8px 10px !important; font-size: 12px !important; }
 }
 /* Tablet widths: the five header buttons were cut off at the right edge. Let them wrap onto their own row. */
 @media (max-width: 1100px) { .fee-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } }

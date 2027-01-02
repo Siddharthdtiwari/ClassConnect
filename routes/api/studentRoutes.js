@@ -103,7 +103,7 @@ router.get('/dashboard', async (req, res) => {
     const currentYear = calculateCurrentAcademicYear();
     let yearBatches = await require('../../models/Batch').find({ academicYear: currentYear }).select('_id').lean();
     let yearBatchIds = yearBatches.map(b => b._id);
-    let allYearStudents = await User.find({ batch: { $in: yearBatchIds } }).sort({ points: -1 }).lean();
+    let allYearStudents = await User.find({ batch: { $in: yearBatchIds }, isActive: { $ne: false } }).sort({ points: -1 }).lean();
     // Mirror the leaderboard's fallback: if nobody in the current year has points yet,
     // rank against the previous year's cohort (same as what the leaderboard displays).
     const hasPoints = allYearStudents.some(s => s.points > 0);
@@ -111,14 +111,17 @@ router.get('/dashboard', async (req, res) => {
       const startYear = parseInt(currentYear.split('-')[0]);
       const fallbackYear = `${startYear - 1}-${String(startYear).slice(2)}`;
       const prevBatches = await require('../../models/Batch').find({ academicYear: fallbackYear }).select('_id').lean();
-      const prevStudents = await User.find({ batch: { $in: prevBatches.map(b => b._id) } }).sort({ points: -1 }).lean();
+      const prevStudents = await User.find({ batch: { $in: prevBatches.map(b => b._id) }, isActive: { $ne: false } }).sort({ points: -1 }).lean();
       if (prevStudents.length > 0) allYearStudents = prevStudents;
     }
     let studentRank = '-';
     const rankIndex = allYearStudents.findIndex(s => s._id.toString() === student._id.toString());
     if (rankIndex !== -1) studentRank = require('../../utils/rank').withRanks(allYearStudents)[rankIndex];
 
+    const feeDue = await require('../../utils/feeDue').studentFeeDue(student);
+
     res.json({
+      feeDue,
       student: {
         id: student._id,
         name: student.studentName,
@@ -185,7 +188,7 @@ router.get('/fees', async (req, res) => {
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;
-    const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
+    const monthsElapsed = require('../../utils/feeHelpers').monthsElapsedFor(student.batch && student.batch.academicYear, now);
 
     let academicStartYear;
     if (student.batch && student.batch.academicYear) {

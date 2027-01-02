@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanText } = require("../utils/inputClean");
 
 const syllabusSchema = new mongoose.Schema(
   {
@@ -11,6 +12,7 @@ const syllabusSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      set: cleanText(100),
     },
     totalChapters: {
       type: Number,

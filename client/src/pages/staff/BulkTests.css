@@ -1,7 +1,7 @@
 .pg-bulk-tests {
 
     .dash-greeting { font-family:'Unbounded',sans-serif; font-size:clamp(1.8rem,4vw,3rem); font-weight:900; line-height:1; letter-spacing:-.03em; }
-    .dash-sub { font-family:'Space Mono',monospace; font-size:.65rem; letter-spacing:.15em; text-transform:uppercase; color:var(--fdd); margin-top:8px; }
+    .dash-sub { font-family:'Space Mono',monospace; font-size:0.75rem; letter-spacing:.15em; text-transform:uppercase; color:var(--fdd); margin-top:8px; }
     .grid-wrap { background:var(--bgc); border:1px solid var(--bd); border-radius:16px; overflow-x:auto; }
     .bt { width:100%; border-collapse:collapse; min-width:980px; }
     .bt th { background:linear-gradient(135deg,var(--p),var(--pm)); color:#fff; padding:10px; font:700 .7rem 'Space Mono',monospace; text-transform:uppercase; letter-spacing:.08em; text-align:left; position:sticky; top:0; }

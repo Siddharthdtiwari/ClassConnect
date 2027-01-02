@@ -159,6 +159,20 @@ exports.updateChapterStatus = async (req, res) => {
       return res.status(400).json({ success: false, message: "Missing required fields." });
     }
 
+    // Only the two states the screens use, and a chapter number that is a safe map key (a "." or "$" would break the save).
+    if (!["completed", "incomplete"].includes(String(status))) {
+      return res.status(400).json({ success: false, message: "Invalid status." });
+    }
+    if (!/^[A-Za-z0-9 _-]{1,20}$/.test(String(chapterNo))) {
+      return res.status(400).json({ success: false, message: "Invalid chapter number." });
+    }
+    if (!require("mongoose").Types.ObjectId.isValid(String(batchId)) || !(req.viewingBatches || []).map(String).includes(String(batchId))) {
+      return res.status(400).json({ success: false, message: "Invalid batch." });
+    }
+    if (typeof subject !== "string" || subject.length > 80) {
+      return res.status(400).json({ success: false, message: "Invalid subject." });
+    }
+
     // Find or create syllabus record for this batch & subject
     let record = await Syllabus.findOne({ batch: batchId, subject: subject });
     

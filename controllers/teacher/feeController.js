@@ -21,6 +21,13 @@ function monthsBeforeCurrent(allMonths, today = istNow()) {
   return allMonths.slice(0, today.getDate() >= FEE_DUE_DAY ? idx + 1 : idx);
 }
 exports.monthsBeforeCurrent = monthsBeforeCurrent;
+
+// Months of a given academic year whose fee is already due: an earlier year is fully due, a later year not at all, the
+// current year up to the 10th rule above. One definition, so "balance" is the same number on every screen.
+function elapsedMonthsFor(yearStr, allMonths = ACADEMIC_MONTHS, today = istNow()) {
+  return allMonths.slice(0, require("../../utils/feeHelpers").monthsElapsedFor(yearStr, today));
+}
+exports.elapsedMonthsFor = elapsedMonthsFor;
 exports.renderRevenueReport = async (req, res) => {
   try {
     const months = ACADEMIC_MONTHS;
@@ -142,8 +149,12 @@ exports.renderManageFees = async (req, res) => {
       // Months marked N/A are not receivable, so they are left out of the total due.
       const naMonths = naMonthSet(studentFees);
       const monthlyFee = student.monthlyFee || 0;
-      const totalDue = monthlyFee * billableMonths(months, naMonths).length;
-      const balance = totalDue - totalPaid;
+      // Balance = fee for every month already due that has no payment yet (same rule as the defaulters list and the student's own screen).
+      // yearTotal keeps the full-year figure for anyone who wants it.
+      const dueMonths = billableMonths(elapsedMonthsFor(req.viewingYear, months), naMonths);
+      const totalDue = monthlyFee * dueMonths.length;
+      const balance = dueMonths.filter((m) => records[m].status !== "Paid").length * monthlyFee;
+      const yearTotal = monthlyFee * billableMonths(months, naMonths).length;
 
       return {
         _id: student._id,
@@ -156,6 +167,7 @@ exports.renderManageFees = async (req, res) => {
         totalPaid: totalPaid,
         totalDue: totalDue,
         balance: balance,
+        yearTotal,
       };
     });
 
@@ -175,19 +187,14 @@ exports.renderFeeDefaulters = async (req, res) => {
     const batches = await Batch.find({ academicYear: selectedYearStr });
     const batchIds = batches.map(b => b._id);
     
-    const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
+    const students = (await User.find({ batch: { $in: batchIds } }).populate('batch').lean()).filter((s) => s.isActive !== false); // students who left are not chased for fees
     students.sort(sortStudentsByBatchAndId);
     const fees = await Fee.find({ batch: { $in: batchIds }, status: { $in: ['Paid', NA_STATUS] } }).lean();
 
     const allMonths = ACADEMIC_MONTHS;
     
-    let elapsedMonths = [...allMonths];
     const today = istNow();
-    const currentAcademicYear = calculateCurrentAcademicYear();
-    
-    if (selectedYearStr === currentAcademicYear) {
-      elapsedMonths = monthsBeforeCurrent(allMonths, today);
-    }
+    let elapsedMonths = elapsedMonthsFor(selectedYearStr, allMonths, today);
 
     const defaulters = [];
     const monthData = {};
@@ -260,19 +267,14 @@ exports.downloadFeeDefaulters = async (req, res) => {
     const batches = await Batch.find({ academicYear: selectedYearStr });
     const batchIds = batches.map(b => b._id);
     
-    const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
+    const students = (await User.find({ batch: { $in: batchIds } }).populate('batch').lean()).filter((s) => s.isActive !== false); // students who left are not chased for fees
     students.sort(sortStudentsByBatchAndId);
     const fees = await Fee.find({ batch: { $in: batchIds }, status: { $in: ['Paid', NA_STATUS] } }).lean();
 
     const allMonths = ACADEMIC_MONTHS;
     
-    let elapsedMonths = [...allMonths];
     const today = istNow();
-    const currentAcademicYear = calculateCurrentAcademicYear();
-    
-    if (selectedYearStr === currentAcademicYear) {
-      elapsedMonths = monthsBeforeCurrent(allMonths, today);
-    }
+    let elapsedMonths = elapsedMonthsFor(selectedYearStr, allMonths, today);
 
     let defaulters = [];
     let monthData = {};
@@ -349,7 +351,7 @@ exports.downloadFeeDefaulters = async (req, res) => {
 };
 exports.processAddFees = async (req, res) => {
   try {
-    const { studentId, standard, amount, month, year, method, datePaid } = req.body;
+    const { studentId, standard, amount, month, method, datePaid } = req.body;
     const batchId = standard; 
     const ObjectIdOk = (v) => require('mongoose').Types.ObjectId.isValid(String(v || ''));
     if (!ObjectIdOk(studentId) || !ObjectIdOk(batchId)) return res.status(400).json({ success: false, message: "Choose a student and a batch." });
@@ -360,6 +362,11 @@ exports.processAddFees = async (req, res) => {
     if (!studentObj) {
       return res.status(404).json({ success: false, message: "Student not found." });
     }
+
+    // The year of the month comes from the batch's academic year (the student's own pages look fees up that way),
+    // whatever the browser or phone sent.
+    const batchDoc = await require("../../models/Batch").findById(batchId).select("academicYear").lean();
+    const year = require("../../utils/feeHelpers").feeYearForMonth(month, batchDoc && batchDoc.academicYear);
 
     const existingFee = await Fee.findOne({ studentId: studentObj.studentId, month, year, batch: batchId });
     if (existingFee) {
@@ -600,7 +607,14 @@ exports.applyBulkFeeUpdates = async function applyBulkFeeUpdates(updates, allowe
   if (errors.length) return { ok: false, errors };
 
   const saved = [], deleted = [], skipped = [], unchanged = [];
+  // The year of each month comes from the batch's academic year, whatever the screen sent.
+  const batchYears = {};
+  for (const bid of new Set(clean.map((u) => String(u.standard)))) {
+    const b = await require("../../models/Batch").findById(bid).select("academicYear").lean();
+    batchYears[bid] = b && b.academicYear;
+  }
   for (const u of clean) {
+    if (batchYears[String(u.standard)]) u.year = require("../../utils/feeHelpers").feeYearForMonth(u.month, batchYears[String(u.standard)]);
     const label = `${u.studentId} ${u.month} ${u.year}`;
     if (u.deleteAction) {
       const gone = await Fee.findOneAndDelete({ studentId: u.studentId, month: u.month, year: u.year, batch: u.standard, status: { $ne: NA_STATUS } });
@@ -772,10 +786,7 @@ exports.downloadFeeSummaryTeacher = async (req, res) => {
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;
-    const monthsElapsed =
-      now.getDate() >= FEE_DUE_DAY
-        ? currentAcademicIndex + 1
-        : currentAcademicIndex;
+    const monthsElapsed = require("../../utils/feeHelpers").monthsElapsedFor(student.batch && student.batch.academicYear, now);
 
     let academicStartYear;
     if (student.batch && student.batch.academicYear) {
@@ -884,7 +895,9 @@ exports.deleteFee = async (req, res) => {
       academicYear: req.viewingYear
     });
 
-    req.session.success = "Fee record deleted successfully.";
+    req.session.success = fee.razorpay_payment_id
+      ? "Fee record deleted. It was paid online (Razorpay), so the student may be able to pay that month again: refund the payment in Razorpay if it should not stand."
+      : "Fee record deleted successfully.";
     res.redirect('/teacher/manage_fees');
   } catch (err) {
     console.error("Error deleting fee:", err);

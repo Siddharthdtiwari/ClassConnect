@@ -26,10 +26,13 @@ async function yearRank(student) {
  * Every leaderboard and dashboard uses this, so a student sees the same number everywhere.
  */
 function withRanks(sorted, points = (s) => Number(s.points) || 0) {
-  let rank = 0, prev;
-  return sorted.map((s, i) => {
+  // Students who have left (isActive === false) take no place and get "-": the rank is among current students only.
+  let rank = 0, prev, seen = 0;
+  return sorted.map((s) => {
+    if (s && s.isActive === false) return "-";
     const p = points(s);
-    if (i === 0 || p !== prev) rank = i + 1;
+    seen++;
+    if (seen === 1 || p !== prev) rank = seen;
     prev = p;
     return rank;
   });

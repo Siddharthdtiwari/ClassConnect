@@ -132,6 +132,7 @@
         a.click(); URL.revokeObjectURL(a.href);
       });
 
+      let pendingTest = "";
       standardFilter.addEventListener("change", async () => {
         const standard = standardFilter.value;
         testFilter.innerHTML = '<option value="">Select Test...</option>';
@@ -152,6 +153,13 @@
           });
 
           testFilter.disabled = false;
+          // Pick the test that was asked for (link from "Enter marks now") or the one used last time in this batch.
+          const want = pendingTest || (localStorage.getItem("th_scores_batch") === standard ? localStorage.getItem("th_scores_test") : "");
+          pendingTest = "";
+          if (want && Array.from(testFilter.options).some((o) => o.value === want)) {
+            testFilter.value = want;
+            testFilter.dispatchEvent(new Event("change"));
+          }
         } catch (err) {
           console.error("Error fetching tests:", err);
         }
@@ -161,6 +169,7 @@
         const testId = testFilter.value;
         const standard = standardFilter.value;
         if (!testId || !standard) return;
+        try { localStorage.setItem("th_scores_batch", standard); localStorage.setItem("th_scores_test", testId); } catch (e) { /* ignore */ }
 
         try {
           const res = await fetch(`/api/scores/${standard}/${testId}`);
@@ -177,7 +186,7 @@
             let waBtn = "";
             if (s.mobileNo && s.score !== null) {
               const text = encodeURIComponent(`Hi ${escapeHtml(s.studentName)},\n\nYour marks for the ${s.testName} test are out!\n\nYou scored ${s.score}/${s.totalMarks}.\n\nKeep up the good work!`);
-              waBtn = `<a target="_blank" href="https://wa.me/91${encodeURIComponent(s.mobileNo)}?text=${text}" class="ml-2 bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 px-2 py-1 rounded flex items-center gap-1 transition-colors text-[9px] font-bold uppercase tracking-wider inline-flex">
+              waBtn = `<a target="_blank" href="https://wa.me/91${encodeURIComponent(s.mobileNo)}?text=${text}" class="ml-2 bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 px-2 py-1 rounded flex items-center gap-1 transition-colors text-[12px] font-bold uppercase tracking-wider inline-flex">
                   <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> Share
                 </a>`;
             }
@@ -190,7 +199,7 @@
                   <input type="number" value="${s.score !== null ? s.score : ""}" 
                     placeholder="Marks (blank=AB)" min="0" max="${s.totalMarks}" step="any"
                     class="score-input px-4 py-1.5 bg-theme-bgc text-theme-fg border border-theme-b rounded-lg focus:outline-none focus:border-theme-p font-mono text-sm w-36 font-extrabold text-center transition-all focus:ring-2 focus:ring-theme-pm/20">
-                  <button type="button" onclick="this.previousElementSibling.value=''; this.previousElementSibling.focus();" class="px-2 py-1 text-[10px] font-bold rounded bg-red-100 text-red-600 border border-red-200 hover:bg-red-200 uppercase tracking-widest whitespace-nowrap transition-colors" title="Mark Absent">AB</button>
+                  <button type="button" onclick="this.previousElementSibling.value=''; this.previousElementSibling.focus();" class="px-2 py-1 text-[12px] font-bold rounded bg-red-100 text-red-600 border border-red-200 hover:bg-red-200 uppercase tracking-widest whitespace-nowrap transition-colors" title="Mark Absent">AB</button>
                 </div>
               </td>
             `;
@@ -368,7 +377,7 @@
 
             header += `<tr class="grid-header-sub border-b border-theme-bd">`;
             tests.forEach(t => {
-              header += `<th class="px-3 py-1.5 text-center text-[10px] font-mono font-bold whitespace-nowrap">${escapeHtml(t.subject)} <span class="text-[9px] font-normal opacity-70">(${t.topic})</span></th>`;
+              header += `<th class="px-3 py-1.5 text-center text-[12px] font-mono font-bold whitespace-nowrap">${escapeHtml(t.subject)} <span class="text-[12px] font-normal opacity-70">(${t.topic})</span></th>`;
             });
             header += `</tr></thead>`;
 
@@ -387,7 +396,7 @@
                   
                   if (marksObtained === null) {
                     const colorStyles = "background: rgba(248,113,113,0.08); color: var(--rt); border: 1px solid rgba(248,113,113,0.15);";
-                    body += `<td class="px-4 py-3 text-center border-r border-theme-bd font-mono" style="padding: 10px 4px;"><span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold flex flex-col items-center gap-0.5 uppercase tracking-wider" style="${colorStyles}"><span>Absent</span></span></td>`;
+                    body += `<td class="px-4 py-3 text-center border-r border-theme-bd font-mono" style="padding: 10px 4px;"><span class="inline-block px-2 py-0.5 rounded-md text-[12px] font-extrabold flex flex-col items-center gap-0.5 uppercase tracking-wider" style="${colorStyles}"><span>Absent</span></span></td>`;
                   } else {
                     totalPct += pct;
                     scoredCount++;
@@ -401,7 +410,7 @@
                       colorStyles = "background: rgba(248,113,113,0.08); color: var(--rt); border: 1px solid rgba(248,113,113,0.15);";
                     }
                     
-                    body += `<td class="px-4 py-3 text-center border-r border-theme-bd font-mono" style="padding: 10px 4px;"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold flex flex-col items-center gap-0.5" style="${colorStyles}"><span>${marksObtained}/${t.totalMarks || '?'}</span><span class="opacity-75 text-[10px]">${pct.toFixed(1)}%</span></span></td>`;
+                    body += `<td class="px-4 py-3 text-center border-r border-theme-bd font-mono" style="padding: 10px 4px;"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold flex flex-col items-center gap-0.5" style="${colorStyles}"><span>${marksObtained}/${t.totalMarks || '?'}</span><span class="opacity-75 text-[12px]">${pct.toFixed(1)}%</span></span></td>`;
                   }
                 } else {
                   body += `<td class="px-4 py-3 text-center text-theme-fdd border-r border-theme-bd font-mono italic" style="padding: 10px 4px;">&mdash;</td>`;
@@ -437,6 +446,17 @@
           console.error("Error rendering consolidated scores:", err);
         }
       }
+
+      // Open straight on the batch/test asked for in the link, or on the last one used.
+      (function () {
+        const q = new URLSearchParams(window.location.search);
+        const wantBatch = q.get("batch") || localStorage.getItem("th_scores_batch") || "";
+        if (wantBatch && Array.from(standardFilter.options).some((o) => o.value === wantBatch)) {
+          pendingTest = q.get("test") || "";
+          standardFilter.value = wantBatch;
+          standardFilter.dispatchEvent(new Event("change"));
+        }
+      })();
 
       renderConsolidatedClasswise();
     });

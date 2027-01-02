@@ -79,8 +79,8 @@ export async function swrGet<T = any>(url: string, onData: (data: T, fromCache: 
     const res = await client.get(url);
     writeCache(url, res.data);
     onData(res.data, false);
-  } catch (e) {
-    if (!cached) throw e;
+  } catch (e: any) {
+    if (!cached || e?.response?.status === 401) throw e; // a dead login is reported, not hidden behind the saved copy
   }
 }
 

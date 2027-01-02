@@ -10,7 +10,7 @@
     }
     .dash-sub {
       font-family: 'Space Mono', monospace;
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -62,7 +62,7 @@
       color: white !important;
       font-weight: 700;
       text-transform: uppercase;
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       letter-spacing: 0.1em;
     }
     .report-table tr:hover td {

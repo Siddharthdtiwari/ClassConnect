@@ -675,7 +675,7 @@ exports.processAddTest = async (req, res) => {
       details: created.length === 1 ? `Created new test: ${testName}` : `Created test "${testName}" in ${created.length} batches`,
       academicYear: req.viewingYear
     });
-    res.json({ success: true, message: created.length === 1 ? "Test added successfully!" : `Test added to ${created.length} batches!` });
+    res.json({ success: true, message: created.length === 1 ? "Test added successfully!" : `Test added to ${created.length} batches!`, tests: created.map((t) => ({ id: String(t._id), batch: String(t.batch) })) });
   } catch (err) {
     console.error("Add test process error:", err);
     res.status(500).json({ success: false, message: "Failed to add test." });
@@ -840,8 +840,22 @@ exports.apiScoreMatrix = async (req, res) => {
   }
 };
 
+// A few AI requests a minute per signed-in teacher: the AI bill and the request time are not unlimited.
+const aiHits = new Map();
+function aiAllowed(key, max = 6, windowMs = 60 * 1000) {
+  const now = Date.now();
+  const recent = (aiHits.get(key) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) { aiHits.set(key, recent); return false; }
+  recent.push(now); aiHits.set(key, recent);
+  if (aiHits.size > 500) for (const [k, v] of aiHits) if (!v.some((t) => now - t < windowMs)) aiHits.delete(k);
+  return true;
+}
+
 exports.generatePaperAI = async (req, res) => {
   try {
+    if (!aiAllowed(String((req.session && req.session.userId) || req.ip))) {
+      return res.status(429).json({ success: false, message: "You are asking for papers too quickly. Please wait a minute and try again." });
+    }
     const cap = (v, n) => (typeof v === "string" ? v.slice(0, n) : v);
     let { 
       contextText, subject, topic, totalMarks, instructions, currentHtml, refinePrompt,
@@ -948,7 +962,7 @@ OUTPUT FORMAT REQUIREMENTS:
     }
 
     const response = await axios.post(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL || "gemini-3.5-flash"}:generateContent`,
       {
         contents: [
           {
@@ -999,7 +1013,8 @@ OUTPUT FORMAT REQUIREMENTS:
   } catch (err) {
     const errorDetails = err.response ? JSON.stringify(err.response.data) : err.message;
     console.error("Gemini AI API Call Error:", errorDetails);
-    res.status(500).json({ success: false, message: "Failed to generate paper using AI. " + errorDetails });
+    // The upstream error text stays in the server log; users get a plain message.
+    res.status(500).json({ success: false, message: "The AI could not generate the paper right now. Please try again in a moment." });
   }
 };
 
@@ -1026,8 +1041,12 @@ exports.processEditTest = async (req, res) => {
     }
 
     const renamedFrom = test.testName;
+    // Marks already entered belong to the test's batch: moving the test would orphan them.
+    if (batchId && String(batchId) !== String(test.batch) && await Score.exists({ testId: test._id })) {
+      return res.status(400).json({ success: false, message: "Marks are already entered for this test, so it cannot be moved to another class. Create a new test for that class instead." });
+    }
     test.testName = testName;
-    test.batch = batchId;
+    test.batch = batchId || test.batch;
     test.subject = subject;
     test.topic = topic;
     if (Number(totalMarks) !== test.totalMarks) {

@@ -1,9 +1,10 @@
 const mongoose = require("mongoose");
+const { cleanText } = require("../utils/inputClean");
 
 const teacherSchema = new mongoose.Schema(
   {
     teacherId: { type: String, required: true, unique: true },
-    teacherName: { type: String, required: true, trim: true },
+    teacherName: { type: String, required: true, trim: true, set: cleanText(100) },
     email: {
       type: String,
       required: true,

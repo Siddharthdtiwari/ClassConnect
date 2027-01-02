@@ -13,7 +13,8 @@ import DateField from '../../components/DateField';
 import { ScreenHeader, ScreenSkeleton, Tap, RowIcon } from '../../components/ui';
 
 type Row = { key: number; testName: string; batchId: string; subject: string; topic: string; totalMarks: string; testDate: string };
-const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+import { todayIST } from '../../utils/ist';
+const today = () => todayIST();
 // "Class Test 4" -> "Class Test 5"
 const nextName = (s: string) => /(\d+)(?!.*\d)/.test(s) ? s.replace(/(\d+)(?!.*\d)/, (n) => String(parseInt(n, 10) + 1)) : s;
 

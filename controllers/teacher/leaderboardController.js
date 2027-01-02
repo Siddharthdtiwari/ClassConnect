@@ -77,7 +77,7 @@ exports.renderLeaderboard = async (req, res) => {
       
       const batchStudents = allStudents.filter(s => s.batch && s.batch.toString() === test.batch.toString() && s.isActive !== false);
       batchStudents.forEach(studentDoc => {
-        const exists = testLeaderboardsRaw[test.testName].find(s => s.studentId === studentDoc.studentId);
+        const exists = testLeaderboardsRaw[test.testName].find(s => s.studentId === studentDoc.studentId && s.batch === String(test.batch)); // IDs repeat across batches
         if (!exists) {
           testLeaderboardsRaw[test.testName].push({
             name: studentDoc.studentName,
@@ -97,7 +97,7 @@ exports.renderLeaderboard = async (req, res) => {
     const allScores = await Score.find({ batch: { $in: viewingBatches }, score: { $ne: null } }).lean();
     allScores.forEach(score => {
       if (testLeaderboardsRaw[score.testName]) {
-        const studentEntry = testLeaderboardsRaw[score.testName].find(s => s.studentId === score.studentId);
+        const studentEntry = testLeaderboardsRaw[score.testName].find(s => s.studentId === score.studentId && s.batch === String(score.batch));
         if (studentEntry) {
           studentEntry.score = score.percentage;
           studentEntry.rawScore = score.score;

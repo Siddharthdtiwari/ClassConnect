@@ -35,7 +35,7 @@ const lightColors: ThemeColors = {
   bgch: 'rgba(255,255,255,0.98)',
   fg: '#0C0C0C',
   fd: 'rgba(12,12,12,0.80)',
-  fdd: 'rgba(12,12,12,0.60)',
+  fdd: 'rgba(12,12,12,0.70)',
   b: 'rgba(12,12,12,0.12)',
   bd: 'rgba(12,12,12,0.07)',
   pt: '#5d3a9b',

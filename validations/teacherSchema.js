@@ -23,7 +23,7 @@ const createStudentSchema = z.object({
 const createTeacherSchema = z.object({
   teacherName: z.string().min(1, "Teacher name is required"),
   teacherId: z.string().min(1, "Teacher ID is required"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
 }).passthrough();
 
 const createFeeSchema = z.object({
@@ -33,8 +33,10 @@ const createFeeSchema = z.object({
   method: z.string().min(1, "Payment method is required"),
 }).passthrough();
 
+// The website sends `batch`, the phone app sends `batchId` (or neither, when it saves every batch at once); the route reads batchId.
 const saveAttendanceSchema = z.object({
-  batch: z.string().min(1, "Batch is required"),
+  batch: z.string().optional(),
+  batchId: z.string().optional(),
   date: z.string().min(1, "Date is required"),
 }).passthrough();
 

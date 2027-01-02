@@ -5,7 +5,8 @@
   "buildCommand": "npm run build:client",
   "functions": {
     "app.js": {
-      "includeFiles": "client/dist/**"
+      "includeFiles": "client/dist/**",
+      "maxDuration": 60
     }
   },
   "crons": [

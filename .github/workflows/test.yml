@@ -16,3 +16,8 @@ jobs:
       - run: npm --prefix client ci
       - run: npm --prefix client test
       - run: npm --prefix client run build
+      - name: Phone app type check
+        working-directory: Tuition Hub App
+        run: |
+          npm ci
+          npx tsc --noEmit

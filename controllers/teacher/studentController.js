@@ -50,7 +50,7 @@ async function backfillMidYearStudent({ studentId, studentName, userRef, batch, 
   const { ACADEMIC_MONTHS } = require("../../utils/constants");
   const { feeYearForMonth } = require("../../utils/feeHelpers");
 
-  const admissionMonthName = admissionDate.toLocaleString('default', { month: 'long' });
+  const admissionMonthName = admissionDate.toLocaleString('en-US', { month: 'long', timeZone: 'Asia/Kolkata' });
   const admissionMonthIndex = ACADEMIC_MONTHS.indexOf(admissionMonthName);
 
   if (admissionMonthIndex > 0) {
@@ -183,7 +183,8 @@ exports.renderEditProfile = async (req, res) => {
 
 exports.processEditProfile = async (req, res) => {
   try {
-    const { studentName, studentId, batchId, mobileNo, monthlyFee, email, admissionDate, session } = req.body;
+    const { studentName, batchId, mobileNo, monthlyFee, email, admissionDate, session } = req.body;
+    const studentId = req.body.studentId ? String(req.body.studentId).trim().toUpperCase() : req.body.studentId;
     const updateData = { studentName, batch: batchId, mobileNo, monthlyFee, email };
     if (session) updateData.session = session;
     
@@ -328,7 +329,7 @@ exports.renderViewProfile = async (req, res) => {
     const scoreLabels = recentScores.slice(0, 10).map((score) => score.testName).reverse();
     const scoreData = recentScores.slice(0, 10).map((score) => score.percentage).reverse();
 
-    const allStudents = await User.find({ batch: { $in: req.viewingBatches } })
+    const allStudents = await User.find({ batch: { $in: req.viewingBatches }, isActive: { $ne: false } })
       .populate('batch')
       .sort({ points: -1 })
       .lean();
@@ -336,7 +337,7 @@ exports.renderViewProfile = async (req, res) => {
     let studentRank = "-";
     const rankIndex = allStudents.findIndex(s => s._id.toString() === student._id.toString());
     if (rankIndex !== -1) {
-      studentRank = rankIndex + 1;
+      studentRank = require("../../utils/rank").withRanks(allStudents)[rankIndex]; // equal points share a rank, as everywhere else
     }
 
     // Syllabus progress: chapter count comes from the teacher's own tracker for this
@@ -364,10 +365,13 @@ exports.renderViewProfile = async (req, res) => {
 
     const insight = student.batch ? await gatherInsight(student) : null;
 
+    // Fees are admin/owner only: a plain teacher gets the rest of the profile, not the fee figures.
+    const seesFees = ["admin", "owner"].includes(req.session && req.session.role);
+    if (!seesFees) delete student.monthlyFee;
     res.render("teacher/view_profile", {
       insight,
       student,
-      recentFees,
+      recentFees: seesFees ? recentFees : [],
       recentScores,
       attendancePercentage,
       presentDays,
@@ -406,6 +410,9 @@ exports.processBulkSaveStudents = async (req, res) => {
       return res.status(400).json({ error: "Invalid or empty data provided." });
     }
 
+    // Plain teachers may add new students, but must not change existing ones (password, fee, active, batch): that is
+    // admin/owner only, as on the single-student edit page. For them every write below is insert-only.
+    const canEdit = ["admin", "owner"].includes(req.session && req.session.role);
     const bulkOps = [];
     const opMeta = []; // aligned with bulkOps, used to backfill mid-year students after insert
     const errors = [];
@@ -422,7 +429,9 @@ exports.processBulkSaveStudents = async (req, res) => {
       if (r.batchId) r.batchId = String(r.batchId);
     });
     const allStudentIds = studentsData.map(r => r.studentId).filter(Boolean);
-    const existingStudents = await User.find({ studentId: { $in: allStudentIds }, batch: { $in: req.currentBatches } }).lean();
+    // Look in the batches the rows name (not only this year's), or an existing past-year student would look new and get their password reset.
+    const namedBatches = [...new Set(studentsData.map(r => r && r.batchId).filter(b => b && mongoose.Types.ObjectId.isValid(String(b))))];
+    const existingStudents = await User.find({ studentId: { $in: allStudentIds }, batch: { $in: namedBatches } }).lean();
     // studentId alone is ambiguous across batches — key by (studentId, batch) so a
     // brand-new student in one batch isn't mistaken for an existing one just because
     // their ID string was reused by someone else in a different batch, which would
@@ -432,6 +441,10 @@ exports.processBulkSaveStudents = async (req, res) => {
     await Promise.all(studentsData.map(async (row, i) => {
       if (!row.studentName || !row.studentId || !row.batchId || !row.mobileNo) {
         errors.push(`Row ${i + 1}: Missing required fields (Name, ID, Batch, or Mobile).`);
+        return;
+      }
+      if (!canEdit && row.id) {
+        errors.push(`Row ${i + 1}: Only an admin or the owner can change an existing student. Nothing was changed.`);
         return;
       }
 
@@ -466,6 +479,8 @@ exports.processBulkSaveStudents = async (req, res) => {
         const given = String(row.password).trim();
         const { cleanMobile } = require("../../utils/inputClean");
         updateDoc.password = await bcrypt.hash(given === String(row.mobileNo).trim() ? cleanMobile(given) : given, 10);
+      } else if (!canEdit) {
+        updateDoc.password = await bcrypt.hash(require("../../utils/inputClean").cleanMobile(String(row.mobileNo).trim()), 10);
       } else {
         if (!row.id && !existingMap.has(`${row.studentId}|${row.batchId}`)) {
           updateDoc.password = await bcrypt.hash(require("../../utils/inputClean").cleanMobile(String(row.mobileNo).trim()), 10);
@@ -477,7 +492,8 @@ exports.processBulkSaveStudents = async (req, res) => {
       bulkOps.push({
         updateOne: {
           filter,
-          update: { $set: updateDoc },
+          // Insert-only for plain teachers: a student who already exists is left exactly as it is.
+          update: canEdit ? { $set: updateDoc } : { $setOnInsert: updateDoc },
           upsert: true
         }
       });
@@ -492,7 +508,7 @@ exports.processBulkSaveStudents = async (req, res) => {
 
     // Rows that edit an existing student by id may rename them or move them to another batch.
     // Remember how they were, so their fees, marks and attendance can follow them afterwards.
-    const editedRows = studentsData.filter(r => r && r.id && mongoose.Types.ObjectId.isValid(r.id) && r.studentId && r.batchId);
+    const editedRows = !canEdit ? [] : studentsData.filter(r => r && r.id && mongoose.Types.ObjectId.isValid(r.id) && r.studentId && r.batchId);
     const beforeById = new Map((await User.find({ _id: { $in: editedRows.map(r => r.id) } })
       .select("studentId batch studentName").lean()).map(u => [String(u._id), u]));
 
@@ -601,6 +617,7 @@ exports.generateBulkStudentReports = async (req, res) => {
       scoresMap[key].push(score);
     });
 
+    const reportRanks = require("../../utils/rank").withRanks(allStudentsData);
     for (let i = 0; i < allStudentsData.length; i++) {
       const student = allStudentsData[i];
       const studentId = student.studentId;
@@ -625,7 +642,7 @@ exports.generateBulkStudentReports = async (req, res) => {
       });
 
       const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
-      const studentRank = i + 1; // Since it's already sorted by points
+      const studentRank = reportRanks[i]; // sorted by points; equal points share a rank
 
       const doc = new PDFDocument({
         size: "A4",

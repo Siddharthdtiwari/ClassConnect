@@ -225,7 +225,7 @@ export default function TestsScreen() {
     setIsEditing(true);
     setEditingId(test._id);
     setSubject(test.subject);
-    setTestDate(new Date(test.testDate).toISOString().split('T')[0]);
+    setTestDate(istDate(test.testDate));
     setTotalMarks(test.totalMarks.toString());
     setShowModal(true);
   };
@@ -269,12 +269,12 @@ export default function TestsScreen() {
     if (!selectedTest) return;
     
     const max = Number(selectedTest.totalMarks) || 0;
-    const entered = Object.values(studentScores).map((v) => String(v ?? '').trim()).filter(Boolean);
+    const entered = Object.values(studentScores).map((v) => String(v ?? '').trim().replace(',', '.')).filter(Boolean); // some keyboards type a comma for the decimal point
     const bad = entered.find((v) => !/^\d+(\.\d+)?$/.test(v) || (max && Number(v) > max));
     if (bad !== undefined) { notify('Check the marks', `"${bad}" is not a valid mark. Marks are numbers from 0 to ${max}. Leave a box blank for absent.`); return; }
     // Everyone in the list is sent: a blank box is saved as absent, the same as the website.
     const scoresArray = (scoreData?.students || []).map((st: any) => {
-      const v = String(studentScores[st.studentId] ?? '').trim();
+      const v = String(studentScores[st.studentId] ?? '').trim().replace(',', '.');
       return { studentId: st.studentId, score: v === '' ? null : Number(v) };
     });
 
@@ -731,7 +731,8 @@ export default function TestsScreen() {
             </ScrollView>
           ) : (
             <WebView
-              originWhitelist={['*']}
+              originWhitelist={['about:blank']}
+              javaScriptEnabled={false}
               source={{ html: `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:16px;background:#fff">${generatedPaper}</body></html>` }}
               style={{ flex: 1 }}
             />

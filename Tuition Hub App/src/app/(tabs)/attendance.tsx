@@ -16,6 +16,10 @@ import { ScreenHeader, IconButton, ActionRow, RowIcon } from '../../components/u
 import { swrGet } from '../../api/cache';
 import { ScreenSkeleton } from '../../components/ui';
 import { notify } from '../../utils/notify';
+import { isOnline } from '../../api/network';
+import { downloadPdf } from '../../utils/pdfDownload';
+// The centre's year runs May to April: January to April belong to the calendar year after the one that started it.
+const calendarYearFor = (month: number) => { const n = new Date(); const start = n.getMonth() >= 4 ? n.getFullYear() : n.getFullYear() - 1; return month >= 5 ? start : start + 1; };
 import { Modal } from '../../components/KModal';
 
 // toISOString() converts to UTC first, so "today" near midnight can land on
@@ -59,7 +63,13 @@ export default function AttendanceScreen() {
       [{ text: 'Cancel', style: 'cancel' }, { text: 'Send emails', onPress: async () => {
         setEmailing(true);
         try {
-          const res = await client.post('/staff/attendance/send-emails', { month: monthName, year: String(selectedYear) }, { timeout: 180000 });
+          // A big class is emailed in rounds: keep asking until the server says it is finished (nobody is emailed twice).
+          let start = 0; let res: any;
+          for (;;) {
+            res = await client.post('/staff/attendance/send-emails', { month: monthName, year: String(selectedYear), start }, { timeout: 90000 });
+            if (res.data?.next === null || res.data?.next === undefined) break;
+            start = res.data.next;
+          }
           notify('Emails sent', res.data?.message || 'Attendance emails are on their way.');
         } catch (e: any) { notify('Could not send', e?.response?.data?.message || e?.message || 'Something went wrong. Check the internet and try again.'); }
         finally { setEmailing(false); }
@@ -67,6 +77,8 @@ export default function AttendanceScreen() {
     );
   };
 
+  // False while only the copy saved on the phone is on screen (until the server answers).
+  const [freshData, setFreshData] = useState(false);
   // Detailed month-grid state (teacher)
   const [showGrid, setShowGrid] = useState(false);
   const [gridMonth, setGridMonth] = useState(new Date().getMonth()); // 0-11
@@ -76,7 +88,8 @@ export default function AttendanceScreen() {
   const fetchAttendance = async () => {
     try {
       const endpoint = user?.role === 'student' ? '/student/attendance' : '/teacher/attendance';
-      await swrGet(endpoint, (d: any) => {
+      await swrGet(endpoint, (d: any, fromCache: boolean) => {
+        setFreshData(!fromCache);
         setData(d); setLoading(false);
         if (user?.role === 'teacher') { setStudents((d.students || []).filter((s: any) => s.isActive !== false)); setInactive((d.students || []).filter((s: any) => s.isActive === false)); setExistingAttendance(d.attendance || {}); }
       });
@@ -148,6 +161,12 @@ export default function AttendanceScreen() {
       notify('Error', 'Please mark at least one student.');
       return;
     }
+    // Online but still looking at the saved copy: wait for the latest marks first, so an older copy never overwrites newer ones.
+    if (!freshData && isOnline()) {
+      notify('One moment', 'Loading the latest attendance. Try Save again in a few seconds.');
+      fetchAttendance();
+      return;
+    }
 
     setSaving(true);
     try {
@@ -167,7 +186,7 @@ export default function AttendanceScreen() {
   const fetchDefaulters = async () => {
     setLoadingDefaulters(true);
     try {
-      const res = await client.get(`/teacher/defaulters/attendance?month=${defaultersMonth}&year=${new Date().getFullYear()}`);
+      const res = await client.get(`/teacher/defaulters/attendance?month=${defaultersMonth}&year=${calendarYearFor(Number(defaultersMonth))}`);
       setDefaulters(res.data.defaulters || []);
     } catch (err) {
       notify('Error', 'Failed to fetch defaulters');
@@ -180,15 +199,10 @@ export default function AttendanceScreen() {
     if (showDefaulters) fetchDefaulters();
   }, [defaultersMonth, showDefaulters]);
 
-  const downloadPDF = (endpoint: string, filename: string) => {
-    notify(
-      'Web Feature Only',
-      'Heavy PDF downloads are optimized for the web dashboard. Redirecting to web...',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Web', onPress: () => openSafeUrl('https://tuitionhub.vercel.app/login') }
-      ]
-    );
+  const downloadPDF = async (endpoint: string, filename: string) => {
+    if (downloading) return;
+    setDownloading(true);
+    try { await downloadPdf(endpoint, undefined, filename); } finally { setDownloading(false); }
   };
 
   if (loading) return <ScreenSkeleton />;
@@ -288,7 +302,7 @@ export default function AttendanceScreen() {
           title="Attendance"
           right={<View style={{ flexDirection: 'row', gap: 8 }}>
             <IconButton name="warning-outline" label="Attendance defaulters" onPress={() => setShowDefaulters(true)} />
-            <IconButton name="document-text-outline" label="Download defaulters PDF" busy={downloading} onPress={() => downloadPDF(`/teacher/attendance/defaulters/pdf/${new Date().getFullYear()}/${new Date().getMonth() + 1}`, 'AttendanceDefaulters.pdf')} />
+            <IconButton name="document-text-outline" label="Download defaulters PDF" busy={downloading} onPress={() => downloadPDF(`/teacher/attendance/defaulters/pdf/${calendarYearFor(new Date().getMonth() + 1)}/${new Date().getMonth() + 1}`, 'AttendanceDefaulters.pdf')} />
           </View>}
         />
         <ActionRow items={[{ icon: 'grid-outline', label: 'Bulk entry', onPress: () => router.push('/bulk_attendance' as any) }, { icon: 'calendar-outline', label: 'Full grid', onPress: () => setShowGrid(true) }, { icon: 'mail-outline', label: emailing ? 'Sending...' : 'Email report', onPress: () => { if (!emailing) sendAttendanceEmails(); } }]} />
@@ -372,20 +386,20 @@ export default function AttendanceScreen() {
                   </TouchableOpacity>
                 ) : <View style={{ width: 44, height: 44 }} />}
                 <View style={styles.markButtons}>
-                  <TouchableOpacity accessibilityRole="button"
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${student.studentName || student.studentId}: present`} accessibilityState={{ selected: mark === 'P' }}
                     style={[styles.markBtn, { borderColor: colors.gt, backgroundColor: 'rgba(5,150,105,0.08)' }, mark === 'P' && { backgroundColor: colors.gt }]}
                     onPress={() => toggleMark(student.studentId, 'P')}
                   >
                     <Text style={[styles.markBtnText, { color: colors.fg }, mark === 'P' && { color: '#fff' }]}>P</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity accessibilityRole="button"
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${student.studentName || student.studentId}: absent`} accessibilityState={{ selected: mark === 'A' }}
                     style={[styles.markBtn, { borderColor: colors.rt, backgroundColor: 'rgba(220,38,38,0.08)' }, mark === 'A' && { backgroundColor: colors.rt }]}
                     onPress={() => toggleMark(student.studentId, 'A')}
                   >
                     <Text style={[styles.markBtnText, { color: colors.fg }, mark === 'A' && { color: '#fff' }]}>A</Text>
                   </TouchableOpacity>
                   <TouchableOpacity accessibilityRole="button"
-                    accessibilityLabel="Holiday"
+                    accessibilityLabel={`${student.studentName || student.studentId}: holiday`} accessibilityState={{ selected: mark === 'H' }}
                     style={[styles.markBtn, { borderColor: '#d97706', backgroundColor: 'rgba(217,119,6,0.08)' }, mark === 'H' && { backgroundColor: '#d97706' }]}
                     onPress={() => toggleMark(student.studentId, 'H')}
                   >
@@ -460,7 +474,7 @@ export default function AttendanceScreen() {
 
             <PremiumButton
               title="DOWNLOAD DEFAULTERS PDF"
-              onPress={() => downloadPDF(`/teacher/attendance/defaulters/pdf/${new Date().getFullYear()}/${defaultersMonth}`, `AttendanceDefaulters_${defaultersMonth}.pdf`)}
+              onPress={() => downloadPDF(`/teacher/attendance/defaulters/pdf/${calendarYearFor(Number(defaultersMonth))}/${defaultersMonth}`, `AttendanceDefaulters_${defaultersMonth}.pdf`)}
               loading={downloading}
               style={{ marginTop: 16 }}
             />

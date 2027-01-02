@@ -1,3 +1,13 @@
 Tuition Hub App/
 tests/
 docs/
+
+# Never upload secrets, fee backups or logs if someone deploys from the command line
+.env
+.env.*
+*.pem
+credentials.json
+scratch/
+logs/
+*.log
+.claude/

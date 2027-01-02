@@ -31,7 +31,10 @@ exports.processLogin = async (req, res) => {
       return res.render("teacher/login", { error: "This account has been deactivated. Please contact the administrator.", hideNavbar: true });
     }
     if (validPassword) {
+      // A fresh session id once the password is right, so an id set before login cannot be reused.
+      await new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
       req.session.userId = teacher._id;
+      req.session.pv = require("../../utils/tokenVersion").pwVersion(teacher); // a password change ends this session
       req.session.userName = teacher.teacherName;
       req.session.userIdString = teacher.teacherId;
       req.session.role = teacher.role || "teacher";
@@ -114,6 +117,25 @@ exports.renderDashboard = async (req, res) => {
       console.error("At-risk calculation failed:", e.message);
     }
 
+    // How many active students still owe at least one month (same rule as the fee page). Fees are for owner/admin only.
+    let unpaidStudents = 0;
+    if (["admin", "owner"].includes(req.session && req.session.role)) {
+      try {
+        const { monthsElapsedFor } = require("../../utils/feeHelpers");
+        const { ACADEMIC_MONTHS } = require("../../utils/constants");
+        const elapsed = ACADEMIC_MONTHS.slice(0, monthsElapsedFor(academicYear));
+        if (elapsed.length) {
+          const [people, settled] = await Promise.all([
+            User.find({ batch: { $in: yearBatches }, isActive: { $ne: false } }).select("studentId batch").lean(),
+            Fee.find({ batch: { $in: yearBatches }, status: { $in: ["Paid", "NA"] } }).select("studentId batch month").lean(),
+          ]);
+          const done = new Map();
+          settled.forEach((f) => { const k = f.studentId + "|" + f.batch; if (!done.has(k)) done.set(k, new Set()); done.get(k).add(f.month); });
+          unpaidStudents = people.filter((p) => { const d = done.get(p.studentId + "|" + p.batch); return elapsed.some((m) => !d || !d.has(m)); }).length;
+        }
+      } catch (e) { console.error("Unpaid count failed:", e.message); }
+    }
+
     // Calculate dynamic student count per active batch
     const batchCounts = await Promise.all(
       activeBatches.map(async (b) => {
@@ -129,6 +151,7 @@ exports.renderDashboard = async (req, res) => {
       teacher,
       metrics: {
         totalStudents,
+        unpaidStudents,
         upcomingTests: upcomingTestsCount,
         totalRevenue: privileged ? totalRevenue : 0
       },

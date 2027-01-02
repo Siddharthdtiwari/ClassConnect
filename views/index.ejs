@@ -892,7 +892,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
                 <div class="sc-step-n">01</div>
                 <div>
                   <div class="sc-step-title">Instant Score Publishing</div>
-                  <div class="sc-step-desc">Teachers enter marks once. Students and parents see results in real-time. Notifications fire automatically.</div>
+                  <div class="sc-step-desc">Teachers enter marks once. Students and parents see results as soon as they are saved.</div>
                 </div>
               </div>
               <div class="sc-step rv">
@@ -922,7 +922,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
         <div class="fb span2 rv">
           <span class="fb-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--l)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
           <div class="fb-title">Fee Management</div>
-          <div class="fb-desc">Track dues, generate receipts, send automated reminders. Zero manual accounting, complete audit trail.</div>
+          <div class="fb-desc">Track dues, generate receipts, send fee reminders in one tap. Zero manual accounting, complete audit trail.</div>
           <div class="fb-accent" style="background:linear-gradient(90deg,var(--l),transparent)"></div>
         </div>
         <div class="fb span2 rv">
@@ -1144,7 +1144,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
           <div class="plat-title">Parent View</div>
           <div class="plat-desc">Stay connected to your child's journey without having to ask anyone.</div>
           <div class="plat-list">
-            <div class="plat-li">Real-time attendance alerts</div>
+            <div class="plat-li">Attendance visible the same day</div>
             <div class="plat-li">Test result notifications</div>
             <div class="plat-li">Fee due reminders</div>
             <div class="plat-li">Monthly performance report</div>
@@ -1337,7 +1337,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
         <!-- Right: Form -->
         <div class="contact-right">
           <form id="cf" class="contact-form" action="/contact" method="POST">
-            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+            <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             <div class="cf-row">
               <div class="fg">
                 <label class="fl" for="cname">Your Name</label>
@@ -1358,6 +1358,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
             </div>
             <button type="submit" class="cf-btn" id="cf-btn" style="width:100%;margin-top:12px;">Submit Inquiry →</button>
             <div class="cf-msg" id="cf-msg"></div>
+            <p style="font-size:.72rem;opacity:.7;margin-top:10px">We use these details only to reply to you. <a href="/privacy" style="color:inherit;text-decoration:underline">Privacy</a></p>
           </form>
         </div>
       </div>
@@ -1397,6 +1398,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
             <a href="/class-8-to-10-tuition-andheri-east">Class 8 to 10</a>
             <a href="https://classconnect.madebygrads.me/10th-maharashtra-board-pyq-book">Free Class 10 PYQ Book 2027</a>
             <a href="#contact">Contact</a>
+            <a href="/privacy">Privacy</a>
           </div>
         </div>
         <div>
@@ -1424,7 +1426,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
         </div>
       </div>
       <div class="footer-bottom">
-        <div class="footer-copy"><%= new Date().getFullYear() %> Tuition Hub Education Centre. All rights reserved.</div>
+        <div class="footer-copy">&copy; <%= new Date().getFullYear() %> Tuition Hub Education Centre. All rights reserved.</div>
         <div class="footer-powered">Powered by <a href="https://classconnect.madebygrads.me" target="_blank">ClassConnect</a></div>
       </div>
     </div>
@@ -1477,7 +1479,7 @@ footer{background:var(--bg2);border-top:1px solid var(--bd);padding:48px;transit
     try{
       const d=new FormData(cf);
       const r=await fetch('/contact',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(d)});
-      const j=await r.json();
+      const j=await r.json().catch(()=>({error:r.status===429?'Too many requests. Please try again in a little while.':'Could not send. Please try again.'}));
       if(j.ok){msg.className='cf-msg ok';msg.textContent="✓ Sent! We'll reply within 24 hours.";cf.reset()}
       else throw new Error(j.error||'Failed');
     }catch(er){msg.className='cf-msg err';msg.textContent='✗ '+er.message}

@@ -84,13 +84,19 @@
             }
           });
 
+          // In the running year the line stops at this month instead of falling to 0 for months that have not come yet.
+          let lastMonthIdx = chartMonths.length - 1;
+          if (dataContainer.dataset.isCurrentYear === 'true') {
+            const nowIdx = chartMonths.indexOf(new Date().toLocaleString('en-US', { month: 'long', timeZone: 'Asia/Kolkata' }));
+            if (nowIdx >= 0) lastMonthIdx = nowIdx;
+          }
           new Chart(document.getElementById('monthlyChart'), {
             type: 'line',
             data: {
               labels: chartMonths,
               datasets: [{
                 label: 'Revenue (₹)',
-                data: chartMonths.map(m => chartMonthlyRevenue[m] || 0),
+                data: chartMonths.map((m, i) => (i > lastMonthIdx ? null : (chartMonthlyRevenue[m] || 0))),
                 borderColor: primaryColor,
                 backgroundColor: 'rgba(124, 58, 237, 0.08)',
                 tension: 0.38,

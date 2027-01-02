@@ -10,6 +10,7 @@ exports.renderAttendance = async (req, res) => {
 
     const studentId = student.studentId;
 
+    if (!student.batch) return res.render("student/attendance", { student, attendanceData: { overall: {} } });
     const attendanceDocs = await Attendance.find({ batch: student.batch._id }).lean();
 
     const attendanceData = { overall: {} };

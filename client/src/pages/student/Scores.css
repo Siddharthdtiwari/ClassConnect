@@ -10,7 +10,7 @@
       border-radius: 9999px;
       font-weight: 700;
       font-family: 'Space Mono', monospace;
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.1em;
       border: 1px solid var(--b);
@@ -82,7 +82,7 @@
       display: inline-flex;
       align-items: center;
       gap: 0.3rem;
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       font-family: 'Space Mono', monospace;
       font-weight: 700;
       padding: 0.3rem 0.75rem;

@@ -56,7 +56,7 @@ async function runExamReminders(now = new Date()) {
     }
     text += "\nBest regards,\nClassConnect Tuition Hub";
 
-    const teachers = await Teacher.find({ email: { $exists: true, $ne: "" } }).select('email').lean();
+    const teachers = await Teacher.find({ email: { $exists: true, $ne: "" }, isActive: { $ne: false } }).select('email').lean();
     const emails = [...new Set(teachers.map(t => t.email))];
     if (process.env.CONTACT_EMAIL_TO && !emails.includes(process.env.CONTACT_EMAIL_TO)) {
       emails.push(process.env.CONTACT_EMAIL_TO);

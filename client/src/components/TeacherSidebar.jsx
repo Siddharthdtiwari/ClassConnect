@@ -1,3 +1,4 @@
+import StudentSearch from "./StudentSearch";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
@@ -76,6 +77,7 @@ export default function TeacherSidebar() {
           </button>
         </div>
 
+        {(open || mobileOpen) ? <StudentSearch onPick={() => setMobileOpen(false)} /> : null}
         <nav className="sb-nav">
           {items.map((it) => (
             <Link key={it.to} to={it.to} className={`sb-link ${active(it.to) ? "active" : ""}`} title={it.label}>

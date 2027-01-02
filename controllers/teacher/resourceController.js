@@ -30,6 +30,7 @@ exports.processStudyMaterialUpload = async (req, res) => {
     if (!batchId || !subject || !materialType) {
       return res.status(400).json({ success: false, message: "Missing required fields." });
     }
+    if (!mongoose.Types.ObjectId.isValid(batchId)) return res.status(400).json({ success: false, message: "Choose a valid batch." });
 
     let filePath = "";
     if (req.file) {
@@ -39,6 +40,10 @@ exports.processStudyMaterialUpload = async (req, res) => {
       filePath = link.trim();
     }
 
+    // The model blanks anything that is not an http(s) link, which used to save an empty material and say "added".
+    if (!req.file && !require("../../utils/inputClean").cleanUrl(filePath)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid link starting with http:// or https://, or upload a file." });
+    }
     const material = new StudyMaterial({
       batch: batchId,
       subject,
@@ -71,6 +76,10 @@ exports.processStudyMaterialUpdate = async (req, res) => {
       return res.status(404).json({ success: false, message: "Resource not found." });
     }
 
+    if (batchId && !mongoose.Types.ObjectId.isValid(batchId)) return res.status(400).json({ success: false, message: "Choose a valid batch." });
+    if (!req.file && link && link.trim() !== "" && !require("../../utils/inputClean").cleanUrl(link.trim())) {
+      return res.status(400).json({ success: false, message: "Please enter a valid link starting with http:// or https://." });
+    }
     if (batchId) material.batch = batchId;
     if (subject) material.subject = subject;
     if (materialType) material.materialType = materialType;
@@ -88,7 +97,7 @@ exports.processStudyMaterialUpdate = async (req, res) => {
       action: "UPDATE",
       entityType: "StudyMaterial",
       entityId: material._id,
-      details: `Updated study material for ${subject}`,
+      details: `Updated study material for ${material.subject}`,
       academicYear: req.viewingYear
     });
     res.json({ success: true, message: "Study material updated successfully!" });

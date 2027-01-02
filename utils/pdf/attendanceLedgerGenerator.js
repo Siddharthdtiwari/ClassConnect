@@ -107,7 +107,7 @@ async function drawAttendanceLedger(doc, data) {
       doc.fillColor('#e9d5ff').font('Times-Bold').fontSize(12)
         .text(rangeLabel, W - M - 280, 20, { align: 'right', width: 280 });
       doc.fillColor('#d8b4fe').font('Times-Roman').fontSize(8.5)
-        .text(`Generated ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`, W - M - 280, 36, { align: 'right', width: 280 });
+        .text(`Generated ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}`, W - M - 280, 36, { align: 'right', width: 280 });
       if (totalChunks > 1) {
         doc.fillColor('#d8b4fe').font('Times-Roman').fontSize(8.5)
           .text(`Columns ${chunkIndex + 1} of ${totalChunks}`, W - M - 280, 49, { align: 'right', width: 280 });

@@ -15,7 +15,9 @@ exports.processLogin = async (req, res) => {
     let targetAcademicYear = req.currentAcademicYear;
 
     // Cheat code: THEC1012526 -> THEC101 and 2025-26
-    const cheatMatch = normalizedId.match(/^([a-zA-Z]+[0-9]+)([0-9]{4})$/);
+    // An ID that exists as typed always wins (IDs with five or more digits would otherwise be cut in two).
+    const asTyped = await User.exists({ studentId: normalizedId, batch: { $in: await mongoose.model("Batch").find({ academicYear: req.currentAcademicYear }).distinct("_id") } });
+    const cheatMatch = asTyped ? null : normalizedId.match(/^([a-zA-Z]+[0-9]+)([0-9]{4})$/);
     if (cheatMatch) {
       targetStudentId = cheatMatch[1];
       const yearPart = cheatMatch[2];
@@ -37,7 +39,10 @@ exports.processLogin = async (req, res) => {
 
     const validPassword = await bcrypt.compare(password, student.password);
     if (validPassword) {
+      // A fresh session id once the password is right, so an id set before login cannot be reused.
+      await new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
       req.session.userId = student._id;
+      req.session.pv = require("../../utils/tokenVersion").pwVersion(student); // a password change ends this session
       req.session.userName = student.studentName;
       req.session.userIdString = student.studentId;
       req.session.role = "student";

@@ -1,9 +1,12 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { startUpdates, stopUpdates } from '../utils/push';
 import { resetStaffRole } from '../hooks/useStaffRole';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { setCacheScope, prefetchFor, clearCache } from '../api/cache';
+import { setUnauthorizedHandler } from '../api/client';
+import { setOutboxUser, flushOutbox } from '../api/outbox';
+import { toast } from '../utils/toast';
 
 type UserRole = 'student' | 'teacher';
 
@@ -64,13 +67,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const activate = async (token: string, u: User) => {
-    await stopUpdates(); // the "what is new" markers belong to one child; the next child starts fresh
     await writeActive(token, u);
     resetStaffRole();
     setCacheScope(String(u.id || ''));
+    setOutboxUser(String(u.id || ''));
     setUser(u);
     prefetchFor(u.role);
     startUpdates(u.role);
+    flushOutbox(); // anything this person saved offline earlier
   };
 
   useEffect(() => {
@@ -84,6 +88,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const u = JSON.parse(userDataStr);
           await saveAccount(token, u); // phones that were already signed in before this feature keep their account
           setCacheScope(String(u.id || ''));
+          setOutboxUser(String(u.id || ''));
           setUser(u);
           prefetchFor(u.role);
         }
@@ -116,20 +121,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       await store.del('acct_' + leaving);
       await store.set(IDS, JSON.stringify((await readIds()).filter((x) => x !== leaving)));
       clearCache(leaving);
+      await stopUpdates(leaving, false); // only this child's "what is new" markers
     }
     const rest = await loadAccounts();
     if (rest.length) {
       const next = await readAccount(String(rest[0].id));
       if (next) { await activate(next.token, next.user); return; }
     }
-    await stopUpdates();
+    await stopUpdates(undefined, true);
     await store.del('userToken');
     await store.del('userData');
     resetStaffRole();
     setUser(null);
     setCacheScope('');
+    setOutboxUser('');
     clearCache();
   };
+
+  // The server says this login no longer works (30 days passed, password changed, account removed): say so and sign this account out,
+  // instead of showing old saved data as if it were current. Changes saved offline stay on the phone for when this person signs in again.
+  const logoutRef = useRef(logout);
+  logoutRef.current = logout;
+  const busy = useRef(false);
+  useEffect(() => {
+    if (!user) { setUnauthorizedHandler(null); return; }
+    setUnauthorizedHandler(async (sentToken) => {
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        const active = await store.get('userToken');
+        if (sentToken && active && sentToken !== active) return; // a late answer for the account that was just left
+        toast.show({ kind: 'error', title: 'Please sign in again', message: 'Your login has expired or the password was changed.', duration: 5000 });
+        await logoutRef.current();
+      } finally { setTimeout(() => { busy.current = false; }, 4000); }
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [user]);
 
   return (
     <AuthContext.Provider value={{ user, isLoading, accounts, adding, login, logout, switchAccount, startAdding: () => setAdding(true), cancelAdding: () => setAdding(false) }}>

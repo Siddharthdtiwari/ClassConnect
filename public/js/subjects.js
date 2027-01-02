@@ -5,25 +5,24 @@ const SubjectConfig = {
   '9th-10th': ['English', 'Maths I', 'Maths II', 'Science I', 'Science II', 'History', 'Political Science', 'Geography', 'Hindi', 'Marathi', 'Other']
 };
 
+// Works out the class from a batch name such as "Class 9", "9th", "9th Std", "Std IX", "Standard 10 (Morning)".
+// Only a whole number or a whole roman numeral counts, so names like "Mix", "Revision" or "Maths Express" are not mistaken for a class.
+const ROMAN_CLASS = { v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+function classNumberFromBatchName(batchName) {
+  const name = String(batchName || '').toLowerCase();
+  const num = name.match(/(?:^|[^a-z0-9])(\d{1,2})\s*(?:st|nd|rd|th)?(?![a-z0-9])/);
+  if (num) return parseInt(num[1], 10);
+  const words = name.split(/[^a-z]+/).filter(Boolean);
+  for (const w of words) if (ROMAN_CLASS[w]) return ROMAN_CLASS[w];
+  return null;
+}
+
 function getSubjectsForBatch(batchName) {
   if (!batchName) return SubjectConfig.default;
-  const name = batchName.toLowerCase();
-
-  // 5th standard
-  if (name.includes('5th') || name.includes(' v ') || name.endsWith(' v') || name === 'v') {
-    return SubjectConfig['5th'];
-  }
-  // 6th to 8th standard
-  if (name.includes('6th') || name.includes('7th') || name.includes('8th') ||
-    name.includes('vi') || name.includes('vii') || name.includes('viii')) {
-    return SubjectConfig['6th-8th'];
-  }
-  // 9th and 10th standard
-  if (name.includes('9th') || name.includes('10th') ||
-    name.includes('ix') || name.includes('x')) {
-    return SubjectConfig['9th-10th'];
-  }
-
+  const n = classNumberFromBatchName(batchName);
+  if (n === 5) return SubjectConfig['5th'];
+  if (n >= 6 && n <= 8) return SubjectConfig['6th-8th'];
+  if (n === 9 || n === 10) return SubjectConfig['9th-10th'];
   return SubjectConfig.default;
 }
 

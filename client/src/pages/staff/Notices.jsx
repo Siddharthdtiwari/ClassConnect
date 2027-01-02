@@ -14,7 +14,7 @@ const box = { width: "100%", padding: "10px 12px", borderRadius: 12, border: "1p
 export default function Notices() {
   const { confirm, toast } = useDialogs();
   const sent = useLoad(() => api.get("/staff/notices"));
-  const batchesQ = useLoad(() => api.get("/staff/batches"));
+  const batchesQ = useLoad(() => api.get("/staff/batches/list"));
   const studentsQ = useLoad(() => api.get("/staff/students"));
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -69,8 +69,8 @@ export default function Notices() {
     if (!(await confirm(`Send "${title.trim() || "this notice"}" to ${who}?`, "Send", false))) return;
     setBusy(true);
     try {
-      await api.post("/staff/notices", { title, message, audienceType: toAll ? "all" : "selected", batches: toAll ? [] : batches, students: toAll ? [] : students, days });
-      toast("Notice sent. Students will see it on their dashboard.");
+      const sentRes = await api.post("/staff/notices", { title, message, audienceType: toAll ? "all" : "selected", batches: toAll ? [] : batches, students: toAll ? [] : students, days });
+      toast(sentRes && sentRes.recipients > 0 ? `Sent to ${sentRes.recipients} student${sentRes.recipients === 1 ? "" : "s"}. They will see it on their dashboard.` : "Notice sent. Students will see it on their dashboard.");
       setTitle(""); setMessage(""); setBatches([]); setStudents([]); setToAll(true); setFind("");
       sent.reload();
     } catch (err) { toast(err.message || "Could not send the notice.", false); }

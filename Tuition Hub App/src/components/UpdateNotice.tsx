@@ -51,6 +51,8 @@ export default function UpdateNotice() {
     if (!info) return;
     setError('');
     if (Platform.OS !== 'android') { Linking.openURL(info.url).catch(() => {}); return; }
+    // Never download an installer over plain http.
+    if (!/^https:\/\//i.test(info.url) && !__DEV__) { setError('The update link is not secure, so it was not downloaded. Please tell the centre.'); return; }
     try {
       setProgress(0);
       const target = (FileSystem.cacheDirectory || '') + 'tuition-hub-update.apk';
@@ -60,6 +62,14 @@ export default function UpdateNotice() {
       });
       const res = await dl.current.downloadAsync();
       if (!res || res.status !== 200) throw new Error('Download failed');
+      // If the server publishes a checksum, the file must match it before the installer is opened.
+      if ((info as any).md5) {
+        const got = await FileSystem.getInfoAsync(res.uri, { md5: true } as any);
+        if (!(got as any).md5 || String((got as any).md5).toLowerCase() !== String((info as any).md5).toLowerCase()) {
+          await FileSystem.deleteAsync(res.uri, { idempotent: true });
+          throw new Error('Checksum mismatch');
+        }
+      }
       const uri = await FileSystem.getContentUriAsync(res.uri);
       setProgress(1);
       await IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: uri, flags: 1, type: 'application/vnd.android.package-archive' });

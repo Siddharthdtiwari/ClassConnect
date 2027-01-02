@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanText } = require("../utils/inputClean");
 const { ACADEMIC_MONTHS } = require("../utils/constants");
 
 const feeSchema = new mongoose.Schema(
@@ -7,7 +8,7 @@ const feeSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    studentName: { type: String, required: true },
+    studentName: { type: String, required: true, set: cleanText(100) },
     studentEmail: { type: String, trim: true, lowercase: true },
     userRef: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     batch: {
@@ -60,18 +61,5 @@ feeSchema.pre("save", async function () {
 feeSchema.index({ studentId: 1, month: 1, year: 1, batch: 1 }, { unique: true });
 feeSchema.index({ studentId: 1, batch: 1 });
 feeSchema.index({ status: 1, batch: 1 });
-
-// Phone notification when a payment is recorded (new payment, or an existing row turned into Paid / amount changed).
-feeSchema.pre("save", function () {
-  this.$locals.pushPaid = this.status === "Paid" && this.amount > 0 && (this.isNew || this.isModified("status") || this.isModified("amount"));
-});
-feeSchema.post("save", function (doc) {
-  if (!doc.$locals.pushPaid) return;
-  const push = require("../services/pushService");
-  const month = doc.month ? ` for ${doc.month}` : "";
-  const payload = { title: "Fees received", body: `We received Rs. ${doc.amount}${month}. Thank you!`, data: { screen: "fees" } };
-  if (doc.userRef) push.sendToUsers([doc.userRef], payload);
-  else push.sendToStudents(doc.batch, [doc.studentId], payload);
-});
 
 module.exports = mongoose.model("Fee", feeSchema);

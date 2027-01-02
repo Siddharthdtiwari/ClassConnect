@@ -5,10 +5,13 @@
       const scoresData = JSON.parse(document.getElementById("scores-data").dataset.scores);
       const studentBatchName = (window.__studentBatchName || '');
       
-      const subjects = typeof getSubjectsForBatch !== 'undefined' ? getSubjectsForBatch(studentBatchName) : [];
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const subjects = [...(typeof getSubjectsForBatch !== 'undefined' ? getSubjectsForBatch(studentBatchName) : [])];
+      // A subject that has marks always gets its own tab, even when the class list above does not name it.
+      Object.keys(scoresData || {}).forEach((k) => { if (k && !subjects.includes(k)) subjects.push(k); });
       let tabsHtml = `<button class="tab-pill active" data-subject="overall">Overall</button>`;
       subjects.forEach(sub => {
-        tabsHtml += `<button class="tab-pill" data-subject="${sub}">${sub}</button>`;
+        tabsHtml += `<button class="tab-pill" data-subject="${esc(sub)}">${esc(sub)}</button>`;
       });
       tabs.innerHTML = tabsHtml;
 
@@ -67,15 +70,15 @@
         const summaryHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-10">
             <div class="stat-card shadow-inner" style="background: linear-gradient(135deg, rgba(124,58,237,0.1), rgba(124,58,237,0.02)); border-color: rgba(124,58,237,0.2);">
-              <p class="text-[10px] font-mono font-bold uppercase tracking-widest text-theme-pt mb-2">Tests Taken</p>
+              <p class="text-[12px] font-mono font-bold uppercase tracking-widest text-theme-pt mb-2">Tests Taken</p>
               <p class="text-5xl font-unbounded font-extrabold text-theme-fg drop-shadow-sm">${totalTests}</p>
             </div>
             <div class="stat-card shadow-inner" style="background: linear-gradient(135deg, rgba(16,185,129,0.1), rgba(16,185,129,0.02)); border-color: rgba(16,185,129,0.2);">
-              <p class="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-500 mb-2">Average Score</p>
+              <p class="text-[12px] font-mono font-bold uppercase tracking-widest text-emerald-500 mb-2">Average Score</p>
               <p class="text-5xl font-unbounded font-extrabold drop-shadow-sm" style="color:${avgColor}">${avgPercent.toFixed(1)}<span class="text-2xl">%</span></p>
             </div>
             <div class="stat-card shadow-inner" style="background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(59,130,246,0.02)); border-color: rgba(59,130,246,0.2);">
-              <p class="text-[10px] font-mono font-bold uppercase tracking-widest text-blue-500 mb-2">Subjects</p>
+              <p class="text-[12px] font-mono font-bold uppercase tracking-widest text-blue-500 mb-2">Subjects</p>
               <p class="text-5xl font-unbounded font-extrabold text-theme-fg drop-shadow-sm">${subjectsAttempted}</p>
             </div>
           </div>`;
@@ -104,7 +107,7 @@
                       <div class="min-w-0">
                         <p class="font-unbounded font-bold text-theme-fg text-lg truncate mb-2">${escapeHtml(test.testName || "Test")}</p>
                         <div class="flex flex-wrap items-center gap-3">
-                          <span class="text-[10px] font-mono font-bold px-3 py-1 rounded-full bg-theme-p/10 text-theme-pt border border-theme-p/30 uppercase tracking-widest">${escapeHtml(test.subject)}</span>
+                          <span class="text-[12px] font-mono font-bold px-3 py-1 rounded-full bg-theme-p/10 text-theme-pt border border-theme-p/30 uppercase tracking-widest">${escapeHtml(test.subject)}</span>
                           ${test.topic ? `<span class="text-xs font-mono text-theme-fd uppercase tracking-wide">TOPIC: <span class="font-bold text-theme-fg">${escapeHtml(test.topic)}</span></span>` : ""}
                         </div>
                       </div>
@@ -115,7 +118,7 @@
                         ${test.questionPaper ? `<a href="/public/test/${test.testId}/${test.signature}" target="_blank" class="qp-btn"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>Q. Paper</a>` : (test.locked ? `<span class="text-xs font-mono font-bold text-theme-fdd uppercase tracking-wider">Paper opens ${new Date(test.unlocksAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</span>` : "")}
                         <div class="text-right">
                            <p class="text-3xl font-unbounded font-extrabold ${isAbsent ? 'text-red-500' : 'text-theme-fg'} leading-none drop-shadow-sm">${score}${isAbsent ? '' : `<span class="text-sm font-mono font-bold text-theme-fd uppercase tracking-widest ml-1">/ ${total}</span>`}</p>
-                           <p class="text-xs font-mono font-bold uppercase tracking-widest mt-1" style="color: ${isAbsent ? '#ef4444' : (percent >= 80 ? '#10b981' : percent >= 50 ? '#f59e0b' : '#ef4444')}">${isAbsent ? 'ABSENT' : `${percent.toFixed(1)}% SCORE`}</p>
+                           <p class="text-xs font-mono font-bold uppercase tracking-widest mt-1" style="color: ${isAbsent ? 'var(--rt)' : (percent >= 80 ? 'var(--gt)' : percent >= 50 ? 'var(--amt)' : 'var(--rt)')}">${isAbsent ? 'ABSENT' : `${percent.toFixed(1)}% SCORE`}</p>
                         </div>
                       </div>
                     </div>

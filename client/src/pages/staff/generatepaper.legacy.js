@@ -1,3 +1,4 @@
+const __who = (() => { try { const x = JSON.parse(localStorage.getItem('th_session') || sessionStorage.getItem('th_session') || '{}'); return String(x.teacherId || x.id || x.userId || x.name || (x.user && (x.user.teacherId || x.user.id)) || 'u').replace(/[^A-Za-z0-9_-]/g, ''); } catch (e) { return 'u'; } })();
     function handleBatchChange(selectEl) {
       const option = selectEl.options[selectEl.selectedIndex];
       const batchName = option ? option.text : '';
@@ -58,7 +59,7 @@
       formFields.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
-          const savedVal = localStorage.getItem(`aiPaper_${id}`);
+          const savedVal = localStorage.getItem(`aiPaper_${__who}_${id}`);
           if (savedVal !== null) {
             if (el.type === 'checkbox') {
               el.checked = savedVal === 'true';
@@ -69,11 +70,11 @@
           // Save on change
           el.addEventListener('input', () => {
             const val = el.type === 'checkbox' ? el.checked : el.value;
-            localStorage.setItem(`aiPaper_${id}`, val);
+            localStorage.setItem(`aiPaper_${__who}_${id}`, val);
           });
           el.addEventListener('change', () => {
             const val = el.type === 'checkbox' ? el.checked : el.value;
-            localStorage.setItem(`aiPaper_${id}`, val);
+            localStorage.setItem(`aiPaper_${__who}_${id}`, val);
           });
         }
       });
@@ -85,15 +86,15 @@
       const panelSave = document.getElementById("panel-save");
 
       tabBotBtn.addEventListener("click", () => {
-        tabBotBtn.className = "flex-1 pb-3 text-[11px] font-bold uppercase tracking-wider font-mono border-b-2 border-theme-pt text-theme-pt transition-all focus:outline-none";
-        tabSaveBtn.className = "flex-1 pb-3 text-[11px] font-bold uppercase tracking-wider font-mono border-b-2 border-transparent text-theme-fdd hover:text-theme-fg transition-all focus:outline-none";
+        tabBotBtn.className = "flex-1 pb-3 text-[12px] font-bold uppercase tracking-wider font-mono border-b-2 border-theme-pt text-theme-pt transition-all focus:outline-none";
+        tabSaveBtn.className = "flex-1 pb-3 text-[12px] font-bold uppercase tracking-wider font-mono border-b-2 border-transparent text-theme-fdd hover:text-theme-fg transition-all focus:outline-none";
         panelBot.classList.remove("hidden");
         panelSave.classList.add("hidden");
       });
 
       tabSaveBtn.addEventListener("click", () => {
-        tabSaveBtn.className = "flex-1 pb-3 text-[11px] font-bold uppercase tracking-wider font-mono border-b-2 border-theme-pt text-theme-pt transition-all focus:outline-none";
-        tabBotBtn.className = "flex-1 pb-3 text-[11px] font-bold uppercase tracking-wider font-mono border-b-2 border-transparent text-theme-fdd hover:text-theme-fg transition-all focus:outline-none";
+        tabSaveBtn.className = "flex-1 pb-3 text-[12px] font-bold uppercase tracking-wider font-mono border-b-2 border-theme-pt text-theme-pt transition-all focus:outline-none";
+        tabBotBtn.className = "flex-1 pb-3 text-[12px] font-bold uppercase tracking-wider font-mono border-b-2 border-transparent text-theme-fdd hover:text-theme-fg transition-all focus:outline-none";
         panelSave.classList.remove("hidden");
         panelBot.classList.add("hidden");
       });
@@ -203,7 +204,7 @@
             right: 0 !important;
             font-weight: 700 !important;
             color: #000 !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
           }
           .paper-body table {
             width: 100% !important;
@@ -213,7 +214,7 @@
           .paper-body th, .paper-body td {
             border: 1px solid #000 !important;
             padding: 3px 6px !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
           }
           .watermark {
             position: absolute !important;
@@ -252,7 +253,7 @@
               if (refineArea) refineArea.classList.remove("hidden");
             } else {
               // Restore editor content if it exists
-              const savedContent = localStorage.getItem('aiPaperContent');
+              const savedContent = localStorage.getItem(`aiPaperContent_${__who}`);
               if (savedContent) {
                 editor.setContent(savedContent);
               }
@@ -260,7 +261,7 @@
           });
           editor.on('change', function () {
             // Save editor content on change
-            localStorage.setItem('aiPaperContent', editor.getContent());
+            localStorage.setItem(`aiPaperContent_${__who}`, editor.getContent());
           });
         }
       });
@@ -281,10 +282,10 @@
           </div>
           <div class="flex flex-col w-full max-w-[280px] p-3 border border-theme-bd ${bubbleBg} rounded-r-xl rounded-bl-xl shadow-sm">
             <div class="flex items-center space-x-2">
-              <span class="text-[10px] font-bold ${senderClass} font-mono">${senderName}</span>
-              <span class="text-[8px] font-medium text-theme-fdd font-mono">just now</span>
+              <span class="text-[12px] font-bold ${senderClass} font-mono">${senderName}</span>
+              <span class="text-[12px] font-medium text-theme-fdd font-mono">just now</span>
             </div>
-            <p class="text-xs font-normal py-1.5 text-theme-fg leading-relaxed">${text}</p>
+            <p class="text-xs font-normal py-1.5 text-theme-fg leading-relaxed">${String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
           </div>
         `;
         

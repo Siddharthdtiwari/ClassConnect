@@ -52,7 +52,7 @@ exports.renderDashboard = async (req, res) => {
     // Rank globally across all batches of the viewing year, matching the
     // leaderboard's default "Overall" tab — ranking only within the student's
     // own batch made the dashboard say "#1" while the leaderboard said "#4".
-    const allStudents = await User.find({ batch: { $in: viewingBatches } })
+    const allStudents = await User.find({ batch: { $in: viewingBatches }, isActive: { $ne: false } })
       .sort({ points: -1 })
       .lean();
 
@@ -62,8 +62,11 @@ exports.renderDashboard = async (req, res) => {
       studentRank = require("../../utils/rank").withRanks(allStudents)[rankIndex];
     }
 
+    const feeDue = await require("../../utils/feeDue").studentFeeDue(student);
+
     res.render("student/dashboard", {
       student,
+      feeDue,
       recentFees,
       recentScores,
       attendancePercentage,
@@ -87,7 +90,7 @@ exports.generateReport = async (req, res) => {
 
     const studentId = student.studentId;
 
-    const recentFees = await Fee.find({ studentId: studentId, status: "Paid", batch: student.batch._id })
+    const recentFees = await Fee.find({ studentId: studentId, status: { $in: ["Paid", "NA"] }, batch: student.batch._id })
       .sort({ datePaid: 1 })
       .lean();
 

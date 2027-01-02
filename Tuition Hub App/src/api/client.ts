@@ -13,6 +13,10 @@ const API_URL = process.env.EXPO_PUBLIC_TUITIONHUB_API_URL || 'https://tuitionhu
 /** The site the API belongs to (for public document links such as receipts). */
 export const WEB_URL = API_URL.replace(/\/api\/v1\/?$/, '');
 
+// Called when the server says the login is no longer valid (expired, password changed, account removed).
+let onUnauthorized: ((sentToken: string | null) => void) | null = null;
+export const setUnauthorizedHandler = (fn: ((sentToken: string | null) => void) | null) => { onUnauthorized = fn; };
+
 const client = axios.create({
   baseURL: API_URL,
   timeout: 30000,
@@ -27,9 +31,12 @@ client.interceptors.request.use(
     } else {
       token = await SecureStore.getItemAsync('userToken');
     }
+    // A check for another child on this phone names its own token; everything else uses the active account's.
+    if ((config as any).__useToken) token = (config as any).__useToken;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    (config as any).__tok = token; // remembered so a late 401 for a previous account is not held against the current one
     return config;
   },
   (error) => Promise.reject(error)
@@ -53,7 +60,17 @@ client.interceptors.response.use((res) => {
     for (const k of ['batches', 'activeBatches']) if (Array.isArray(d[k])) d[k] = sortBatchList(d[k]);
   }
   return res;
+}, (err) => {
+  const url = String(err?.config?.url || '');
+  if (err?.response?.status === 401 && !/^\/auth\//.test(url) && onUnauthorized) onUnauthorized((err.config as any)?.__tok || null);
+  // The centre has switched this account off: say so once in plain words instead of a string of "could not load" errors.
+  if (err?.response?.status === 403 && /deactivated/i.test(String(err?.response?.data?.error || err?.response?.data?.message || '')) && Date.now() - lastDeactivatedToast > 30000) {
+    lastDeactivatedToast = Date.now();
+    toast.show({ kind: 'error', title: 'This account is switched off', message: 'Please contact the centre.', duration: 6000 });
+  }
+  return Promise.reject(err);
 });
+let lastDeactivatedToast = 0;
 
 // ── Offline + no-duplicates layer ──
 // 1. The same save sent twice within a moment (a double tap) is sent once, and both taps get the same answer.
@@ -62,7 +79,9 @@ const baseAdapter = axios.getAdapter(client.defaults.adapter as any);
 const inflight = new Map<string, Promise<any>>();
 // Everything a teacher changes can wait for the internet, except things that only make sense live:
 // signing in, online fee payment, AI paper generation, the Solutions service and the hand-over link to the website.
-const LIVE_ONLY = [/^\/auth\//, /^\/student\//, /^\/student-web\//, /^\/teacher\/ai\//, /^\/staff\/web-link/, /^\/app-version/, /^\/teacher\/(sso|logout)/, /^\/staff\/(attendance\/send-emails|scores\/notify|students\/[^/]+\/remark|fees\/delete|fees\/month-na|tests\/bulk-delete|materials\/repost-multiple|syllabus\/update-count)/];
+// Money, notices and bulk creates are live-only as well: a request that times out after the server already processed it would be
+// sent a second time from the queue, and there is no guard against a double fee, salary entry or notice.
+const LIVE_ONLY = [/^\/staff\/(finance|notices|fees|tests\/bulk-create)/, /^\/teacher\/(fees|bulk_save$|students\/bulk)/, /^\/auth\//, /^\/student\//, /^\/student-web\//, /^\/teacher\/ai\//, /^\/staff\/web-link/, /^\/app-version/, /^\/teacher\/(sso|logout)/, /^\/staff\/(attendance\/send-emails|scores\/notify|students\/[^/]+\/remark|fees\/delete|fees\/month-na|tests\/bulk-delete|materials\/repost-multiple|syllabus\/update-count)/];
 // ^ emails and deletes with confirmation dialogs always run live, never queued for later
 const canQueue = (url: string) => (/^\/(teacher|staff)\//.test(url) || /^\/student\/syllabus\/update$/.test(url)) && !LIVE_ONLY.some((r) => r.test(url) && !/^\/student\/syllabus\/update$/.test(url));
 const isPending = (url: string) => /\/pending-/.test(url);

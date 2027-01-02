@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanText } = require("../utils/inputClean");
 
 const transactionSchema = new mongoose.Schema(
   {
@@ -24,6 +25,7 @@ const transactionSchema = new mongoose.Schema(
     description: {
       type: String,
       trim: true,
+      set: cleanText(250),
       maxlength: 250,
     },
     referenceId: {

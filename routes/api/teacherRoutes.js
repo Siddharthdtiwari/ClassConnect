@@ -267,7 +267,7 @@ router.get('/student_profile/:id', async (req, res) => {
 
     const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
-    const allStudents = await User.find({ batch: { $in: batchIds } })
+    const allStudents = await User.find({ batch: { $in: batchIds }, isActive: { $ne: false } })
       .populate('batch')
       .sort({ points: -1 })
       .lean();
@@ -280,10 +280,13 @@ router.get('/student_profile/:id', async (req, res) => {
 
     const { password: _pw, ...safeStudent } = student; // never send the stored password hash to the phone
     const sid = require('../../utils/hashUtils').signId(student._id);
+    // Fees are admin/owner only: a plain teacher gets no fee figures and no fee-summary link.
+    const seesFees = ['admin', 'owner'].includes(req.teacher.role);
+    if (!seesFees) delete safeStudent.monthlyFee;
     res.json({
       student: safeStudent,
-      links: { report: `/public/report/${student._id}/${sid}`, feeSummary: `/public/fee-summary/${student._id}/${sid}` },
-      recentFees,
+      links: seesFees ? { report: `/public/report/${student._id}/${sid}`, feeSummary: `/public/fee-summary/${student._id}/${sid}` } : { report: `/public/report/${student._id}/${sid}` },
+      recentFees: seesFees ? recentFees : [],
       recentScores,
       attendancePercentage,
       presentDays,
@@ -297,13 +300,28 @@ router.get('/student_profile/:id', async (req, res) => {
   }
 });
 
+// Optional paging for long lists: only when the caller sends ?limit=N (and ?page=N). Without it the full list is returned as before,
+// so older app versions keep working.
+function pageOf(req, list) {
+  const limit = parseInt(req.query.limit, 10);
+  if (!(limit > 0)) return { items: list };
+  const size = Math.min(limit, 500);
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), pages);
+  return { items: list.slice((page - 1) * size, page * size), total: list.length, page, pages };
+}
+
+router.get('/students/search', require('../../utils/studentSearch'));
+router.get('/students/:id/whatsapp', require('../../utils/whatsappMessage'));
+
 router.get('/students', async (req, res) => {
   try {
-    const academicYear = req.query.year || calculateCurrentAcademicYear();
+    const academicYear = /^\d{4}-\d{2}$/.test(String(req.query.year || '')) ? req.query.year : calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
     const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
     students.sort(sortStudentsByBatchAndId);
-    res.json({ students });
+    const pg = pageOf(req, students);
+    res.json({ students: pg.items, ...(pg.total !== undefined ? { total: pg.total, page: pg.page, pages: pg.pages } : {}) });
   } catch (err) {
     res.status(500).json({ error: 'Error loading students' });
   }
@@ -386,7 +404,9 @@ router.post('/teachers', requireAdminOnlyApi, validate(createTeacherSchema), asy
 
 router.get('/teachers', async (req, res) => {
   try {
-    const teachers = await Teacher.find({}).select('-password').lean();
+    const seesAll = ['admin', 'owner'].includes(req.teacher.role);
+    // A plain teacher sees who the staff are (name and role), not their emails, IDs or other details.
+    const teachers = await Teacher.find({}).select(seesAll ? '-password' : 'teacherName role subjects').lean();
     res.json({ teachers });
   } catch (err) {
     res.status(500).json({ error: 'Error loading teachers' });
@@ -461,7 +481,10 @@ router.get('/students/:id', async (req, res) => {
     });
     const attendancePercentage = (presentDays + absentDays) > 0 ? ((presentDays / (presentDays + absentDays)) * 100).toFixed(1) : 0;
 
-    res.json({ student, recentFees, recentScores, metrics: { attendancePercentage, presentDays, absentDays, totalDays } });
+    const seesFees = ['admin', 'owner'].includes(req.teacher.role);
+    const out = seesFees ? student : Object.assign({}, student);
+    if (!seesFees) delete out.monthlyFee;
+    res.json({ student: out, recentFees: seesFees ? recentFees : [], recentScores, metrics: { attendancePercentage, presentDays, absentDays, totalDays } });
   } catch (err) {
     res.status(500).json({ error: 'Error loading student profile' });
   }
@@ -512,6 +535,7 @@ router.post('/attendance', validate(saveAttendanceSchema), async (req, res) => {
   try {
     const { date, records, batchId } = req.body;
     const academicYear = req.body.academicYear || calculateCurrentAcademicYear();
+    if (batchId && !mongoose.Types.ObjectId.isValid(batchId)) return res.status(400).json({ success: false, message: 'Invalid batch.' });
     if (batchId) {
       let attendance = await Attendance.findOne({ date, batch: batchId });
       if (attendance) {
@@ -558,7 +582,7 @@ router.post('/attendance', validate(saveAttendanceSchema), async (req, res) => {
 // ========== FEE MANAGEMENT ==========
 router.get('/fees', requireAdminOrOwnerApi, async (req, res) => {
   try {
-    const academicYear = req.query.year || calculateCurrentAcademicYear();
+    const academicYear = /^\d{4}-\d{2}$/.test(String(req.query.year || '')) ? req.query.year : calculateCurrentAcademicYear();
     const batchIds = await Batch.find({ academicYear }).distinct('_id');
     const students = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
     students.sort(sortStudentsByBatchAndId);
@@ -585,14 +609,19 @@ router.get('/fees', requireAdminOrOwnerApi, async (req, res) => {
         }
       });
       const monthlyFee = student.monthlyFee || 0;
-      const totalDue = monthlyFee * billableMonths(months, naMonths).length;
+      // Same rule as the website and the student's own screen: only months already due, and only those still unpaid.
+      const dueMonths = billableMonths(feeController.elapsedMonthsFor(academicYear, months), naMonths);
+      const totalDue = monthlyFee * dueMonths.length;
+      const balance = dueMonths.filter((m) => records[m].status !== 'Paid').length * monthlyFee;
       return {
         _id: student._id, studentName: student.studentName, studentId: student.studentId,
-        standard: student.batch ? student.batch.name : 'Unknown', records, totalPaid, totalDue, balance: totalDue - totalPaid,
+        standard: student.batch ? student.batch.name : 'Unknown', records, totalPaid, totalDue, balance,
+        yearTotal: monthlyFee * billableMonths(months, naMonths).length,
       };
     });
 
-    res.json({ report, months, batches });
+    const pg = pageOf(req, report);
+    res.json({ report: pg.items, months, batches, ...(pg.total !== undefined ? { total: pg.total, page: pg.page, pages: pg.pages } : {}) });
   } catch (err) {
     res.status(500).json({ error: 'Error loading fees' });
   }
@@ -601,12 +630,15 @@ router.get('/fees', requireAdminOrOwnerApi, async (req, res) => {
 // Collect Fee
 router.post('/fees', requireAdminOrOwnerApi, validate(createFeeSchema), async (req, res) => {
   try {
-    const { studentId, batchId, amount, month, year, method, datePaid } = req.body;
+    const { studentId, batchId, amount, month, method, datePaid } = req.body;
     const studentObj = await User.findById(studentId).populate('batch');
     if (!studentObj) return res.status(404).json({ error: 'Student not found' });
 
     // Default to the student's own batch — clients may not know it (e.g. the mobile fee list spans batches).
     const batchValue = batchId || (studentObj.batch && studentObj.batch._id);
+    // The year of the month comes from the batch's academic year, not from the phone's clock.
+    const batchDoc = await Batch.findById(batchValue).select('academicYear').lean();
+    const year = require('../../utils/feeHelpers').feeYearForMonth(month, batchDoc && batchDoc.academicYear);
 
     const existingFee = await Fee.findOne({ studentId: studentObj.studentId, month, year, batch: batchValue });
     if (existingFee) return res.status(400).json({ error: 'Fee already exists for this month' });
@@ -617,6 +649,12 @@ router.post('/fees', requireAdminOrOwnerApi, validate(createFeeSchema), async (r
       batch: batchValue, amount, month, year, method, datePaid, status: 'Paid'
     });
     await fee.save();
+    // Same emailed receipt as a fee recorded on the website.
+    if (studentObj.email && Number(amount) > 0) {
+      require('../../utils/emailService').sendFeeReceipt(studentObj.email, studentObj.studentName, month, year, amount, {
+        fee: fee.toObject(), student: studentObj.toObject ? studentObj.toObject() : studentObj
+      }).catch(err => console.error('Error sending fee receipt email:', err));
+    }
     const academicYear = calculateCurrentAcademicYear();
     await logAudit(req, { action: 'CREATE', entityType: 'Fee', entityId: fee._id, details: `Fee collected for ${studentObj.studentName} (${month} ${year}): ₹${amount}`, academicYear , performedBy: req.teacher.teacherName, performedById: req.teacher.teacherId, userRole: req.teacher.role ? (req.teacher.role.charAt(0).toUpperCase() + req.teacher.role.slice(1)) : 'Teacher'});
     res.json({ success: true, fee });
@@ -659,6 +697,7 @@ router.post('/tests', upload.single('questionPaperFile'), require('../../middlew
 
 router.get('/tests/:batchId', async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.batchId)) return res.status(400).json({ error: 'Invalid batch' });
     const tests = await Test.find({ batch: req.params.batchId }).sort({ testDate: -1 }).lean();
     res.json({ tests });
   } catch (err) {
@@ -714,13 +753,18 @@ router.post('/timetable', async (req, res) => {
     if (!batchId || !examDate || !subject) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
+    if (!mongoose.Types.ObjectId.isValid(String(batchId))) return res.status(400).json({ error: 'Choose a valid batch' });
+    if (Number.isNaN(new Date(examDate).getTime())) return res.status(400).json({ error: 'Choose a valid exam date' });
 
     const entry = new ExamTimetable({
       batch: batchId,
       examDate: new Date(examDate),
       subject,
       examType: examType || 'Class Test',
-      chapters: chapters || 'All'
+      chapters: chapters || 'All',
+      addedBy: 'teacher',
+      addedById: String(req.teacher._id),
+      addedByName: req.teacher.teacherName,
     });
     await entry.save();
     
@@ -806,6 +850,7 @@ router.post('/materials', upload.single('file'), async (req, res) => {
     if (!batchId || !subject || !materialType) {
       return res.status(400).json({ error: "Missing required fields" });
     }
+    if (!mongoose.Types.ObjectId.isValid(String(batchId))) return res.status(400).json({ error: "Choose a valid batch" });
 
     let filePath = link ? link.trim() : null;
     if (req.file) {
@@ -813,8 +858,8 @@ router.post('/materials', upload.single('file'), async (req, res) => {
       filePath = uploadRes.secure_url;
     }
 
-    if (!filePath) {
-      return res.status(400).json({ error: "Please provide a valid link or upload a file for the material" });
+    if (!filePath || (!req.file && !require('../../utils/inputClean').cleanUrl(filePath))) {
+      return res.status(400).json({ error: "Please provide a valid link (starting with http:// or https://) or upload a file for the material" });
     }
 
     const material = new StudyMaterial({
@@ -882,19 +927,40 @@ router.get('/reports/communications', requireAdminOrOwnerApi, async (req, res) =
 // ========== DEFAULTERS ==========
 router.get('/defaulters/fees', requireAdminOrOwnerApi, async (req, res) => {
   try {
-    const academicYear = req.query.year || calculateCurrentAcademicYear();
+    // Only a real academic year ("2026-27") counts; older app versions send the calendar year here.
+    const academicYear = /^\d{4}-\d{2}$/.test(String(req.query.year || '')) ? req.query.year : calculateCurrentAcademicYear();
     const { month } = req.query; // e.g. "January"
-    
+
     if (!month) return res.status(400).json({ error: 'Month is required' });
 
-    const batchIds = await Batch.find({ academicYear }).distinct('_id');
-    const allStudents = await User.find({ batch: { $in: batchIds } }).populate('batch').lean();
-    
-    // Paid and N/A both settle a month — N/A means it was never owed.
-    const settledFees = await Fee.find({ month, status: { $in: ['Paid', NA_STATUS] }, batch: { $in: batchIds } }).lean();
-    const settledStudentIds = new Set(settledFees.map(f => f.studentId));
+    // A month that is not due yet has no defaulters.
+    const allMonths = ['May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March', 'April'];
+    const elapsed = feeController.elapsedMonthsFor(academicYear, allMonths);
+    if (!elapsed.includes(month)) return res.json({ defaulters: [] });
 
-    const defaulters = allStudents.filter(s => !settledStudentIds.has(s.studentId));
+    const batchIds = await Batch.find({ academicYear }).distinct('_id');
+    const allStudents = await User.find({ batch: { $in: batchIds }, isActive: { $ne: false } }).populate('batch').lean();
+
+    // Paid and N/A both settle a month (N/A means it was never owed). Batch matters: IDs repeat across batches.
+    const settledFees = await Fee.find({ status: { $in: ['Paid', NA_STATUS] }, batch: { $in: batchIds } }).lean();
+    const settled = new Map();
+    for (const f of settledFees) {
+      const k = f.studentId + '|' + String(f.batch);
+      if (!settled.has(k)) settled.set(k, new Set());
+      settled.get(k).add(f.month);
+    }
+    const sign = require('../../utils/hashUtils').signId;
+
+    const defaulters = [];
+    for (const s of allStudents) {
+      const set = settled.get(s.studentId + '|' + String(s.batch && s.batch._id)) || new Set();
+      if (set.has(month)) continue;
+      const unpaidMonths = elapsed.filter((m) => !set.has(m));
+      defaulters.push({
+        id: s._id, sig: sign(String(s._id)), studentId: s.studentId, studentName: s.studentName, mobileNo: s.mobileNo,
+        standard: s.batch ? s.batch.name : 'Unknown', unpaidMonths, balance: unpaidMonths.length * (s.monthlyFee || 0),
+      });
+    }
     res.json({ defaulters });
   } catch (err) {
     res.status(500).json({ error: 'Error loading fee defaulters' });
@@ -952,11 +1018,14 @@ router.get('/defaulters/attendance', async (req, res) => {
   try {
     const academicYear = calculateCurrentAcademicYear();
     const { month } = req.query; // numeric month 1-12
-    const year = req.query.year || String(new Date().getFullYear()); // calendar year for the date range
 
     if (!month || !/^(0?[1-9]|1[0-2])$/.test(String(month))) {
       return res.status(400).json({ error: 'Month (numeric 1-12) is required' });
     }
+    // The academic year runs May to April, so May-December belong to its first calendar year and January-April to the next.
+    // The app sends the current calendar year, which is wrong for the earlier months in January-April, so work it out here.
+    const startYear = parseInt(academicYear.split('-')[0], 10);
+    const year = String(parseInt(month, 10) >= 5 ? startYear : startYear + 1);
 
     const startDate = new Date(`${year}-${String(month).padStart(2, '0')}-01`);
     const endDate = new Date(Date.UTC(Number(year), parseInt(month), 0));
@@ -1022,7 +1091,9 @@ router.post('/ai/generate_paper', (req, res, next) => {
 // Edit Student
 router.put('/students/:id', requireAdminOrOwnerApi, async (req, res) => {
   try {
-    const { studentName, mobileNo, monthlyFee, studentId, email, batchId, isActive, password } = req.body;
+    const { studentName, mobileNo, monthlyFee, email, batchId, isActive, password } = req.body;
+    // Login upper-cases what is typed, so an ID stored in lower case could never match.
+    const studentId = req.body.studentId === undefined ? undefined : String(req.body.studentId).trim().toUpperCase();
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Student not found' });
     const student = await User.findById(req.params.id);
     if (!student) return res.status(404).json({ error: 'Student not found' });
@@ -1164,9 +1235,13 @@ router.delete('/materials/:id', async (req, res) => {
 // ========== BULK ATTENDANCE ==========
 router.get('/bulk_attendance', async (req, res) => {
   try {
-    const today = new Date();
-    const selectedMonth = req.query.month ? parseInt(req.query.month) : today.getMonth() + 1;
-    const selectedYear = req.query.year ? parseInt(req.query.year) : today.getFullYear();
+    // The centre's calendar is Indian time, the server's is UTC: around midnight they are on different days.
+    const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const selectedMonth = req.query.month ? parseInt(req.query.month) : ist.getUTCMonth() + 1;
+    const selectedYear = req.query.year ? parseInt(req.query.year) : ist.getUTCFullYear();
+    if (!(selectedMonth >= 1 && selectedMonth <= 12) || !(selectedYear >= 2000 && selectedYear <= 2100)) {
+      return res.status(400).json({ error: 'Choose a month between 1 and 12 and a valid year.' });
+    }
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
     students.sort(sortStudentsByBatchAndId);
@@ -1226,6 +1301,8 @@ router.post('/bulk_save_attendance', async (req, res) => {
     for (const [dateStr, records] of Object.entries(attendanceData)) {
       const recordsByBatch = {};
       for (const r of records) {
+        // "" means the mark was cleared; P, A and H are the only real marks.
+        if (!r || !['P', 'A', 'H', ''].includes(r.status) || !mongoose.Types.ObjectId.isValid(String(r.batch))) continue;
         if (!recordsByBatch[r.batch]) recordsByBatch[r.batch] = [];
         recordsByBatch[r.batch].push(r);
       }
@@ -1235,16 +1312,21 @@ router.post('/bulk_save_attendance', async (req, res) => {
         if (attendance) {
           batchRecords.forEach(newRecord => {
             const existingIndex = attendance.records.findIndex(r => r.studentId === newRecord.studentId);
-            if (existingIndex !== -1) {
+            if (newRecord.status === '') {
+              if (existingIndex !== -1) attendance.records.splice(existingIndex, 1); // cleared: the saved mark is removed
+            } else if (existingIndex !== -1) {
               attendance.records[existingIndex].status = newRecord.status;
             } else {
               attendance.records.push(newRecord);
             }
           });
         } else {
-          attendance = new Attendance({ batch: batchId, date: new Date(dateStr), records: batchRecords });
+          const toAdd = batchRecords.filter(r => r.status !== '');
+          if (!toAdd.length) continue;
+          attendance = new Attendance({ batch: batchId, date: new Date(dateStr), records: toAdd });
         }
-        await attendance.save();
+        if (attendance.records.length === 0) await Attendance.deleteOne({ _id: attendance._id });
+        else await attendance.save();
       }
     }
 

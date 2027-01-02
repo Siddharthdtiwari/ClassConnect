@@ -288,7 +288,7 @@ const contactLimiter = rateLimit({
   store: new MongoRateStore('contact'),
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 5,
-  message: "Too many contact requests from this IP, please try again after an hour"
+  message: { error: "Too many contact requests from this IP, please try again after an hour." }
 });
 
 const reportIssueLimiter = rateLimit({
@@ -390,9 +390,22 @@ app.get("/", async (req, res) => {
 });
 
 app.post("/contact", contactLimiter, async (req, res) => {
-  const { name, email, phone, role, message } = req.body || {};
+  const body = req.body || {};
+  // Plain strings only, single line where it matters, sensible lengths. The email must be ONE real-looking address: it is
+  // used as reply-to and gets a confirmation mail, so a list of addresses or a header-injection string must never get through.
+  // Hidden field that real visitors never fill: a bot that does gets a normal-looking reply and nothing is sent.
+  if (typeof body.website === "string" && body.website.trim()) return res.json({ ok: true });
+  const oneLine = (v, n) => (typeof v === "string" ? v.replace(/[\r\n\t]+/g, " ").trim().slice(0, n) : "");
+  const name = oneLine(body.name, 100);
+  const email = oneLine(body.email, 254);
+  const phone = oneLine(body.phone, 30);
+  const role = oneLine(body.role, 40);
+  const message = typeof body.message === "string" ? body.message.trim().slice(0, 3000) : "";
   if (!name || !email || !message) {
     return res.status(400).json({ error: "Name, email, and message are required." });
+  }
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email)) {
+    return res.status(400).json({ error: "Please enter a valid email address." });
   }
 
   if (!process.env.CONTACT_EMAIL_USER || !process.env.CONTACT_EMAIL_PASS) {
@@ -520,6 +533,18 @@ app.post('/api/webhooks/razorpay', require('./utils/catchAsync')(require('./cont
 const appVersionRouter = require('./routes/api/appVersionRoutes');
 // Views can read `appInfo` (latest version, APK link) without each route passing it in.
 Object.defineProperty(app.locals, 'appInfo', { get: () => appVersionRouter.readInfo(), enumerable: true });
+// One error shape for the phone app and website: an error reply always carries both `error` and `message`, whichever one the route wrote.
+app.use('/api/v1', (req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (body && typeof body === 'object' && !Array.isArray(body) && (res.statusCode >= 400 || body.success === false)) {
+      if (typeof body.error === 'string' && body.message === undefined) body.message = body.error;
+      else if (typeof body.message === 'string' && body.error === undefined) body.error = body.message;
+    }
+    return json(body);
+  };
+  next();
+});
 app.use('/api/v1/app-version', appVersionRouter);
 app.use('/api/v1/auth', apiAuthRoutes);
 app.use('/api/v1/student', apiStudentRoutes);
@@ -570,9 +595,10 @@ app.use((err, req, res, next) => {
     });
   }
 
+  // Raw exception text (database and driver messages) only in development, or when the error is marked safe to show.
   res.status(err.status || 500).render('error/500', {
     error: isDev ? err : {},
-    message: err.message || 'Internal Server Error'
+    message: (isDev || err.expose) ? (err.message || 'Internal Server Error') : 'Something went wrong on our side. Please try again in a moment.'
   });
 });
 

@@ -15,6 +15,8 @@
       border: 1.5px solid rgba(110, 231, 183, 0.3);
     }
 
+    [data-theme="dark"] .status-paid { color: #86efac; }
+    [data-theme="dark"] .status-due { color: #fca5a5; }
     .status-paid {
       background: rgba(34, 197, 94, 0.1);
       color: #166534;
@@ -51,7 +53,7 @@
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       font-family: 'Space Mono', monospace;
       font-weight: 700;
       text-transform: uppercase;

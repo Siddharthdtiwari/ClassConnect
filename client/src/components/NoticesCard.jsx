@@ -24,10 +24,10 @@ export default function NoticesCard() {
             <button type="button" className="w-full text-left" aria-expanded={open === n._id} onClick={() => setOpen(open === n._id ? null : n._id)}>
               <div className="flex items-start justify-between gap-3">
                 <span className="font-semibold break-words">{n.title}</span>
-                <span className="font-mono text-[11px] uppercase tracking-widest text-theme-fdd whitespace-nowrap">{when(n.createdAt)}</span>
+                <span className="font-mono text-[12px] uppercase tracking-widest text-theme-fdd whitespace-nowrap">{when(n.createdAt)}</span>
               </div>
               <p className={`text-sm text-theme-fd mt-2 whitespace-pre-line break-words ${open === n._id ? "" : "line-clamp-2"}`}>{n.message}</p>
-              <span className="font-mono text-[11px] text-theme-fdd mt-2 block">From {n.createdByName}</span>
+              <span className="font-mono text-[12px] text-theme-fdd mt-2 block">From {n.createdByName}</span>
             </button>
           </li>
         ))}

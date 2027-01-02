@@ -5,7 +5,7 @@ const Razorpay = require("razorpay");
 const User = require("../../models/User");
 const Fee = require("../../models/Fee");
 const PaymentOrder = require("../../models/PaymentOrder");
-const { NA_STATUS } = require("../../utils/feeHelpers");
+const { NA_STATUS, monthsElapsedFor } = require("../../utils/feeHelpers");
 const { logAudit } = require("../../utils/auditService");
 const { sendFeeReceipt } = require("../../utils/emailService");
 const { generateReceiptPDF, generateFeeSummaryPDF } = require("../../utils/pdfUtils");
@@ -45,10 +45,8 @@ exports.renderFeePayment = async (req, res) => {
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;
-    const monthsElapsed =
-      now.getDate() >= FEE_DUE_DAY
-        ? currentAcademicIndex + 1
-        : currentAcademicIndex;
+    // One shared rule for which months have fallen due (also right for a batch of an earlier or later year).
+    const monthsElapsed = monthsElapsedFor(student.batch && student.batch.academicYear, now);
 
     // Use batch's academic year if available (e.g. "2025-26"), otherwise fallback to current time
     let academicStartYear;
@@ -148,8 +146,7 @@ const PROCESSING_STALE_MS = 2 * 60 * 1000;
 // Months that are currently due for a student: elapsed months with no fee row at all
 // (a Paid, Pending or N/A row settles the month). Same rule the fee page shows.
 async function getDueMonths(student, now = istNow(), includeFuture = false) {
-  const currentAcademicIndex = CALENDAR_TO_ACADEMIC[now.getMonth()];
-  const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
+  const monthsElapsed = monthsElapsedFor(student.batch && student.batch.academicYear, now);
   const academicStartYear = student.batch && student.batch.academicYear
     ? parseInt(student.batch.academicYear.split("-")[0], 10)
     : (now.getMonth() >= 4 ? now.getFullYear() : now.getFullYear() - 1);
@@ -533,10 +530,7 @@ exports.downloadFeeSummary = async (req, res) => {
     const currentMonthIndex = now.getMonth();
     const currentAcademicIndex = calendarToAcademic[currentMonthIndex];
     const FEE_DUE_DAY = 10;
-    const monthsElapsed =
-      now.getDate() >= FEE_DUE_DAY
-        ? currentAcademicIndex + 1
-        : currentAcademicIndex;
+    const monthsElapsed = monthsElapsedFor(student.batch && student.batch.academicYear, now);
 
     let academicStartYear;
     if (student.batch && student.batch.academicYear) {

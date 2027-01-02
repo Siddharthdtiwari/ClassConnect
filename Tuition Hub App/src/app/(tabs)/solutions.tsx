@@ -127,7 +127,7 @@ export default function SolutionsScreen() {
             placeholderTextColor={colors.fdd}
           />
           {search.length > 0 && (
-            <TouchableOpacity accessibilityRole="button" onPress={() => setSearch('')}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')}>
               <Ionicons name="close-circle" size={18} color={colors.fdd} />
             </TouchableOpacity>
           )}

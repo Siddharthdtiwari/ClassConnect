@@ -57,15 +57,18 @@ window.runEnhance = function () { window.__enhance.forEach(function (f) { try { 
         undo.style.cssText = 'min-height:36px;padding:0 16px;border:0;border-radius:99px;background:#bde045;color:#111;font:700 13px Inter,system-ui,sans-serif;cursor:pointer';
         bar.appendChild(msg); bar.appendChild(undo); document.body.appendChild(bar);
         var finished = false;
+        var watch;
         var commit = function (viaLeave) {
-          if (finished) return; finished = true; window.removeEventListener('pagehide', leave); bar.remove();
-          if (viaLeave) { try { fetch(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f)), keepalive: true, credentials: 'same-origin' }); } catch (e) {} }
+          if (finished) return; finished = true; window.removeEventListener('pagehide', leave); clearInterval(watch); bar.remove();
+          // Leaving the page (or moving to another screen inside the app, which removes this form) deletes at once.
+          if (viaLeave) { try { (window.__apiFetch || fetch)(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f)), keepalive: true, credentials: 'same-origin' }); } catch (e) {} }
           else { f.__confirmed = true; f.submit(); }
         };
         var leave = function () { commit(true); };
         window.addEventListener('pagehide', leave);
+        watch = setInterval(function () { if (!document.contains(f)) commit(true); }, 250);
         var t = setTimeout(function () { commit(false); }, 6000);
-        undo.onclick = function () { finished = true; clearTimeout(t); window.removeEventListener('pagehide', leave); bar.remove(); if (row) row.style.display = ''; };
+        undo.onclick = function () { finished = true; clearTimeout(t); clearInterval(watch); window.removeEventListener('pagehide', leave); bar.remove(); if (row) row.style.display = ''; };
       });
     }, true);
     // Give unlabeled form controls an accessible name from their row and column (big grids have thousands).

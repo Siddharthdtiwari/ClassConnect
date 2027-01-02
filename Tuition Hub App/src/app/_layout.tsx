@@ -1,7 +1,8 @@
 import { Slot, useRouter, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { startUpdates, routeFor, watchForeground } from '../utils/push';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { View, StatusBar } from 'react-native';
@@ -52,6 +53,24 @@ const RootLayoutNav = () => {
     });
     return () => sub.remove();
   }, []);
+  // Tapped while the app was closed: the tap happened before the listener above existed, so ask for it once the app is ready.
+  const coldTapHandled = useRef(false);
+  useEffect(() => {
+    if (!ready || !user || coldTapHandled.current) return;
+    coldTapHandled.current = true;
+    (async () => {
+      try {
+        const last = Notifications.getLastNotificationResponse();
+        if (!last) return;
+        // The same tap stays "last" on later starts, so remember which one was already opened.
+        const id = String(last.notification.request.identifier);
+        if ((await AsyncStorage.getItem('last_tap_id')) === id) return;
+        await AsyncStorage.setItem('last_tap_id', id);
+        const to = routeFor((last.notification.request.content.data as any)?.screen);
+        if (to) setTimeout(() => router.push(to as any), 600);
+      } catch { /* nothing to open */ }
+    })();
+  }, [ready, user?.id]);
 
   useEffect(() => {
     if (!ready) return;

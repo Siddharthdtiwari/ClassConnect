@@ -191,7 +191,7 @@ button[type="submit"].btn-icon-sm:hover {
 }
 .data-table th {
   text-transform: uppercase !important;
-  font-size: 0.7rem !important;
+  font-size: 0.75rem !important;
   letter-spacing: 0.12em !important;
   padding: 14px 16px !important;
   border: none !important;
@@ -242,7 +242,7 @@ input::placeholder, textarea::placeholder {
 label {
   color: var(--fd) !important;
   font-family: 'Space Mono', monospace !important;
-  font-size: 0.7rem !important;
+  font-size: 0.75rem !important;
   letter-spacing: 0.1em !important;
   text-transform: uppercase !important;
   font-weight: 700 !important;
@@ -263,7 +263,7 @@ a.text-brand-purple:hover, a.text-sm.font-medium:hover {
 
 /* ── Fee Status Cells ── */
 .paid {
-  color: #34d399;
+  color: var(--gt); /* dark green on light pages, light green on dark ones (readable either way) */
   font-weight: 700;
   font-size: 0.75rem;
   font-family: 'Space Mono', monospace;
@@ -563,7 +563,7 @@ html {
   right: 0 !important;
   font-weight: 700 !important;
   color: #000 !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
 }
 .paper-body table {
   width: 100% !important;
@@ -573,7 +573,7 @@ html {
 .paper-body th, .paper-body td {
   border: 1px solid #000 !important;
   padding: 3px 6px !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
 }
 .watermark {
   position: absolute !important;
@@ -609,7 +609,6 @@ html {
 .modal-box { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #global-powered-by { z-index: 40 !important; }
 /* leave room under the last row so the fixed strip never sits on the final content (desktop only; it is hidden on phones) */
-@media (min-width: 769px) { body { padding-bottom: 1.5rem; } }
 /* Floating bar for bulk actions: opaque (the theme card colour is see-through), above the
    "Powered by" strip, and the strip steps aside while the bar is showing. */
 .bulk-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 60;
@@ -661,7 +660,7 @@ td form[action*="/delete"] button[type="submit"]:hover, td button.text-brand-red
 @media (max-width: 640px) { body:has(.floating-theme-toggle) { padding-bottom: 4.5rem; } }
 /* Never smaller than 11px on tablets and phones. */
 @media (max-width: 1023px) {
-  .text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[0\.55rem\], .text-\[0\.58rem\], .text-\[0\.6rem\], .text-\[0\.62rem\], .text-\[0\.65rem\] { font-size: 11px !important; }
+  .text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[0\.55rem\], .text-\[0\.58rem\], .text-\[0\.6rem\], .text-\[0\.62rem\], .text-\[0\.65rem\] { font-size: 12px !important; }
 }
 /* Bigger hit areas for things that were too small to tap. */
 @media (pointer: coarse) {
@@ -677,7 +676,7 @@ td form[action*="/delete"] button[type="submit"]:hover, td button.text-brand-red
   /* only icon buttons lose their label; buttons that are words (Edit / Lock / Delete) stay readable */
   td.col-actions a:has(svg), td.col-actions button:has(svg) { font-size: 0 !important; gap: 0 !important; padding: .4rem !important; }
   td.col-actions a svg, td.col-actions button svg { width: 20px; height: 20px; font-size: 1rem; }
-  td.col-actions form button[type="submit"], td.col-actions button.text-brand-red { font-size: 11px !important; padding: .35rem .5rem !important; }
+  td.col-actions form button[type="submit"], td.col-actions button.text-brand-red { font-size: 12px !important; padding: .35rem .5rem !important; }
   /* a cell of word buttons stacks into one narrow column instead of a 380px strip that covers the table */
   td.col-actions > div:not(:has(svg)) { flex-direction: column; align-items: stretch; gap: 0 !important; }
   td.col-actions > div:not(:has(svg)) > span { display: none; }
@@ -693,7 +692,7 @@ td form[action*="/delete"] button[type="submit"]:hover, td button.text-brand-red
   .overflow-x-auto.flex > * { flex-shrink: 0; white-space: nowrap; }
   .batch-tab-filter, .main-tab-btn, .filter-tab, .etype-pill, .btn-save-glow,
   .btn-solid-purple:not(.w-full), .btn-outline-purple:not(.print-btn),
-  a[class*="font-mono-space"][class*="text-[0.65rem]"], .inline-flex.font-mono { white-space: nowrap; }
+  a[class*="font-mono-space"][class*="text-[0.75rem]"], .inline-flex.font-mono { white-space: nowrap; }
   .printable-block > .flex.justify-between { flex-wrap: wrap; gap: .75rem; }
   .printable-block > .flex.justify-between > .flex { min-width: 0; flex-wrap: wrap; }
   .overflow-x-auto table th, .overflow-x-auto table td { white-space: nowrap; }
@@ -767,7 +766,7 @@ body:has(.floating-theme-toggle):not(:has(.sb-mobile-topbar)) { padding-top: 46p
 
 /* Touch screens: small buttons, checkboxes and toggles get a finger-sized hit area */
 @media (pointer: coarse) {
-  button.btn-icon-sm, button[type="submit"].btn-icon-sm { min-width: 44px; min-height: 44px; font-size: 10px !important; }
+  button.btn-icon-sm, button[type="submit"].btn-icon-sm { min-width: 44px; min-height: 44px; font-size: 12px !important; }
   input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
   table input[type="checkbox"] { margin: 11px; }
   button.btn-icon-sm svg { width: 16px; height: 16px; }

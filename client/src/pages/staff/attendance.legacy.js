@@ -125,6 +125,7 @@
           }
           const row = document.createElement("tr");
           row.dataset.studentId = student.studentId;
+          row.dataset.batchId = (student.batch && student.batch._id) || "";
           row.dataset.batchName = (student.batch && student.batch.name) || "";
           row.dataset.session = student.session || "NA";
           row.className = "hover:bg-theme-bgch/40 border-b border-theme-bd transition-all";
@@ -137,7 +138,7 @@
                   <div class="flex items-center justify-between">
                     <span>${escapeHtml(student.studentName)}</span>
                     ${student.mobileNo && status === 'A' ? 
-                      `<a target="_blank" href="https://wa.me/91${encodeURIComponent(student.mobileNo)}?text=${encodeURIComponent(`Hi ${escapeHtml(student.studentName)},\n\nYou were marked absent for the ${student.batch && student.batch.name ? student.batch.name : 'class'} on ${formatDateDisplay(selectedDate)}.\n\nPlease let us know the reason or catch up on the study material.\n\nThank you!`)}" class="bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 px-2 py-1 rounded-md flex items-center gap-1 transition-colors text-[9px] font-bold uppercase tracking-wider ml-2">
+                      `<a target="_blank" href="https://wa.me/91${encodeURIComponent(student.mobileNo)}?text=${encodeURIComponent(`Hi ${escapeHtml(student.studentName)},\n\nYou were marked absent for the ${student.batch && student.batch.name ? student.batch.name : 'class'} on ${formatDateDisplay(selectedDate)}.\n\nPlease let us know the reason or catch up on the study material.\n\nThank you!`)}" class="bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 px-2 py-1 rounded-md flex items-center gap-1 transition-colors text-[12px] font-bold uppercase tracking-wider ml-2">
                         <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> Notify
                       </a>` 
                       : ''}
@@ -321,9 +322,13 @@
         saveAttendanceBtn.innerHTML = `<span>Saving...</span>`;
 
         allStudents.forEach((student) => {
+          // A deactivated student's row is hidden and was pre-set to Absent: never save that as a real Absent day.
+          if (student.isActive === false) return;
+          // Same ID can exist in two batches, so the row is found by ID and batch together.
           const row = studentAttendanceList.querySelector(
-            `tr[data-student-id="${escapeHtml(student.studentId)}"]`
+            `tr[data-student-id="${escapeHtml(student.studentId)}"][data-batch-id="${(student.batch && student.batch._id) || ""}"]`
           );
+          if (!row) return;
           const selectedStatusBtn = row.querySelector(
             ".attendance-status-btn.active"
           );
@@ -390,12 +395,19 @@
       btn.innerHTML = `<span>Sending...</span>`;
 
       try {
-        const res = await fetch("/teacher/send_attendance_emails", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ month: monthName, year })
-        });
-        const data = await res.json();
+        // A big class is emailed in rounds: keep asking until the server says it is finished (nobody is emailed twice).
+        let start = 0, data;
+        for (;;) {
+          const res = await fetch("/teacher/send_attendance_emails", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ month: monthName, year, start })
+          });
+          data = await res.json();
+          if (!data.success || data.next === null || data.next === undefined) break;
+          start = data.next;
+          btn.innerHTML = `<span>Sending ${start} of ${data.total}...</span>`;
+        }
         if (data.success) {
           showMessage(data.message, "success");
         } else {

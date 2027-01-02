@@ -9,6 +9,8 @@
     const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--p').trim() || "#7c3aed";
 
     if (scoreData.length > 0) {
+      // Axis text follows the theme (it was fixed dark grey, which disappeared in dark mode).
+      const tickColor = (getComputedStyle(document.documentElement).getPropertyValue('--fdd') || '').trim() || 'rgba(12, 12, 12, 0.6)';
       new Chart(document.getElementById("scoreChart"), {
         type: "line",
         data: {
@@ -63,7 +65,7 @@
                   family: 'Space Mono',
                   size: 10
                 },
-                color: "rgba(12, 12, 12, 0.6)"
+                color: tickColor
               }
             },
             x: {
@@ -76,7 +78,7 @@
                   family: 'Space Mono',
                   size: 10
                 },
-                color: "rgba(12, 12, 12, 0.6)"
+                color: tickColor
               },
             },
           },

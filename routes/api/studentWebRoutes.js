@@ -29,7 +29,7 @@ router.use(async (req, res, next) => {
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
     if (!m) return res.status(401).json({ error: 'Please log in.' });
     let decoded;
-    try { decoded = jwt.verify(m[1], process.env.SESSION_SECRET); } catch (e) { return res.status(401).json({ error: 'Session expired. Please log in again.' }); }
+    try { decoded = require('../../utils/jwtSecret').verify(m[1]); } catch (e) { return res.status(401).json({ error: 'Session expired. Please log in again.' }); }
     if (decoded.role !== 'student') return res.status(403).json({ error: 'Students only.' });
     const student = await User.findById(decoded.id).select('+password').populate('batch').lean();
     if (!student) return res.status(401).json({ error: 'Account not found.' });
@@ -70,7 +70,7 @@ router.use(async (req, res, next) => {
 router.post('/web-link', (req, res) => {
   const next = String((req.body && req.body.next) || '/student/dashboard');
   if (!/^\/student\/[A-Za-z0-9_\-\/.?=&%]*$/.test(next)) return res.status(400).json({ error: 'Not allowed.' });
-  const t = jwt.sign({ id: String(req.user._id), purpose: 'sso-student', next, jti: require('crypto').randomBytes(12).toString('hex') }, process.env.SESSION_SECRET, { expiresIn: '60s' });
+  const t = jwt.sign({ id: String(req.user._id), purpose: 'sso-student', next, jti: require('crypto').randomBytes(12).toString('hex') }, require('../../utils/jwtSecret').signSecret(), { expiresIn: '60s' });
   res.json({ url: '/student/sso?t=' + encodeURIComponent(t) });
 });
 router.get('/me', (req, res) => res.json({ id: String(req.user._id), name: req.user.studentName, studentId: req.user.studentId, sig: signId(String(req.user._id)) }));

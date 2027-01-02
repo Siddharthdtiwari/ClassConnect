@@ -1,4 +1,5 @@
 const { ACADEMIC_MONTHS } = require("./constants");
+const { istNow } = require("./istDate");
 
 // A fee row stored with this status means the month simply does not apply to the
 // student — they joined mid-year, or took a break. It is neither paid nor due, so
@@ -35,4 +36,18 @@ function billableMonths(months, naMonths) {
   return months.filter((m) => !naMonths.has(m));
 }
 
-module.exports = { NA_STATUS, NA_REASONS, feeYearForMonth, naMonthSet, billableMonths };
+// THE rule for "how many months of a batch's year have fallen due", used by every fee screen, PDF, report and payment check.
+// A month falls due on the 10th. A batch whose year has ended is fully due, a batch whose year has not started owes nothing,
+// and the running year counts up to this month (or the month before, until the 10th).
+const FEE_DUE_DAY = 10;
+const CALENDAR_TO_ACADEMIC = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
+function monthsElapsedFor(academicYearStr, now = istNow()) {
+  const idx = CALENDAR_TO_ACADEMIC[now.getMonth()];
+  const running = now.getDate() >= FEE_DUE_DAY ? idx + 1 : idx;
+  const runningStart = now.getMonth() >= 4 ? now.getFullYear() : now.getFullYear() - 1;
+  const start = parseInt(String(academicYearStr || "").split("-")[0], 10);
+  if (Number.isNaN(start) || start === runningStart) return running;
+  return start < runningStart ? 12 : 0;
+}
+
+module.exports = { monthsElapsedFor, FEE_DUE_DAY, NA_STATUS, NA_REASONS, feeYearForMonth, naMonthSet, billableMonths };

@@ -136,6 +136,8 @@
       saveBtn.disabled = true;
 
       const updates = [];
+      const sentCells = [];
+      const skippedCells = [];
 
       changedCells.forEach(cell => {
         const amountInput = cell.querySelector('.data-amount');
@@ -147,7 +149,10 @@
         // (If cell didn't have data-originally-paid, it defaults to original check)
         const isDelete = cell.classList.contains('paid-existing') && amount === "";
 
-        if (!isDelete && (!amount || !method || !date)) return;
+        // A cell that is incomplete (or has a bad amount) is NOT sent: keep it highlighted and tell the user, never call it saved.
+        const amt = Number(amount);
+        if (!isDelete && (!amount || !method || !date || !Number.isInteger(amt) || amt <= 0)) { skippedCells.push(cell); return; }
+        sentCells.push(cell);
 
         updates.push({
           studentId: cell.querySelector('.data-student-id').value,
@@ -155,7 +160,7 @@
           standard: cell.querySelector('.data-standard').value,
           month: cell.querySelector('.data-month').value,
           year: cell.querySelector('.data-year').value,
-          amount: isDelete ? null : parseInt(amount),
+          amount: isDelete ? null : Number(amount),
           method: method,
           datePaid: date,
           deleteAction: isDelete
@@ -175,8 +180,10 @@
           const result = await res.json();
 
           if (result.success) {
-            showToast("Saved Successfully!", "bg-[var(--gt)]");
-            changedCells.forEach(cell => {
+            showToast(skippedCells.length
+              ? `Saved ${sentCells.length}. ${skippedCells.length} not saved: each needs a whole-rupee amount, a payment method and a date. They are still highlighted.`
+              : "Saved Successfully!", skippedCells.length ? "bg-amber-600" : "bg-[var(--gt)]");
+            sentCells.forEach(cell => {
               cell.classList.remove('changed-cell');
               
               const isDelete = cell.querySelector('.data-amount').value === "";
@@ -189,7 +196,7 @@
               cell.classList.add('saved-cell');
               setTimeout(() => cell.classList.remove('saved-cell'), 1000);
             });
-            unsavedCount = 0;
+            unsavedCount = skippedCells.length;
             updateFloatingBar();
           } else {
             showToast("Error saving data.", "bg-[var(--rt)]");
@@ -198,6 +205,8 @@
           console.error(e);
           showToast("Network Error", "bg-[var(--rt)]");
         }
+      } else if (skippedCells.length) {
+        showToast(`Nothing saved: ${skippedCells.length} cell(s) need a whole-rupee amount, a payment method and a date.`, "bg-amber-600");
       }
 
       saveBtn.innerHTML = originalText;

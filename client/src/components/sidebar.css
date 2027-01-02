@@ -55,7 +55,7 @@
   .sb-logo-name span { color: var(--pt); }
   .sb-logo-sub {
     font-family: 'Space Mono', monospace;
-    font-size: 0.38rem; letter-spacing: 0.16em;
+    font-size: 0.75rem; letter-spacing: 0.16em;
     color: var(--fdd); text-transform: uppercase; margin-top: 4px;
   }
 
@@ -156,7 +156,7 @@
     line-height: 1.2;
   }
   .sb-user-email {
-    font-size: 0.6rem; color: var(--fdd);
+    font-size: 0.75rem; color: var(--fdd);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-family: 'Space Mono', monospace;
   }
@@ -180,7 +180,7 @@
     transition: all 0.2s;
   }
   .sb-menu-item:hover { background: var(--bgch); color: var(--fg); }
-  .sb-menu-item.danger { color: #ef4444; }
+  .sb-menu-item.danger { color: var(--rt); }
   .sb-menu-item.danger:hover { background: rgba(239,68,68,0.06); }
 
   .sb-menu-divider {
@@ -195,7 +195,7 @@
   }
   .sb-year-label {
     font-family: 'Space Mono', monospace;
-    font-size: 0.55rem; letter-spacing: 0.15em;
+    font-size: 0.75rem; letter-spacing: 0.15em;
     text-transform: uppercase; color: var(--fdd);
     margin-bottom: 6px; display: block;
   }
@@ -320,7 +320,7 @@
   [data-theme="dark"] .sb-theme-btn .theme-icon-moon { display: none; }
   .sb-theme-label {
     font-family: 'Space Mono', monospace;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;

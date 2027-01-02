@@ -65,7 +65,7 @@ async function drawStudentDirectoryReport(doc, students, selectedYearStr) {
   doc.fillColor("white").font("Times-Bold").fontSize(10)
     .text(`Academic Year: ${selectedYearStr}`, W - M - 150, 115, { align: "right", width: 150 });
   doc.fillColor("#e9d5ff").font("Times-Bold").fontSize(10)
-    .text(`Date: ${new Date().toLocaleDateString('en-IN')}`, W - M - 150, 130, { align: "right", width: 150 });
+    .text(`Date: ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`, W - M - 150, 130, { align: "right", width: 150 });
 
   let cursorY = headerHeight + 30;
 

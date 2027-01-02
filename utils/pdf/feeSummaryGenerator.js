@@ -59,7 +59,7 @@ async function drawFeeSummaryReport(doc, student, feesByMonth, totalDue) {
     .text('FEE SUMMARY', M, 110, { align: 'left', characterSpacing: 1 });
 
   doc.fillColor('white').font('Times-Bold').fontSize(10)
-    .text(`Date: ${new Date().toLocaleDateString('en-IN')}`, W - M - 150, 115, { align: 'right', width: 150 });
+    .text(`Date: ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`, W - M - 150, 115, { align: 'right', width: 150 });
   doc.fillColor('#e9d5ff').font('Times-Bold').fontSize(10)
     .text(`Student ID: ${student.studentId}`, W - M - 150, 130, { align: 'right', width: 150 });
 
@@ -133,6 +133,9 @@ async function drawFeeSummaryReport(doc, student, feesByMonth, totalDue) {
     } else if (item.status === 'Due') {
       doc.roundedRect(curX, cursorY + 5, 40, 15, 6).fill('#fee2e2');
       doc.fillColor('#991b1b').fontSize(8).text('DUE', curX, cursorY + 9, { width: 40, align: 'center' });
+    } else if (item.status === 'Pending' || item.status === 'Failed') {
+      doc.roundedRect(curX, cursorY + 5, 60, 15, 6).fill('#fef3c7');
+      doc.fillColor('#92400e').fontSize(8).text(item.status === 'Pending' ? 'PROCESSING' : 'FAILED', curX, cursorY + 9, { width: 60, align: 'center' });
     } else if (item.status === 'N/A') {
       doc.roundedRect(curX, cursorY + 5, 40, 15, 6).fill('#f3f4f6');
       doc.fillColor('#9ca3af').fontSize(8).text('N/A', curX, cursorY + 9, { width: 40, align: 'center' });
@@ -146,7 +149,7 @@ async function drawFeeSummaryReport(doc, student, feesByMonth, totalDue) {
     // The "Date Paid" column carries the N/A reason instead — there is no date to show.
     const middleText = item.status === 'N/A'
       ? (item.reason || '-')
-      : (item.datePaid ? new Date(item.datePaid).toLocaleDateString('en-IN') : '-');
+      : (item.datePaid ? new Date(item.datePaid).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-');
     doc.text(middleText, curX, cursorY + 8, { width: feeWidths[2], height: 12, ellipsis: true });
     curX += feeWidths[2];
 

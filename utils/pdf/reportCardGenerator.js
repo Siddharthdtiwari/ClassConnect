@@ -65,7 +65,7 @@ async function drawStudentReport(doc, student, stats) {
     .text("STUDENT REPORT", M, 110, { align: "left", characterSpacing: 1 });
 
   doc.fillColor("white").font("Times-Bold").fontSize(10)
-    .text(`Date: ${new Date().toLocaleDateString('en-IN')}`, W - M - 150, 115, { align: "right", width: 150 });
+    .text(`Date: ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`, W - M - 150, 115, { align: "right", width: 150 });
   doc.fillColor("#e9d5ff").font("Times-Bold").fontSize(10)
     .text(`Student ID: ${student.studentId}`, W - M - 150, 130, { align: "right", width: 150 });
 
@@ -102,7 +102,7 @@ async function drawStudentReport(doc, student, stats) {
   doc.fillColor("#6b7280").font("Times-Roman").text("Mobile No", col2, dataY)
     .fillColor("#111827").font("Times-Bold").text(`+91 ${student.mobileNo}`, col2, dataY + 15);
 
-  doc.fillColor("#6b7280").font("Times-Roman").text("Class Rank", col3, dataY)
+  doc.fillColor("#6b7280").font("Times-Roman").text("Rank (whole year)", col3, dataY)
     .fillColor("#d97706").font("Times-Bold").text(`Rank #${stats.studentRank}`, col3, dataY + 15);
 
   doc.fillColor("#6b7280").font("Times-Roman").text("Reward Points", col4, dataY)
@@ -247,11 +247,7 @@ async function drawStudentReport(doc, student, stats) {
   // a month only counts as overdue ("PENDING") once its due date has passed. Anything after
   // that is "NOT YET DUE", and a month explicitly marked N/A (joined mid-year, on a break)
   // was never owed at all.
-  const calendarToAcademic = { 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 0: 8, 1: 9, 2: 10, 3: 11 };
-  const now = istNow();
-  const FEE_DUE_DAY = 10;
-  const currentAcademicIndex = calendarToAcademic[now.getMonth()];
-  const monthsElapsed = now.getDate() >= FEE_DUE_DAY ? currentAcademicIndex + 1 : currentAcademicIndex;
+  const monthsElapsed = require('../feeHelpers').monthsElapsedFor(student.batch && student.batch.academicYear);
 
   const academicFees = monthsList.map((m, idx) => {
     const record = stats.recentFees.find(f => f.month === m);
@@ -275,7 +271,7 @@ async function drawStudentReport(doc, student, stats) {
 
     if (item.status === "PAID") {
       doc.fillColor("#4b5563").font("Times-Roman").fontSize(8);
-      doc.text(new Date(item.record.datePaid).toLocaleDateString("en-IN"), curX, cursorY + 6, { width: feeWidths[1] });
+      doc.text(new Date(item.record.datePaid).toLocaleDateString("en-IN", { timeZone: 'Asia/Kolkata' }), curX, cursorY + 6, { width: feeWidths[1] });
       curX += feeWidths[1];
       doc.text(item.record.method || "-", curX, cursorY + 6, { width: feeWidths[2] });
       curX += feeWidths[2];
@@ -331,7 +327,7 @@ async function drawStudentReport(doc, student, stats) {
 
       let curX = M + 15;
       const testDate = (score.testId && score.testId.testDate) ? score.testId.testDate : score.createdAt;
-      doc.fillColor("#4b5563").font("Times-Roman").fontSize(8).text(new Date(testDate).toLocaleDateString("en-IN"), curX, cursorY + 8, { width: academicWidths[0] });
+      doc.fillColor("#4b5563").font("Times-Roman").fontSize(8).text(new Date(testDate).toLocaleDateString("en-IN", { timeZone: 'Asia/Kolkata' }), curX, cursorY + 8, { width: academicWidths[0] });
       curX += academicWidths[0];
       doc.fontSize(9).text(score.testName || 'Test', curX, cursorY + 8, { width: academicWidths[1], height: 12, ellipsis: true });
       curX += academicWidths[1];

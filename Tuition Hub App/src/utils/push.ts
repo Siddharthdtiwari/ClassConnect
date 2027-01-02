@@ -14,6 +14,29 @@ export const DEFAULT_HOURS = [12, 21]; // 12 noon and 9 pm, phone's local time; 
 const OPEN_THROTTLE_MS = 15 * 60 * 1000; // opening the app checks too, but not more than every 15 minutes
 
 const K = { diag: 'upd_diag', since: 'upd_since', slot: 'upd_slot', last: 'upd_last', ids: 'upd_ids', hours: 'upd_hours' };
+// "What is new" markers are kept per child, so each child on the phone is checked (and notified) on their own.
+const sinceKey = (id: string) => `${K.since}_${id}`;
+const idsKey = (id: string) => `${K.ids}_${id}`;
+
+// Every account signed in on this phone (the active one is always included).
+async function savedAccounts(): Promise<{ id: string; token: string; role: 'student' | 'teacher'; name: string }[]> {
+  const out: { id: string; token: string; role: 'student' | 'teacher'; name: string }[] = [];
+  try {
+    const ids: string[] = JSON.parse((await get('acctIds')) || '[]');
+    for (const id of Array.isArray(ids) ? ids : []) {
+      const a = JSON.parse((await get('acct_' + id)) || 'null');
+      const r = a?.user?.role;
+      if (a?.token && (r === 'student' || r === 'teacher')) out.push({ id: String(id), token: a.token, role: r, name: String(a.user?.name || '') });
+    }
+  } catch { /* fall back to the active account below */ }
+  if (!out.length) {
+    try {
+      const token = await get('userToken'); const u = JSON.parse((await get('userData')) || 'null');
+      if (token && (u?.role === 'student' || u?.role === 'teacher')) out.push({ id: String(u.id || 'active'), token, role: u.role, name: String(u.name || '') });
+    } catch { /* nobody signed in */ }
+  }
+  return out;
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -94,31 +117,50 @@ export async function checkUpdates(reason: 'background' | 'open' | 'now') {
       const last = Number((await get(K.last)) || 0);
       if (now - last < OPEN_THROTTLE_MS) { await diag(reason, 'skipped: checked less than 15 minutes ago'); return; }
     }
-    let apiItems: any[] = [];
-    {
-      // Students: fees received, attendance, new tests and materials, notices. Staff: fees paid online and the attendance reminder.
-      const since = await get(K.since);
-      const res = await client.get(role === 'student' ? '/student/updates' : '/teacher/updates', { params: since ? { since } : {}, timeout: 20000 });
-      if (res.data?.now) await set(K.since, String(res.data.now));
-      apiItems = res.data?.items || [];
+    // Students: fees received, attendance, new tests and materials, notices. Staff: fees paid online and the attendance reminder.
+    // Every account on the phone is asked, so a parent with two children hears about both.
+    const accts = await savedAccounts();
+    const perAccount: { acct: { id: string; name: string }; items: any[]; nowStamp: string | null }[] = [];
+    for (const a of accts) {
+      try {
+        // Phones updated from an older version keep their old markers for the account that was active then.
+        const active = (await get('userToken')) === a.token;
+        const since = (await get(sinceKey(a.id))) || (active ? await get(K.since) : null);
+        const res = await client.get(a.role === 'student' ? '/student/updates' : '/teacher/updates', { params: since ? { since } : {}, timeout: 20000, __useToken: a.token } as any);
+        perAccount.push({ acct: a, items: res.data?.items || [], nowStamp: res.data?.now ? String(res.data.now) : null });
+      } catch (e: any) {
+        if (!accts.length || accts.length === 1) throw e; // a single account behaves as before; with several, one failing child must not hide the others
+      }
     }
     await set(K.last, String(now));
     if (slot) await set(K.slot, slot);
     const upd = await appUpdateItem();
-    if (upd) apiItems = [...apiItems, upd];
 
-    let seen: string[] = [];
-    try { seen = JSON.parse((await get(K.ids)) || '[]'); } catch { /* ignore */ }
-    const fresh = apiItems.filter((i: any) => !seen.includes(i.id));
-    if (!fresh.length) { await diag(reason, 'checked: nothing new'); return; }
     const perm = await Notifications.getPermissionsAsync();
-    // Notifications switched off: keep the items unseen so they show as soon as they are switched on again.
-    if (perm.status !== 'granted') { await diag(reason, 'found ' + fresh.length + ' new, but notifications are switched off for the app'); return; }
-    for (const i of fresh) {
-      await Notifications.scheduleNotificationAsync({ content: { title: i.title, body: i.body, data: { screen: i.screen } }, trigger: null });
+    let activeId = '';
+    try { activeId = String(JSON.parse((await get('userData')) || 'null')?.id || ''); } catch { /* none */ }
+    let shown = 0, found = 0;
+    for (let n = 0; n < perAccount.length; n++) {
+      const { acct, items, nowStamp } = perAccount[n];
+      let apiItems = items;
+      if (upd && n === 0) apiItems = [...apiItems, upd];
+      let seen: string[] = [];
+      try { seen = JSON.parse((await get(idsKey(acct.id))) || (acct.id === activeId ? ((await get(K.ids)) || '[]') : '[]')); } catch { /* ignore */ }
+      const fresh = apiItems.filter((i: any) => !seen.includes(i.id));
+      found += fresh.length;
+      // Notifications switched off: keep the items unseen so they show as soon as they are switched on again.
+      if (perm.status !== 'granted') continue;
+      for (const i of fresh) {
+        const title = accts.length > 1 && acct.name && i.screen !== 'update' ? `${acct.name}: ${i.title}` : i.title;
+        await Notifications.scheduleNotificationAsync({ content: { title, body: i.body, data: { screen: i.screen } }, trigger: null });
+        shown++;
+      }
+      if (fresh.length) await set(idsKey(acct.id), JSON.stringify([...fresh.map((i: any) => i.id), ...seen].slice(0, 40)));
+      if (nowStamp) await set(sinceKey(acct.id), nowStamp);
     }
-    await set(K.ids, JSON.stringify([...fresh.map((i: any) => i.id), ...seen].slice(0, 40)));
-    await diag(reason, 'showed ' + fresh.length + ' notification' + (fresh.length === 1 ? '' : 's'));
+    if (!found) { await diag(reason, 'checked: nothing new'); return; }
+    if (perm.status !== 'granted') { await diag(reason, 'found ' + found + ' new, but notifications are switched off for the app'); return; }
+    await diag(reason, 'showed ' + shown + ' notification' + (shown === 1 ? '' : 's'));
   } catch (e: any) {
     await diag(reason, 'error: ' + String(e?.message || e).slice(0, 120));
     // offline or server error: try again at the next wake-up
@@ -146,11 +188,15 @@ export async function startUpdates(role?: string) {
   } catch { /* background tasks unavailable: opening the app still checks */ }
 }
 
-export async function stopUpdates() {
+// Signing out of one child only forgets that child's markers. With nobody left, the check is switched off too.
+// The chosen notification times are the person's setting and are kept.
+export async function stopUpdates(leavingId?: string, everyone = true) {
   try {
     if (Platform.OS === 'web') return;
+    if (leavingId) { await SecureStore.deleteItemAsync(sinceKey(leavingId)).catch(() => {}); await SecureStore.deleteItemAsync(idsKey(leavingId)).catch(() => {}); }
+    if (!everyone) return;
     await BackgroundTask.unregisterTaskAsync(TASK).catch(() => {});
-    for (const k of Object.values(K)) await SecureStore.deleteItemAsync(k).catch(() => {});
+    for (const k of Object.values(K)) { if (k !== K.hours) await SecureStore.deleteItemAsync(k).catch(() => {}); }
   } catch { /* ignore */ }
 }
 

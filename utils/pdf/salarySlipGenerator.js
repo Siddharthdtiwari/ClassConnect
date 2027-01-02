@@ -121,7 +121,7 @@ async function drawSalarySlip(doc, data) {
     const cols = [
       { label: 'PAYMENT MODE', value: 'CASH / BANK' },
       { label: 'ISSUED BY', value: 'TUITION HUB EDU CTR.' },
-      { label: 'DATE', value: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) },
+      { label: 'DATE', value: new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) },
     ];
 
     const colW2 = amtBoxW / cols.length;

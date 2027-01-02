@@ -75,7 +75,7 @@ exports.renderReports = async (req, res) => {
     // Count pending/unpaid fees
     let pendingFees = 0;
     try {
-      pendingFees = await Fee.countDocuments({ status: { $ne: "Paid" }, batch: { $in: batchIds } });
+      pendingFees = await Fee.countDocuments({ status: { $in: ["Pending", "Failed"] }, batch: { $in: batchIds } });
     } catch (e) { /* ignore */ }
 
     // Count upcoming exams

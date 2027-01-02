@@ -89,7 +89,7 @@ router.post('/web-link', (req, res) => {
   const jwt = require('jsonwebtoken');
   const next = String((req.body && req.body.next) || '/teacher/dashboard');
   if (!/^\/teacher\/[A-Za-z0-9_\-\/.?=&%]*$/.test(next)) return res.status(400).json({ error: 'Not allowed.' });
-  const t = jwt.sign({ id: String(req.teacher._id), purpose: 'sso', next, year: req.viewingYear, jti: require('crypto').randomBytes(12).toString('hex') }, process.env.SESSION_SECRET, { expiresIn: '60s' });
+  const t = jwt.sign({ id: String(req.teacher._id), purpose: 'sso', next, year: req.viewingYear, jti: require('crypto').randomBytes(12).toString('hex') }, require('../../utils/jwtSecret').signSecret(), { expiresIn: '60s' });
   res.json({ url: '/teacher/sso?t=' + encodeURIComponent(t) });
 });
 router.get('/me', (req, res) => {
@@ -103,11 +103,21 @@ router.get('/me', (req, res) => {
 router.get('/dashboard', h(authController.renderDashboard));
 
 // Batches
+// Names only, for any staff member (the notice screen needs a batch list, and plain teachers may send notices).
+router.get('/batches/list', h(async (req, res) => {
+  const Batch = require('../../models/Batch');
+  const { sortBatches } = require('../../utils/sortHelpers');
+  const batches = await Batch.find({ academicYear: req.viewingYear }).select('name isActive academicYear').lean();
+  batches.sort(sortBatches);
+  res.json({ batches });
+}));
 router.get('/batches', adminOrOwner, h(batchController.renderManageBatches));
 router.post('/batches', adminOrOwner, validate(createBatchSchema), h(batchController.processAddBatch));
 router.post('/batches/:id', adminOrOwner, h(batchController.processEditBatch));
 
 // Students
+router.get('/students/search', require('../../utils/studentSearch'));
+router.get('/students/:id/whatsapp', require('../../utils/whatsappMessage'));
 router.get('/students', h(studentController.renderManageStudents));
 router.get('/students/new', h(studentController.renderAddStudent));
 router.post('/students/bulk-status', adminOrOwner, h(studentController.processBulkStudentStatus));

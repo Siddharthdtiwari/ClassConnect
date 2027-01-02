@@ -26,6 +26,7 @@ export default function ProfileScreen() {
   const [editEmail, setEditEmail] = useState('');
   const [editMobile, setEditMobile] = useState('');
   const [editPassword, setEditPassword] = useState('');
+  const [editCurrent, setEditCurrent] = useState('');
   const [saving, setSaving] = useState(false);
   const { colors, isDark } = useTheme();
 
@@ -89,10 +90,12 @@ export default function ProfileScreen() {
     setEditEmail(profile?.email || user?.email || '');
     setEditMobile(profile?.mobileNo || user?.mobileNo || '');
     setEditPassword('');
+    setEditCurrent('');
     setShowEdit(true);
   };
 
   const handleSaveProfile = async () => {
+    if (editPassword && !editCurrent) { notify('Current password needed', 'Type your current password to set a new one.'); return; }
     setSaving(true);
     try {
       const endpoint = user?.role === 'student' ? '/student/profile' : '/teacher/profile';
@@ -100,7 +103,8 @@ export default function ProfileScreen() {
         name: editName,
         email: editEmail,
         mobileNo: editMobile,
-        password: editPassword || undefined
+        password: editPassword || undefined,
+        currentPassword: editPassword ? editCurrent : undefined
       });
       notify('Success', 'Profile updated successfully!');
       setShowEdit(false);
@@ -181,8 +185,11 @@ export default function ProfileScreen() {
               <RowIcon name="close" size={24} color={colors.fdd} label="Close" onPress={() => setShowEdit(false)} />
             </View>
 
-            <Text style={[styles.fieldLabel, { color: colors.fdd }]}>FULL NAME</Text>
-            <GlassInput value={editName} onChangeText={setEditName} placeholder="Your name" />
+            {/* A student's name is set by the centre; the server ignores changes, so the box is not shown to them. */}
+            {!isStudent && (<>
+              <Text style={[styles.fieldLabel, { color: colors.fdd }]}>FULL NAME</Text>
+              <GlassInput value={editName} onChangeText={setEditName} placeholder="Your name" />
+            </>)}
 
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>EMAIL ADDRESS</Text>
             <GlassInput value={editEmail} onChangeText={setEditEmail} keyboardType="email-address" autoCapitalize="none" placeholder="Email" />
@@ -192,6 +199,13 @@ export default function ProfileScreen() {
 
             <Text style={[styles.fieldLabel, { color: colors.fdd }]}>NEW PASSWORD (Optional)</Text>
             <GlassInput value={editPassword} onChangeText={setEditPassword} placeholder="Leave blank to keep current" secureTextEntry />
+
+            {editPassword ? (
+              <>
+                <Text style={[styles.fieldLabel, { color: colors.fdd }]}>CURRENT PASSWORD (needed to change it)</Text>
+                <GlassInput value={editCurrent} onChangeText={setEditCurrent} placeholder="Your current password" secureTextEntry />
+              </>
+            ) : null}
 
             <PremiumButton
               title="SAVE CHANGES"

@@ -7,6 +7,7 @@ exports.renderTestScore = async (req, res) => {
   try {
     const studentId = req.user.studentId;
 
+    if (!req.user.batch) return res.render("student/test_score", { scoresBySubject: {}, studentBatchName: 'Unknown' });
     const scores = await Score.find({ studentId, batch: req.user.batch._id }).populate("testId").lean();
 
     const scoresBySubject = {};
@@ -14,7 +15,7 @@ exports.renderTestScore = async (req, res) => {
       const subject = score.testId?.subject || "Unknown";
       if (!scoresBySubject[subject]) scoresBySubject[subject] = [];
       const testIdStr = score.testId?._id ? score.testId._id.toString() : "";
-      const signId = testIdStr ? crypto.createHmac('sha256', process.env.SESSION_SECRET || 'secret').update(testIdStr).digest('hex') : "";
+      const signId = testIdStr ? require('../../utils/hashUtils').signId(testIdStr) : "";
       scoresBySubject[subject].push({
         testId: testIdStr,
         signature: signId,
@@ -44,7 +45,8 @@ exports.renderTakeTest = async (req, res) => {
     const subject = req.query.subject || "overall";
     
     // Papers for tests that have not happened yet stay hidden until the day of the test.
-    const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+    // (Test dates are stored as midnight UTC of the chosen day, so "today" is the Indian calendar day.)
+    const endOfToday = new Date(new Date(Date.now() + 19800000).toISOString().slice(0, 10) + "T23:59:59.999Z");
     let query = { batch: studentBatchId, $or: [{ testDate: { $lte: endOfToday } }, { testDate: null }, { testDate: { $exists: false } }] };
     if (subject !== "overall") {
       query.subject = subject;

@@ -7,6 +7,18 @@
       const today = new Date(Date.now() + 19800000).toISOString().split('T')[0];
       document.getElementById('date-paid').value = today;
 
+      // "Unpaid only": hides everyone who has nothing left to pay.
+      const unpaidBtn = document.getElementById("unpaid-toggle");
+      let onlyUnpaid = false;
+      const countEl = document.getElementById("unpaid-count");
+      if (countEl) countEl.textContent = "(" + document.querySelectorAll(".student-row.has-balance").length + ")";
+      if (unpaidBtn) unpaidBtn.addEventListener("click", () => {
+        onlyUnpaid = !onlyUnpaid;
+        unpaidBtn.setAttribute("aria-pressed", String(onlyUnpaid));
+        unpaidBtn.style.background = onlyUnpaid ? "var(--pm, rgba(124,58,237,.2))" : "";
+        searchInput.dispatchEvent(new Event("input"));
+      });
+
       // Live search filter
       searchInput.addEventListener("input", () => {
         const query = searchInput.value.toLowerCase().trim();
@@ -21,7 +33,7 @@
             const name = row.querySelector(".search-name").textContent.toLowerCase();
             const id = row.querySelector(".search-id").textContent.toLowerCase();
 
-            if (name.includes(query) || id.includes(query)) {
+            if ((name.includes(query) || id.includes(query)) && (!onlyUnpaid || row.classList.contains("has-balance"))) {
               row.style.display = "";
               visibleCount++;
             } else {
@@ -58,6 +70,33 @@
         document.getElementById("amount").value = selectedOption.dataset.monthlyFee || "";
         document.getElementById("student-standard-display").value = selectedOption.dataset.standardName || "";
         document.getElementById("student-standard").value = selectedOption.dataset.standardId || "";
+
+        // One line instead of two read-only boxes.
+        const line = document.getElementById("fee-student-line");
+        if (line) line.textContent = [selectedOption.dataset.name, selectedOption.dataset.standardName].filter(Boolean).join(" · ");
+
+        // Month: the oldest month this student has not paid (and that is not marked N/A), found in the fee table on this page.
+        try {
+          const sid = selectedOption.dataset.studentId, batchName = selectedOption.dataset.standardName;
+          const row = Array.from(document.querySelectorAll(".student-row")).find((r) => {
+            const idEl = r.querySelector(".search-id");
+            const sec = r.closest(".class-section");
+            return idEl && idEl.textContent.trim() === sid && (!sec || !batchName || sec.textContent.includes(batchName));
+          });
+          if (row) {
+            const cells = row.querySelectorAll("td.col-month");
+            const monthSel = document.getElementById("month");
+            const months = Array.from(monthSel.options).filter((o) => o.value).map((o) => o.value);
+            for (let i = 0; i < cells.length && i < months.length; i++) {
+              if (cells[i].querySelector(".unpaid")) { monthSel.value = months[i]; break; }
+            }
+          }
+        } catch (e) { /* keep the month that was already chosen */ }
+
+        // Method: the one used for the last payment recorded here.
+        const lastMethod = localStorage.getItem("th_last_fee_method");
+        const methodSel = document.getElementById("method");
+        if (lastMethod && methodSel && !methodSel.value) methodSel.value = lastMethod;
       });
 
       // "Mark as N/A" swaps the payment fields for a reason — nothing is collected.
@@ -152,6 +191,7 @@
           const result = await res.json();
 
           if (result.success) {
+            try { localStorage.setItem("th_last_fee_method", data.method); } catch (e) { /* ignore */ }
             messageBox.textContent = result.message;
             messageBox.className = "mt-4 p-3 rounded-lg text-center bg-[var(--gg)] text-brand-green border border-[var(--gt)]/20 text-xs font-semibold";
             messageBox.classList.remove("hidden");
@@ -188,9 +228,9 @@
       document.querySelectorAll('.batch-tab-filter').forEach(btn => {
         const isActive = btn.dataset.class === cls;
         if (isActive) {
-          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.68rem] font-bold uppercase tracking-wider border transition-all bg-purple-700 text-white border-purple-700 font-mono';
+          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.75rem] font-bold uppercase tracking-wider border transition-all bg-purple-700 text-white border-purple-700 font-mono';
         } else {
-          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.68rem] font-bold uppercase tracking-wider border transition-all text-theme-pt border-theme-bd hover:bg-theme-bgch font-mono';
+          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.75rem] font-bold uppercase tracking-wider border transition-all text-theme-pt border-theme-bd hover:bg-theme-bgch font-mono';
         }
       });
       document.querySelectorAll('.class-section').forEach(section => {
@@ -230,7 +270,7 @@
         pending = f;
         const d = f.dataset, box = document.getElementById('fee-del-details');
         box.innerHTML = '';
-        [['Student', d.student + (d.sid ? ' (' + d.sid + ')' : '')], ['Month', d.month], ['Amount', '\u20B9' + d.amount], ['Paid via', d.method], ['Paid on', d.date]]
+        [['Student', d.student + (d.sid ? ' (' + d.sid + ')' : '')], ['Month', d.month], ['Amount', '\u20B9' + d.amount], ['Paid via', d.method], ['Paid on', d.date], ['Warning', d.method === 'Razorpay' ? 'Paid online. After deleting, the student may be able to pay this month again. Refund the payment in Razorpay if it should not stand.' : '']]
           .filter(r => r[1]).forEach(([k, v]) => {
             const dt = document.createElement('dt'); dt.className = 'text-theme-fdd'; dt.textContent = k;
             const dd = document.createElement('dd'); dd.className = 'font-bold'; dd.textContent = v;

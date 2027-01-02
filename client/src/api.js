@@ -36,7 +36,7 @@ async function request(path, { method = "GET", body } = {}) {
   }
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
-  if (res.status === 401) { if (session) sessionStorage.setItem("th_notice", "Your session has expired. Please log in again."); clearSession(); window.dispatchEvent(new Event("th-logout")); }
+  if (res.status === 401) { if (session) sessionStorage.setItem("th_notice", "Your session has expired. Please log in again."); clearSession(); localStorage.removeItem("th_year"); window.dispatchEvent(new Event("th-logout")); }
   if (!res.ok || data?.success === false) throw new ApiError((Array.isArray(data?.details) && data.details[0]?.message) || data?.error || data?.message || `Request failed (${res.status})`, res.status, data);
   return data;
 }

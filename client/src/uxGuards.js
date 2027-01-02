@@ -105,6 +105,20 @@ function enhanceTable(table) {
 
 
 // Card lists (study materials): one search box over every batch section, one sort, and a "no results" line.
+// Mark sideways-scrolling boxes that have more to show, so the edge shadow (index.css) can hint at it.
+function scrollHints() {
+  document.querySelectorAll('.overflow-x-auto, .table-wrap, .table-scroll, [style*="overflow-x"]').forEach((el) => {
+    if (el.tagName === 'MAIN' || el.tagName === 'BODY') return;
+    if (!el.__hint) { el.__hint = true; el.addEventListener('scroll', () => scrollHints.one(el), { passive: true }); }
+    scrollHints.one(el);
+  });
+}
+scrollHints.one = (el) => {
+  const more = el.scrollWidth - el.clientWidth > 4;
+  el.classList.toggle('th-more-right', more && el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  el.classList.toggle('th-more-left', more && el.scrollLeft > 4);
+};
+
 function enhanceCards() {
   const secs = [...document.querySelectorAll('[data-standard-section]')];
   if (!secs.length || document.getElementById('th-card-search')) return;
@@ -166,7 +180,7 @@ export function installUxGuards() {
 
   // A different page: forget the old edits.
   let last = location.pathname;
-  setInterval(() => { if (location.pathname !== last) { last = location.pathname; dirty.clear(); if (floating) { floating.remove(); floating = null; } document.body.classList.remove('th-has-float-save'); paintChip(); } floatSave(); }, 400);
+  setInterval(() => { if (document.hidden) return; if (location.pathname !== last) { last = location.pathname; dirty.clear(); if (floating) { floating.remove(); floating = null; } document.body.classList.remove('th-has-float-save'); paintChip(); } floatSave(); }, 400);
 
   // Scrolling over a focused number box would change it.
   document.addEventListener('wheel', () => { const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type === 'number') a.blur(); }, { passive: true });
@@ -183,7 +197,9 @@ export function installUxGuards() {
     if (hit) return hit.then((r) => r.clone());
     const p = realFetch(input, init);
     recent.set(key, p);
-    const clear = () => setTimeout(() => recent.delete(key), 1500);
+    // Only a duplicate sent while the first is still in flight (a double tap) is merged; once it has answered, the same
+    // save sent again a moment later is a real, separate save.
+    const clear = () => recent.delete(key);
     p.then(clear, clear);
     return p.then((r) => r.clone());
   };
@@ -198,5 +214,5 @@ export function installUxGuards() {
   };
   new MutationObserver(() => { clearTimeout(label.t); label.t = setTimeout(label, 300); }).observe(document.body, { childList: true, subtree: true });
   label();
-  setInterval(() => { if (!isBulk()) document.querySelectorAll('table').forEach(enhanceTable); enhanceCards(); }, 800);
+  setInterval(() => { if (document.hidden) return; /* no background work in a hidden tab */ if (!isBulk()) document.querySelectorAll('table').forEach(enhanceTable); enhanceCards(); scrollHints(); }, 800);
 }

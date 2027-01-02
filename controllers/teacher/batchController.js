@@ -24,10 +24,13 @@ exports.renderManageBatches = async (req, res) => {
   }
 };
 
+const WA_OK = (v) => !v || /^https:\/\/(chat\.whatsapp\.com|wa\.me)\//i.test(v);
 exports.processAddBatch = async (req, res) => {
   try {
     const { name, description } = req.body;
+    const whatsappLink = String((req.body && req.body.whatsappLink) || "").trim();
     const academicYear = req.viewingYear;
+    if (!WA_OK(whatsappLink)) { req.session.error = "WhatsApp link must start with https://chat.whatsapp.com/"; return res.redirect("/teacher/manage_batches"); }
 
     if (!name || name.trim() === "") {
       return res.redirect("/teacher/manage_batches");
@@ -42,6 +45,7 @@ exports.processAddBatch = async (req, res) => {
       name: name.trim(),
       academicYear,
       description: description ? description.trim() : "",
+      whatsappLink,
       isActive: true,
     });
 
@@ -63,6 +67,8 @@ exports.processAddBatch = async (req, res) => {
 exports.processEditBatch = async (req, res) => {
   try {
     const { name, description, isActive } = req.body;
+    const whatsappLink = req.body && req.body.whatsappLink === undefined ? undefined : String((req.body && req.body.whatsappLink) || "").trim();
+    if (!WA_OK(whatsappLink)) { req.session.error = "WhatsApp link must start with https://chat.whatsapp.com/"; return res.redirect("/teacher/manage_batches"); }
     if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) return res.redirect("/teacher/manage_batches");
     const batch = await Batch.findById(req.params.id);
     if (!batch) {
@@ -83,7 +89,8 @@ exports.processEditBatch = async (req, res) => {
 
     batch.name = name.trim();
     batch.description = description ? description.trim() : "";
-    batch.isActive = isActive === "true" || isActive === true;
+    if (isActive !== undefined) batch.isActive = isActive === "true" || isActive === true; // left out of the request = keep as is
+    if (whatsappLink !== undefined) batch.whatsappLink = whatsappLink;
 
     await batch.save();
     await logAudit(req, {

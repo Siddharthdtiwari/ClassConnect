@@ -25,17 +25,24 @@ const ensureDBConnection = async (req, res, next) => {
   }
 };
 
+// Calls under /api get a plain 401 (a script cannot use an HTML login page); pages still redirect to the login form.
+const loginNeeded = (req, res, loginUrl) =>
+  /^\/api\//.test(req.originalUrl || "") ? res.status(401).json({ error: "Please log in.", message: "Please log in." }) : res.redirect(loginUrl);
+
 const requireTeacherLogin = async (req, res, next) => {
   if (!req.session.userId || !['teacher', 'admin', 'owner'].includes(req.session.role))
-    return res.redirect("/teacher/login");
+    return loginNeeded(req, res, "/teacher/login");
 
   try {
-    const teacher = await Teacher.findById(req.session.userId).lean();
+    const teacher = await Teacher.findById(req.session.userId).select("+password").lean();
     if (!teacher) return res.redirect("/teacher/login");
     // Re-check on every request: a deactivated or demoted teacher must not keep the access they had when they logged in.
     if (teacher.isActive === false) return req.session.destroy(() => res.redirect("/teacher/login"));
+    // Password changed or reset since this session began: end it. Sessions from before this check have no marker and are left alone.
+    if (req.session.pv && req.session.pv !== require("../utils/tokenVersion").pwVersion(teacher)) return req.session.destroy(() => res.redirect("/teacher/login"));
     req.session.role = teacher.role || "teacher";
 
+    delete teacher.password; // only needed for the check above
     req.teacher = teacher;
     res.locals.teacher = teacher;
     res.locals.userRole = req.session.role;
@@ -89,11 +96,12 @@ const requireAdminOnly = (req, res, next) => {
 
 const requireStudentLogin = async (req, res, next) => {
   if (!req.session.userId || req.session.role !== "student")
-    return res.redirect("/student/login");
+    return loginNeeded(req, res, "/student/login");
 
   try {
-    const student = await User.findById(req.session.userId).populate('batch').lean();
+    const student = await User.findById(req.session.userId).select("+password").populate('batch').lean();
     if (!student) return res.redirect("/student/login");
+    if (req.session.pv && req.session.pv !== require("../utils/tokenVersion").pwVersion(student)) return req.session.destroy(() => res.redirect("/student/login"));
 
     // Virtually every student-facing page assumes a batch is assigned (fees, scores,
     // attendance, leaderboard...) and crashes deep inside a controller if it isn't —
@@ -110,6 +118,7 @@ const requireStudentLogin = async (req, res, next) => {
       return res.status(403).render("student/deactivated", { studentName: student.studentName });
     }
 
+    delete student.password;
     req.user = student;
     next();
   } catch (err) {

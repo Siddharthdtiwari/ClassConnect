@@ -9,7 +9,7 @@
     }
     .dash-sub {
       font-family: 'Space Mono', monospace;
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -50,7 +50,7 @@
     }
     .stat-label {
       font-family: 'Space Mono', monospace;
-      font-size: 0.58rem;
+      font-size: 0.75rem;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -109,7 +109,7 @@
     }
     .report-section-sub {
       font-family: 'Space Mono', monospace;
-      font-size: 0.55rem;
+      font-size: 0.75rem;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -156,7 +156,7 @@
     }
     .report-link-desc {
       font-family: 'Space Mono', monospace;
-      font-size: 0.55rem;
+      font-size: 0.75rem;
       color: var(--fdd);
       letter-spacing: 0.06em;
       margin-top: 2px;
@@ -197,7 +197,7 @@
     }
     .mini-stat-label {
       font-family: 'Space Mono', monospace;
-      font-size: 0.5rem;
+      font-size: 0.75rem;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -229,7 +229,7 @@
     }
     .activity-meta {
       font-family: 'Space Mono', monospace;
-      font-size: 0.55rem;
+      font-size: 0.75rem;
       color: var(--fdd);
       letter-spacing: 0.06em;
       margin-top: 2px;
@@ -246,7 +246,7 @@
       border: 1px solid rgba(251,191,36,0.2);
       color: #f59e0b;
       font-family: 'Space Mono', monospace;
-      font-size: 0.5rem;
+      font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;

@@ -55,7 +55,7 @@ async function renderReceiptPDF(doc, fee, student) {
   const metaY = headerHeight + 18;
   doc.fillColor("#6b7280").font("Helvetica").fontSize(9)
     .text(`Receipt ID: ${fee._id}`, M, metaY, { align: "right", width: W - M * 2 });
-  doc.text(`Generated: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}`, M, metaY + 14, { align: "right", width: W - M * 2 });
+  doc.text(`Generated: ${new Date().toLocaleDateString("en-IN", { timeZone: 'Asia/Kolkata', day: "numeric", month: "long", year: "numeric" })}`, M, metaY + 14, { align: "right", width: W - M * 2 });
 
   const cardY = metaY + 42;
   const cardH = 110;
@@ -94,7 +94,7 @@ async function renderReceiptPDF(doc, fee, student) {
   const rows = [
     ["Month", `${fee.month} ${fee.year}`],
     ["Amount Paid", `Rs. ${Number(fee.amount).toLocaleString("en-IN")}`],
-    ["Date Paid", new Date(fee.datePaid).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })],
+    ["Date Paid", new Date(fee.datePaid).toLocaleDateString("en-IN", { timeZone: 'Asia/Kolkata', day: "numeric", month: "long", year: "numeric" })],
     ["Payment Method", fee.method || "Razorpay"],
     ["Status", fee.status || "Paid"],
   ];

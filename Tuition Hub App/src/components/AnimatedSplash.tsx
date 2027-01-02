@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS, Easing } from 'react-native-reanimated';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { useTheme } from '../context/ThemeContext';
 
 // The website's logo loader: the Tuition Hub mark builds itself, then holds.
@@ -19,8 +21,14 @@ export default function AnimatedSplash({ ready, onDone }: { ready: boolean; onDo
   const [minPassed, setMinPassed] = useState(false);
 
   useEffect(() => {
+    // The full animation plays the first time after an install or update; after that the logo just shows until the app is ready.
+    const stamp = 'splash_seen_' + (Constants.expoConfig?.version || '0');
+    let b: any;
     const a = setTimeout(() => setStill(true), BUILD_MS);   // swap to the finished frame so the animation never loops
-    const b = setTimeout(() => setMinPassed(true), MIN_MS);
+    AsyncStorage.getItem(stamp).then((seen) => {
+      if (seen) { setStill(true); b = setTimeout(() => setMinPassed(true), 400); }
+      else { AsyncStorage.setItem(stamp, '1').catch(() => {}); b = setTimeout(() => setMinPassed(true), MIN_MS); }
+    }).catch(() => { b = setTimeout(() => setMinPassed(true), MIN_MS); });
     return () => { clearTimeout(a); clearTimeout(b); };
   }, []);
 

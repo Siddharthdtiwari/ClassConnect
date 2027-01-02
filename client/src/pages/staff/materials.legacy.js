@@ -191,7 +191,7 @@
 
     async function repostBatch(btn) {
       const batchName = btn.dataset.batchName;
-      const section = document.querySelector(`[data-standard-section="${batchName}"]`);
+      const section = document.querySelector(`[data-standard-section="${String(batchName).replace(/(["\\])/g, '\\$1')}"]`);
       if (!section) return;
       const cards = section.querySelectorAll('button[data-material-id]');
       const ids = Array.from(cards).map(c => c.dataset.materialId);

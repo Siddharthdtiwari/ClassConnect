@@ -106,12 +106,12 @@
                           </button>
                         </div>
                       </div>
-                      <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Taught in Class</div>
+                      <div class="text-[12px] font-mono font-bold uppercase tracking-widest text-theme-fdd mb-2">Taught in Class</div>
                       <div class="flex flex-wrap gap-3 mb-6">
                         ${gridHtml}
                       </div>
                       <button class="student-progress-toggle" onclick="toggleStudentProgress('${cardId}')">
-                        <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-theme-fdd">Student Progress (${studentRows.length})</span>
+                        <span class="text-[12px] font-mono font-bold uppercase tracking-widest text-theme-fdd">Student Progress (${studentRows.length})</span>
                         <svg class="w-4 h-4 text-theme-fdd" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                       </button>
                       <div class="student-progress-list hidden" id="${cardId}">

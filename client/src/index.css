@@ -9,3 +9,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Readable amber for small text: darker on light pages, lighter on dark ones. */
+:root, [data-theme="light"] { --amt: #b45309; }
+[data-theme="dark"] { --amt: #fbbf24; }
+/* Phones and tablets (touch): every tap target is at least 44 px. */
+@media (pointer: coarse) {
+  .sb-link, .sb-year-chip, .tab-pill, .receipt-btn, .report-link { min-height: 44px; }
+  a[title="Back to Dashboard"] { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+/* Pages with a floating Save bar leave room under the last rows so nothing is hidden behind it. */
+body.th-has-float-save main { padding-bottom: 120px !important; }
+main:has(.floating-save-bar, .bt-savebar, .th-unsaved-bar) { padding-bottom: 120px !important; }
+/* A wide table inside a box shows a soft shadow on the side that has more columns, so people know to scroll sideways. */
+.th-more-right { box-shadow: inset -22px 0 16px -16px rgba(0,0,0,.28); }
+.th-more-left { box-shadow: inset 22px 0 16px -16px rgba(0,0,0,.28); }
+.th-more-left.th-more-right { box-shadow: inset 22px 0 16px -16px rgba(0,0,0,.28), inset -22px 0 16px -16px rgba(0,0,0,.28); }

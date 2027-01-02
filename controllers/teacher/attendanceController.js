@@ -387,14 +387,17 @@ exports.downloadAttendanceLedger = async (req, res) => {
 
 exports.renderBulkAttendance = async (req, res) => {
   try {
-    const today = new Date();
+    // "Today" in India (the server clock is UTC), so the page opens on the right month around midnight and New Year.
+    const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
     // Ignore a month or year that is not a real value instead of crashing on it.
     const qMonth = parseInt(req.query.month), qYear = parseInt(req.query.year);
-    const selectedMonth = qMonth >= 1 && qMonth <= 12 ? qMonth : today.getMonth() + 1;
-    const selectedYear = qYear >= 2000 && qYear <= 2100 ? qYear : today.getFullYear();
+    const selectedMonth = qMonth >= 1 && qMonth <= 12 ? qMonth : ist.getUTCMonth() + 1;
+    const selectedYear = qYear >= 2000 && qYear <= 2100 ? qYear : ist.getUTCFullYear();
 
     const { getAvailableAcademicYears } = require("../../utils/academicYear");
-    const years = getAvailableAcademicYears(5).map(y => parseInt(y.split("-")[0]));
+    // An academic year starts in May and runs into the next calendar year, so list that next year too (and the chosen one).
+    const startYears = getAvailableAcademicYears(5).map(y => parseInt(y.split("-")[0]));
+    const years = [...new Set([...startYears, Math.max(...startYears) + 1, selectedYear])].sort((x, y) => y - x);
 
     const students = await User.find({ batch: { $in: req.viewingBatches } }).populate('batch').lean();
     students.sort(sortStudentsByBatchAndId);
@@ -459,6 +462,8 @@ exports.processBulkSaveAttendance = async (req, res) => {
       const recordsByBatch = {};
 
       for (const r of records) {
+        // "" means the mark was cleared (P, A and H are the only real marks).
+        if (!r || !["P", "A", "H", ""].includes(r.status)) continue;
         const student = await User.findOne({ studentId: r.studentId, batch: r.batch });
         if (student && student.batch) {
           const batchId = student.batch.toString();
@@ -482,20 +487,25 @@ exports.processBulkSaveAttendance = async (req, res) => {
         if (attendance) {
           batchRecords.forEach(newRecord => {
             const existingIndex = attendance.records.findIndex(r => r.studentId === newRecord.studentId);
-            if (existingIndex !== -1) {
+            if (newRecord.status === "") {
+              if (existingIndex !== -1) attendance.records.splice(existingIndex, 1); // cleared: the saved mark is removed
+            } else if (existingIndex !== -1) {
               attendance.records[existingIndex].status = newRecord.status;
             } else {
               attendance.records.push(newRecord);
             }
           });
         } else {
+          const toAdd = batchRecords.filter(r => r.status !== "");
+          if (!toAdd.length) continue;
           attendance = new Attendance({
             batch: batchId,
             date: new Date(dateStr),
-            records: batchRecords
+            records: toAdd
           });
         }
-        await attendance.save();
+        if (attendance.records.length === 0) await Attendance.deleteOne({ _id: attendance._id });
+        else await attendance.save();
       }
     }
 
@@ -555,12 +565,22 @@ exports.sendMonthlyAttendanceEmails = async (req, res) => {
 
     const { sendMonthEndAttendance } = require("../../utils/emailService");
 
-    let sentCount = 0;
-    for (const student of students) {
+    // Everyone who should get an email, in a fixed order. A big class cannot be emailed inside one request, so the caller
+    // sends `start` (how many of this list are already done) and keeps asking while the reply has a `next`.
+    const eligible = students.filter((student) => {
       const s = stats[`${student.studentId}|${student.batch ? student.batch.toString() : ""}`];
       // Skip students with no attendance marked this month — nothing meaningful to report.
-      if (!s || (s.present + s.absent) === 0 || !student.email) continue;
+      return s && (s.present + s.absent) > 0 && student.email;
+    });
+    const start = Math.max(0, parseInt(req.body.start, 10) || 0);
+    const startedAt = Date.now();
+    const TIME_BUDGET_MS = 40 * 1000; // the server function is allowed 60 s; stop before it is cut off mid-send
 
+    let sentCount = 0, i = start;
+    for (; i < eligible.length; i++) {
+      if (Date.now() - startedAt > TIME_BUDGET_MS) break;
+      const student = eligible[i];
+      const s = stats[`${student.studentId}|${student.batch ? student.batch.toString() : ""}`];
       const percentage = ((s.present / (s.present + s.absent)) * 100).toFixed(1);
       await sendMonthEndAttendance(student.email, student.studentName, month, year, s.present, s.absent, percentage, {
         studentRef: student._id,
@@ -569,15 +589,26 @@ exports.sendMonthlyAttendanceEmails = async (req, res) => {
       await new Promise(r => setTimeout(r, 500));
       sentCount++;
     }
+    const next = i < eligible.length ? i : null;
 
-    await logAudit(req, {
-      action: "BULK_UPDATE",
-      entityType: "User",
-      details: `Emailed ${month} ${year} attendance report to ${sentCount} student(s)`,
-      academicYear: req.viewingYear,
+    if (start === 0 || next === null) {
+      await logAudit(req, {
+        action: "BULK_UPDATE",
+        entityType: "User",
+        details: `Emailed ${month} ${year} attendance report (${next === null ? "finished" : "started"}; ${eligible.length} student(s) with an email and attendance)`,
+        academicYear: req.viewingYear,
+      });
+    }
+
+    res.json({
+      success: true,
+      sent: sentCount,
+      total: eligible.length,
+      next,
+      message: next === null
+        ? `Attendance report sent to ${eligible.length} student(s).`
+        : `Sending... ${i} of ${eligible.length} done.`,
     });
-
-    res.json({ success: true, message: `Attendance report queued for ${sentCount} student(s).` });
   } catch (err) {
     console.error("Error sending monthly attendance emails:", err);
     res.status(500).json({ success: false, message: "Failed to send attendance emails." });

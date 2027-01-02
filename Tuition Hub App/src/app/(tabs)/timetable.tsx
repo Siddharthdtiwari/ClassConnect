@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { istDay } from '../../utils/ist';
 import client from '../../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -155,7 +156,7 @@ export default function TimetableScreen() {
   const openEditModal = (entry: any) => {
     setIsEditing(true);
     setEditingId(entry._id);
-    setExamDate(new Date(entry.examDate).toISOString().split('T')[0]);
+    setExamDate(istDay(entry.examDate));
     setSubject(entry.subject);
     setExamType(entry.examType || '');
     setChapters(entry.chapters || '');

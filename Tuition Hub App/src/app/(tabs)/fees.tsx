@@ -23,6 +23,8 @@ import { useListView } from '../../components/ListTools';
 import { useStaffRole } from '../../hooks/useStaffRole';
 import { FormSheet, FieldLabel } from '../../components/FormSheet';
 import { Tap } from '../../components/ui';
+import { downloadPdf } from '../../utils/pdfDownload';
+import { todayIST } from '../../utils/ist';
 
 export default function FeesScreen() {
   const router = useRouter();
@@ -41,7 +43,7 @@ export default function FeesScreen() {
   // The centre's year runs May to April: May-December belong to the year it started in, January-April to the next.
   const yearForMonth = (m: string) => { const n = new Date(); const start = n.getMonth() >= 4 ? n.getFullYear() : n.getFullYear() - 1; return months.indexOf(m) < 8 ? start : start + 1; };
   const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const [feeDate, setFeeDate] = useState(isoDay(new Date())); // date the money was received (YYYY-MM-DD)
+  const [feeDate, setFeeDate] = useState(todayIST()); // date the money was received (YYYY-MM-DD)
   const [feeNA, setFeeNA] = useState(false); // record the month as "not applicable" instead of a payment
   const [saving, setSaving] = useState(false);
   const [batches, setBatches] = useState<any[]>([]);
@@ -89,7 +91,7 @@ export default function FeesScreen() {
     setFeeMonth(months.includes(thisMonth) ? thisMonth : '');
     setFeeYear(String(new Date().getFullYear()));
     setFeeMethod('Cash');
-    setFeeDate(isoDay(new Date()));
+    setFeeDate(todayIST());
     setFeeNA(false); setNaReason('');
     if (!naReasons.length) client.get('/staff/fees').then((r: any) => setNaReasons(r.data?.naReasons || [])).catch(() => {});
     setShowModal(true);
@@ -142,7 +144,7 @@ export default function FeesScreen() {
   const fetchDefaulters = async () => {
     setLoadingDefaulters(true);
     try {
-      const res = await client.get(`/teacher/defaulters/fees?month=${defaultersMonth}&year=${new Date().getFullYear()}`);
+      const res = await client.get(`/teacher/defaulters/fees?month=${defaultersMonth}`);
       setDefaulters(res.data.defaulters || []);
     } catch (err) {
       notify('Error', 'Failed to fetch defaulters');
@@ -155,15 +157,17 @@ export default function FeesScreen() {
     if (showDefaulters) fetchDefaulters();
   }, [defaultersMonth, showDefaulters]);
 
-  const downloadPDF = (endpoint: string, filename: string) => {
-    notify(
-      'Web Feature Only',
-      'Heavy PDF downloads are optimized for the web dashboard. Redirecting to web...',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Web', onPress: () => openSafeUrl('https://tuitionhub.vercel.app/login') }
-      ]
-    );
+  const downloadPDF = async (endpoint: string, filename: string) => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      // The fee sheet is for one month (the month being recorded); the defaulters PDF lists the month picked in the list.
+      const sheetMonth = feeMonth || months[(new Date().getMonth() + 8) % 12];
+      const params: Record<string, string | number> = endpoint.includes('/sheet/')
+        ? { month: sheetMonth, calendarYear: yearForMonth(sheetMonth) }
+        : { type: 'month', value: defaultersMonth, title: `FEE DEFAULTERS - ${defaultersMonth.toUpperCase()}` };
+      await downloadPdf(endpoint, params, filename);
+    } finally { setDownloading(false); }
   };
 
   // ─── Student online payment (Razorpay checkout inside a WebView) ───
@@ -193,17 +197,22 @@ export default function FeesScreen() {
       const amountRupees = checkout?.amountRupees;
       setCheckout(null);
       try {
-        await client.post('/student/fees/verify-payment', {
+        const vr = await client.post('/student/fees/verify-payment', {
           razorpay_order_id: msg.data.razorpay_order_id,
           razorpay_payment_id: msg.data.razorpay_payment_id,
           razorpay_signature: msg.data.razorpay_signature,
           amount: amountRupees,
         });
-        notify('Payment successful', 'Your fee payment has been verified and recorded.');
+        // The server answers 202 "pending" when it could not confirm the payment yet: do not say it is recorded, and do not ask them to pay again.
+        if (vr.status === 202 || vr.data?.status === 'pending') {
+          notify('Payment received', vr.data?.message || 'Your payment was received and is being confirmed. Please do not pay again. Check back in a few minutes.');
+        } else {
+          notify('Payment successful', 'Your fee payment has been verified and recorded.');
+        }
         setRefreshing(true);
         fetchFees();
       } catch (err: any) {
-        notify('Verification failed', err.response?.data?.error || 'Payment was made but could not be verified. Contact your teacher.');
+        notify('Verification failed', err.response?.data?.message || err.response?.data?.error || 'Payment was made but could not be verified. Contact your teacher.');
       }
     } else if (msg.type === 'failed') {
       setCheckout(null);
@@ -264,7 +273,7 @@ export default function FeesScreen() {
   };
   const deletePayment = (m: string, rec: any) => notify(
     `Delete the ${m} payment?`,
-    `₹${Number(rec.amount).toLocaleString('en-IN')} paid by ${ledger.studentName} for ${m} will be removed from the ledger and the totals. This cannot be undone.`,
+    `₹${Number(rec.amount).toLocaleString('en-IN')} paid by ${ledger.studentName} for ${m} will be removed from the ledger and the totals. This cannot be undone.${rec.method === 'Razorpay' ? '\n\nThis was paid online. After deleting, the student may be able to pay this month again. Refund the payment in Razorpay if it should not stand.' : ''}`,
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete payment', style: 'destructive', onPress: () => ledgerCall(`/staff/fees/delete/${rec.feeId}`, {}, 'Payment deleted.') }]
   );
   const saveNa = () => {

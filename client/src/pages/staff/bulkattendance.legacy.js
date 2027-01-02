@@ -44,7 +44,8 @@
         const status = cell.getAttribute('data-status');
         const batch = cell.dataset.batch;
 
-        if (status) {
+        // A blank cell is sent too: blank removes a mark that was saved before.
+        if (status !== null) {
           if (!attendanceData[date]) {
             attendanceData[date] = [];
           }

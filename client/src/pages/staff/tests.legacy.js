@@ -55,11 +55,12 @@
 
       const qpLinkContainer = document.getElementById('edit-current-qp-link');
       if (isHtmlContent) {
-        qpLinkContainer.innerHTML = `<span class="flex items-center gap-3"><a href="/teacher/generate_paper?editId=${id}" class="text-[10px] font-mono font-bold text-theme-pt hover:opacity-85 underline">Edit Paper &rarr;</a> <a href="/public/test/${id}/${signature}" target="_blank" class="text-[10px] font-mono font-bold text-brand-green hover:opacity-85 underline">View current QP &rarr;</a></span>`;
+        qpLinkContainer.innerHTML = `<span class="flex items-center gap-3"><a href="/teacher/generate_paper?editId=${id}" class="text-[12px] font-mono font-bold text-theme-pt hover:opacity-85 underline">Edit Paper &rarr;</a> <a href="/public/test/${id}/${signature}" target="_blank" class="text-[12px] font-mono font-bold text-brand-green hover:opacity-85 underline">View current QP &rarr;</a></span>`;
       } else if (qpUrl && qpUrl.trim() !== '') {
-        qpLinkContainer.innerHTML = `<a href="${qpUrl}" target="_blank" class="text-[10px] font-mono font-bold text-brand-green hover:opacity-85 underline">View current QP &rarr;</a>`;
+        const safeQp = String(qpUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        qpLinkContainer.innerHTML = `<a href="${safeQp}" target="_blank" class="text-[12px] font-mono font-bold text-brand-green hover:opacity-85 underline">View current QP &rarr;</a>`;
       } else {
-        qpLinkContainer.innerHTML = `<span class="text-[10px] font-mono italic text-theme-fdd">No QP attached</span>`;
+        qpLinkContainer.innerHTML = `<span class="text-[12px] font-mono italic text-theme-fdd">No QP attached</span>`;
       }
 
       const form = document.getElementById('edit-test-form');
@@ -152,7 +153,19 @@
           if (result.success) {
             showFormMessage('add-message-box', result.message, 'success');
             this.reset();
-            setTimeout(() => { window.location.reload(); }, 1200);
+            if (result.tests && result.tests.length === 1) {
+              // Offer the next step straight away: go and type in the marks for this test.
+              const box = document.getElementById('add-message-box');
+              const go = document.createElement('button');
+              go.type = 'button';
+              go.textContent = 'Enter marks now \u2192';
+              go.className = 'btn-solid-purple ml-3 px-3 py-1 rounded text-xs font-bold';
+              go.onclick = () => { const t = result.tests[0]; const u = '/staff/scores?batch=' + t.batch + '&test=' + t.id; if (window.__go) window.__go(u); else window.location.href = u; };
+              box.appendChild(go);
+              setTimeout(() => { window.location.reload(); }, 8000);
+            } else {
+              setTimeout(() => { window.location.reload(); }, 1200);
+            }
           } else {
             showFormMessage('add-message-box', result.message, 'error');
           }
@@ -276,9 +289,9 @@
       document.querySelectorAll('.batch-tab-filter').forEach(btn => {
         const isActive = btn.dataset.class === cls;
         if (isActive) {
-          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.68rem] font-bold uppercase tracking-wider border transition-all bg-purple-700 text-white border-purple-700 font-mono';
+          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.75rem] font-bold uppercase tracking-wider border transition-all bg-purple-700 text-white border-purple-700 font-mono';
         } else {
-          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.68rem] font-bold uppercase tracking-wider border transition-all text-theme-pt border-theme-bd hover:bg-theme-bgch font-mono';
+          btn.className = 'batch-tab-filter py-1.5 px-4 rounded-full text-[0.75rem] font-bold uppercase tracking-wider border transition-all text-theme-pt border-theme-bd hover:bg-theme-bgch font-mono';
         }
       });
       document.querySelectorAll('.class-section').forEach(section => {

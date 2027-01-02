@@ -385,8 +385,10 @@ exports.downloadSalarySlip = async (req, res) => {
     const slipBuffer = await buildSalarySlipBuffer({ teacher, month, year: Number(year), amount, academicYear, transactionId: txnId });
 
     const filename = `salary-slip-${teacher.teacherName.toLowerCase().replace(/\s+/g, '-')}-${month}-${year}.pdf`;
+    // Names can contain non-Latin letters, which are not allowed in a plain header value.
+    const asciiName = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename=${filename}`);
+    res.setHeader('Content-Disposition', `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(filename)}`);
     res.send(slipBuffer);
   } catch (err) {
     console.error('Salary slip download error:', err);

@@ -155,8 +155,14 @@
           status.className = 'text-xs font-bold font-mono uppercase tracking-wider text-brand-green block mt-4';
           let msg = `Successfully processed ${result.inserted} student(s)!`;
           if(result.errors && result.errors.length > 0) {
-            msg += `<br><span class="text-brand-red mt-2 block">Found ${result.errors.length} skipped row(s):<br>${result.errors.join('<br>')}</span>`;
-            status.innerHTML = msg;
+            // Error text is shown as text, never parsed as HTML.
+            status.textContent = msg;
+            const box = document.createElement('span');
+            box.className = 'text-brand-red mt-2 block';
+            box.appendChild(document.createTextNode(`Found ${result.errors.length} skipped row(s):`));
+            result.errors.forEach((e) => { box.appendChild(document.createElement('br')); box.appendChild(document.createTextNode(String(e))); });
+            status.appendChild(document.createElement('br'));
+            status.appendChild(box);
             btn.innerText = 'Completed with errors';
           } else {
             status.innerHTML = msg;

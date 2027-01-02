@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert, Image, Linking } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useLocalSearchParams } from 'expo-router';
 import client, { WEB_URL } from '../../api/client';
 import { openDoc } from '../../utils/docs';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { downloadPdf } from '../../utils/pdfDownload';
 import Papa from 'papaparse';
 import GlassCard from '../../components/GlassCard';
 import GlassInput from '../../components/GlassInput';
@@ -91,6 +93,9 @@ export default function StudentsScreen() {
   };
 
   useEffect(() => { fetchStudents(); }, []);
+  // Coming from the home-screen search: open that student's profile straight away.
+  const { open: openId } = useLocalSearchParams<{ open?: string }>();
+  useEffect(() => { if (openId) openProfileModal({ _id: String(openId) }); }, [openId]);
 
   const handleSaveStudent = async () => {
     if (!studentId.trim() || !studentName.trim() || !mobileNo.trim()) {
@@ -219,15 +224,10 @@ export default function StudentsScreen() {
     setShowModal(true);
   };
 
-  const downloadDirectoryPDF = () => {
-    notify(
-      'Web Feature Only',
-      'Heavy PDF downloads are optimized for the web dashboard. Redirecting to web...',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Web', onPress: () => openSafeUrl('https://tuitionhub.vercel.app/login') }
-      ]
-    );
+  const downloadDirectoryPDF = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try { await downloadPdf('/teacher/students/directory/pdf', undefined, 'StudentDirectory.pdf'); } finally { setDownloading(false); }
   };
 
   const handleDeleteStudent = (studentIdStr: string) => {
@@ -253,6 +253,16 @@ export default function StudentsScreen() {
       fetchStudents();
     } catch (err: any) {
       notify('Error', err.response?.data?.error || 'Failed to toggle active status');
+    }
+  };
+
+  // Opens WhatsApp with a ready message for the parent: fee due, absence this month, or the latest marks.
+  const waMessage = async (student: any, type: 'fee' | 'absent' | 'marks') => {
+    try {
+      const res = await client.get(`/teacher/students/${student._id}/whatsapp`, { params: { type } });
+      if (res.data?.url) await Linking.openURL(res.data.url);
+    } catch (err: any) {
+      notify('Cannot send', err?.response?.data?.error || 'Could not prepare the message. Check your internet and try again.');
     }
   };
 
@@ -380,6 +390,18 @@ export default function StudentsScreen() {
                     <TouchableOpacity accessibilityRole="button" onPress={() => selectedProfile.links?.feeSummary ? openDoc(`${WEB_URL}${selectedProfile.links.feeSummary}`, 'Fee summary') : notify('Not available', 'Open this student once online to load the fee summary.')} style={[styles.actionBtn, { borderColor: colors.b, backgroundColor: isDark ? colors.bg2 : '#ffffff' }]}>
                       <Ionicons name="receipt" size={16} color={colors.p} />
                       <Text style={[styles.actionBtnText, { color: colors.p }]}>FEES</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => waMessage(selectedProfile.student, 'fee')} style={[styles.actionBtn, { borderColor: colors.b, backgroundColor: isDark ? colors.bg2 : '#ffffff' }]}>
+                      <Ionicons name="logo-whatsapp" size={16} color="#16a34a" />
+                      <Text style={[styles.actionBtnText, { color: colors.p }]}>FEE MSG</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => waMessage(selectedProfile.student, 'absent')} style={[styles.actionBtn, { borderColor: colors.b, backgroundColor: isDark ? colors.bg2 : '#ffffff' }]}>
+                      <Ionicons name="logo-whatsapp" size={16} color="#16a34a" />
+                      <Text style={[styles.actionBtnText, { color: colors.p }]}>ABSENT MSG</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => waMessage(selectedProfile.student, 'marks')} style={[styles.actionBtn, { borderColor: colors.b, backgroundColor: isDark ? colors.bg2 : '#ffffff' }]}>
+                      <Ionicons name="logo-whatsapp" size={16} color="#16a34a" />
+                      <Text style={[styles.actionBtnText, { color: colors.p }]}>MARKS MSG</Text>
                     </TouchableOpacity>
                     <TouchableOpacity accessibilityRole="button" onPress={() => handleToggleActive(selectedProfile.student)} style={[styles.actionBtn, { borderColor: colors.b, backgroundColor: isDark ? colors.bg2 : '#ffffff' }]}>
                       <Ionicons name={selectedProfile.student.isActive === false ? 'play' : 'pause'} size={16} color={selectedProfile.student.isActive === false ? colors.lt : colors.pt} />

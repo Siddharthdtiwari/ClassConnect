@@ -70,7 +70,14 @@ exports.create = async (req, res) => {
     createdBy: req.teacher.teacherId, createdByName: req.teacher.teacherName,
     expiresAt: new Date(Date.now() + days * 86400000),
   });
-  res.json({ success: true, notice });
+  // How many active students will see it (for the "Sent to N students" message).
+  let recipients = 0;
+  try {
+    const act = { isActive: { $ne: false } };
+    if (audienceType === "all") recipients = await User.countDocuments({ ...act });
+    else recipients = await User.countDocuments({ ...act, $or: [{ _id: { $in: students } }, { batch: { $in: batches } }] });
+  } catch (e) { recipients = 0; }
+  res.json({ success: true, notice, recipients });
 };
 
 exports.remove = async (req, res) => {

@@ -39,9 +39,9 @@ scoreSchema.pre("save", async function () {
 
 scoreSchema.index({ studentId: 1, batch: 1 });
 scoreSchema.index({ batch: 1 });
-// Not unique yet: existing data may hold duplicates. Run `node tools/dedupe-scores.js` (dry run by default),
-// then make this unique.
-scoreSchema.index({ testId: 1, studentId: 1 });
+// One score per student per test. If the database already holds duplicates this index cannot be built (it is skipped and
+// logged, nothing breaks). Check with `node tools/check-score-duplicates.js` (read only) before the first deploy.
+scoreSchema.index({ testId: 1, studentId: 1 }, { unique: true });
 scoreSchema.index({ testId: 1, batch: 1 });
 scoreSchema.index({ createdAt: -1 });
 

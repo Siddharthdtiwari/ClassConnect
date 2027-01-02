@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { pendingCount } from '../../api/outbox';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -138,7 +139,14 @@ export default function MoreScreen() {
       ))}
 
       {/* Logout */}
-      <TouchableOpacity accessibilityRole="button" style={[styles.logoutButton, { backgroundColor: isDark ? colors.bg2 : 'rgba(255,255,255,0.80)' }]} onPress={logout}>
+      <TouchableOpacity accessibilityRole="button" style={[styles.logoutButton, { backgroundColor: isDark ? colors.bg2 : 'rgba(255,255,255,0.80)' }]} onPress={() => {
+        const waiting = pendingCount();
+        Alert.alert(
+          accounts.length > 1 ? 'Log out this account?' : 'Log out?',
+          waiting > 0 ? `${waiting} change${waiting === 1 ? '' : 's'} saved on this phone ${waiting === 1 ? 'has' : 'have'} not been sent yet. ${waiting === 1 ? 'It' : 'They'} will be sent when you sign in again with internet.` : 'You will need your ID and password to sign in again.',
+          [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: () => { logout(); } }],
+        );
+      }}>
         <Ionicons name="log-out-outline" size={20} color={colors.rt} />
         <Text style={[styles.logoutText, { color: colors.rt }]}>{accounts.length > 1 ? 'LOG OUT THIS ACCOUNT' : 'LOG OUT'}</Text>
       </TouchableOpacity>

@@ -13,7 +13,7 @@ const Batch = require('../../models/Batch');
 const { logAudit } = require('../../utils/auditService');
 
 // app.js hard-fails at boot if SESSION_SECRET is unset, so no fallback is needed here.
-const JWT_SECRET = process.env.SESSION_SECRET;
+const JWT_SECRET = require('../../utils/jwtSecret').signSecret();
 
 const loginLimiter = rateLimit({
   skipSuccessfulRequests: true, // a centre behind one shared connection must not lock itself out by logging in

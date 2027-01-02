@@ -60,7 +60,11 @@ function untrack(pid) {
 }
 
 const loaded = {};
-const loadLib = (src) => loaded[src] || (loaded[src] = new Promise((res, rej) => { const t = document.createElement("script"); t.src = src; t.onload = res; t.onerror = () => { delete loaded[src]; rej(new Error("Could not load " + src)); }; document.head.appendChild(t); }));
+// Chart.js ships inside the app (a fixed version, no third-party download); other libraries still load from their address.
+const loadLib = (src) => /chart\.js/.test(src)
+  ? (loaded[src] || (loaded[src] = import("chart.js/auto").then((m) => { window.Chart = m.default; }).catch((e) => { delete loaded[src]; throw e; })))
+  : loadLibScript(src);
+const loadLibScript = (src) => loaded[src] || (loaded[src] = new Promise((res, rej) => { const t = document.createElement("script"); t.src = src; t.onload = res; t.onerror = () => { delete loaded[src]; rej(new Error("Could not load " + src)); }; document.head.appendChild(t); }));
 
 export function useLegacyPage({ script, globals = {}, data = {}, reload, libs = [], wrap = false }) {
   const { toast } = useDialogs();
@@ -108,22 +112,28 @@ export function useLegacyPage({ script, globals = {}, data = {}, reload, libs = 
       } catch (err) { toast(err.message, false); }
       return true;
     }
+    // A GET form (a month / year / batch filter) goes to its page with the choices in the address; it never saves anything.
+    const goGet = (f) => {
+      const action = f.getAttribute("action") || "";
+      const r = toRoute(action || location.pathname);
+      if (!r && action) return false;
+      const q = new URLSearchParams(new FormData(f)).toString();
+      nav((r || location.pathname.replace(/^\/app/, "")) + (q ? "?" + q : ""));
+      return true;
+    };
+    const isGet = (f) => (f.getAttribute("method") || "get").toLowerCase() === "get";
     const onSubmit = (e) => {
       const f = e.target;
       if (e.defaultPrevented || !f || f.tagName !== "FORM") return;
       const action = f.getAttribute("action") || "";
-      if ((f.getAttribute("method") || "get").toLowerCase() === "get") {
-        const r = toRoute(action || location.pathname);
-        if (r || !action) { e.preventDefault(); const q = new URLSearchParams(new FormData(f)).toString(); nav((r || location.pathname.replace(/^\/app/, "")) + (q ? "?" + q : "")); }
-        return;
-      }
+      if (isGet(f)) { if (goGet(f)) e.preventDefault(); return; }
       if (!toApi(action)) return;
       e.preventDefault(); post(f);
     };
     document.addEventListener("submit", onSubmit);
     // The shared confirm box calls form.submit() once confirmed; send that through the API too.
     const orig = HTMLFormElement.prototype.submit;
-    HTMLFormElement.prototype.submit = function () { if (!toApi(this.getAttribute("action") || "")) return orig.call(this); post(this); };
+    HTMLFormElement.prototype.submit = function () { if (isGet(this) && goGet(this)) return; if (!toApi(this.getAttribute("action") || "")) return orig.call(this); post(this); };
     return () => { dead = true; untrack(pid); document.removeEventListener("submit", onSubmit); HTMLFormElement.prototype.submit = orig; if (el) el.remove(); };
   }, []);
 }

@@ -9,7 +9,7 @@
     }
     .dash-sub {
       font-family: 'Space Mono', monospace;
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
       color: var(--fdd);
@@ -75,7 +75,7 @@
     .chapter-pill-sm {
       width: 32px;
       height: 32px;
-      font-size: 11px;
+      font-size: 12px;
       cursor: default;
     }
     .chapter-pill-sm:hover { transform: none; }
@@ -137,7 +137,7 @@
     }
     .student-progress-pct {
       font-family: 'Space Mono', monospace;
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       font-weight: 700;
       color: var(--fdd);
       width: 90px;

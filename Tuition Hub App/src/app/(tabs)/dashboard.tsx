@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable, Share, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +10,7 @@ import { openDoc } from '../../utils/docs';
 import { ScreenHeader, Avatar, Hero, StatTile, SectionTitle, ScreenSkeleton, Tap, Reveal, EmptyState } from '../../components/ui';
 import { useStaffRole } from '../../hooks/useStaffRole';
 import NoticesCard from '../../components/NoticesCard';
+import StudentSearchBox from '../../components/StudentSearchBox';
 
 const gradeOf = (pct: number) => (pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B+' : pct >= 60 ? 'B' : pct >= 50 ? 'C' : 'D');
 const toneOf = (pct: number) => (pct >= 80 ? '#10b981' : pct >= 50 ? '#d97706' : '#ef4444');
@@ -56,7 +57,7 @@ export default function DashboardScreen() {
     </Tap>
   );
 
-  const Row = ({ icon, tint, title, meta, right, sub, onPress, last }: { icon: React.ReactNode; tint: string; title: string; meta?: string; right?: string; sub?: string; onPress?: () => void; last?: boolean }) => (
+  const Row = ({ icon, tint, title, meta, right, sub, onPress, onShare, last }: { icon: React.ReactNode; tint: string; title: string; meta?: string; right?: string; sub?: string; onPress?: () => void; onShare?: () => void; last?: boolean }) => (
     <Pressable onPress={onPress} disabled={!onPress} android_ripple={onPress ? { color: colors.bg2 } : undefined} style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: colors.bd }]}>
       <View style={[styles.rowIcon, { backgroundColor: tint }]}>{icon}</View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -69,6 +70,11 @@ export default function DashboardScreen() {
           {sub ? <Text style={[styles.rowSub, { color: colors.fdd }]}>{sub}</Text> : null}
         </View>
       ) : onPress ? <Ionicons name="chevron-forward" size={18} color={colors.fdd} /> : null}
+      {onShare ? (
+        <Pressable onPress={onShare} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Share ${title}`} style={{ marginLeft: 12, padding: 6 }}>
+          <Ionicons name="share-social-outline" size={20} color={colors.fdd} />
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 
@@ -101,6 +107,18 @@ export default function DashboardScreen() {
           />
 
           <NoticesCard />
+
+          {data?.feeDue?.amount > 0 ? (
+            <Pressable onPress={() => go('/(tabs)/fees')} accessibilityRole="button" accessibilityLabel={`Fee due ${data.feeDue.amount} rupees. Pay now`}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 16, marginBottom: 14, borderRadius: 16, borderWidth: 1, borderLeftWidth: 4, borderColor: colors.b, borderLeftColor: isDark ? '#fbbf24' : '#b45309', backgroundColor: colors.card }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: isDark ? '#fbbf24' : '#b45309', fontSize: 12, fontWeight: '800', letterSpacing: 1 }}>FEE DUE</Text>
+                <Text style={{ color: colors.fg, fontSize: 20, fontWeight: '800' }}>₹{Number(data.feeDue.amount).toLocaleString('en-IN')}</Text>
+                <Text style={{ color: colors.fdd, fontSize: 12 }}>{data.feeDue.months.length === 1 ? data.feeDue.months[0] : `${data.feeDue.months.length} months`}</Text>
+              </View>
+              <Text style={{ color: colors.fg, fontWeight: '800' }}>Pay now →</Text>
+            </Pressable>
+          ) : null}
 
           <Reveal index={0}>
             <Hero
@@ -157,7 +175,8 @@ export default function DashboardScreen() {
                 meta={`${fee.method || 'Paid'}  ·  ${fmtDate(fee.datePaid)}`}
                 right={`₹${fee.amount?.toLocaleString('en-IN')}`}
                 sub="Receipt"
-                onPress={() => fee._id && openDoc(`${WEB_URL}/public/receipt/${fee._id}`, `Receipt ${fee.month} ${fee.year}`)} />
+                onPress={() => fee._id && openDoc(`${WEB_URL}/public/receipt/${fee._id}`, `Receipt ${fee.month} ${fee.year}`)}
+                onShare={fee._id ? () => { Share.share({ message: `Fee receipt for ${fee.month} ${fee.year}: ${WEB_URL}/public/receipt/${fee._id}` }).catch(() => {}); } : undefined} />
             )) : <EmptyState icon="wallet-outline" title="No payments yet" hint="Paid fees and their receipts appear here." />}
           </Reveal>
         </ScrollView>
@@ -187,6 +206,8 @@ export default function DashboardScreen() {
           title={`Welcome back${data?.teacher?.name ? ' ' + String(data.teacher.name).split(' ')[0] : ''}`}
           right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{themeBtn}<Avatar label={data?.teacher?.name || '?'} /></View>}
         />
+
+        <StudentSearchBox />
 
         <Reveal index={0}>
           <Hero
